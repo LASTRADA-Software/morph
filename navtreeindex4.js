@@ -1,5 +1,7 @@
 var NAVTREEINDEX4 =
 {
+"d0/df9/classmorph_1_1ui_1_1WorkspaceModel.html#a8889b38f2ec5e8f4c535cc2731441925":[1,0,0,1,540,2],
+"d0/df9/classmorph_1_1ui_1_1WorkspaceModel.html#a8889b38f2ec5e8f4c535cc2731441925":[3,0,0,32,541,2],
 "d0/df9/classmorph_1_1ui_1_1WorkspaceModel.html#a8d648d2ed75e70f4880f8aa53e3306dc":[1,0,0,1,540,18],
 "d0/df9/classmorph_1_1ui_1_1WorkspaceModel.html#a8d648d2ed75e70f4880f8aa53e3306dc":[3,0,0,32,541,18],
 "d0/df9/classmorph_1_1ui_1_1WorkspaceModel.html#a8d8850d1343bb902afacb50bb10d28ce":[1,0,0,1,540,4],
@@ -91,6 +93,8 @@ var NAVTREEINDEX4 =
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a1e628bcef014bd0cc3ff3e801b3490cb":[3,0,0,32,78,6],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a38361accbbcb44451e4dd510c5e5cbd1":[1,0,0,1,77,5],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a38361accbbcb44451e4dd510c5e5cbd1":[3,0,0,32,78,5],
+"d1/d10/structmorph_1_1ui_1_1ColorInput.html#a4a99e5fe8dcf7c2ac05178d8c67c9f1e":[1,0,0,1,77,8],
+"d1/d10/structmorph_1_1ui_1_1ColorInput.html#a4a99e5fe8dcf7c2ac05178d8c67c9f1e":[3,0,0,32,78,8],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a5ab71d334be619201d90b8886fa8d387":[1,0,0,1,77,7],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a5ab71d334be619201d90b8886fa8d387":[3,0,0,32,78,7],
 "d1/d10/structmorph_1_1ui_1_1ColorInput.html#a5ce97bd8554f0004aa6010ea3b7da087":[1,0,0,1,77,3],
@@ -245,9 +249,5 @@ var NAVTREEINDEX4 =
 "d1/d20/structmorph_1_1ui_1_1ReloadOutcome.html#a8245adda7665b45c7e05c2ce88940313":[3,0,0,32,347,1],
 "d1/d20/structmorph_1_1ui_1_1ReloadOutcome.html#af12d5411108d68fb1490e1a0220f3610":[1,0,0,1,346,0],
 "d1/d20/structmorph_1_1ui_1_1ReloadOutcome.html#af12d5411108d68fb1490e1a0220f3610":[3,0,0,32,347,0],
-"d1/d25/structmorph_1_1ui_1_1MessageLocale.html":[1,0,0,1,276],
-"d1/d25/structmorph_1_1ui_1_1MessageLocale.html":[3,0,0,32,277],
-"d1/d25/structmorph_1_1ui_1_1MessageLocale.html#aa009c30d2b010e4adb4d250d14442ce8":[1,0,0,1,276,0],
-"d1/d25/structmorph_1_1ui_1_1MessageLocale.html#aa009c30d2b010e4adb4d250d14442ce8":[3,0,0,32,277,0],
-"d1/d25/structmorph_1_1ui_1_1MessageLocale.html#aa0fa0c5d23809b0605f03ada8a4d773f":[1,0,0,1,276,1]
+"d1/d25/structmorph_1_1ui_1_1MessageLocale.html":[1,0,0,1,276]
 };

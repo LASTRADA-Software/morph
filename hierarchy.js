@@ -940,6 +940,7 @@ var hierarchy =
     [ "morph::ui::chat::TranscriptionState", "d9/dc4/structmorph_1_1ui_1_1chat_1_1TranscriptionState.html", null ],
     [ "morph::ui::chat::TurnAccepted", "df/df9/structmorph_1_1ui_1_1chat_1_1TurnAccepted.html", null ],
     [ "morph::ui::chat::TurnEvent", "d1/d31/structmorph_1_1ui_1_1chat_1_1TurnEvent.html", null ],
+    [ "morph::ui::chat::TurnModels", "d5/d61/structmorph_1_1ui_1_1chat_1_1TurnModels.html", null ],
     [ "morph::ui::chat::TurnPart", "d4/d6c/structmorph_1_1ui_1_1chat_1_1TurnPart.html", null ],
     [ "morph::ui::chat::TurnRequest", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html", null ],
     [ "morph::ui::chat::TurnState", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html", null ],

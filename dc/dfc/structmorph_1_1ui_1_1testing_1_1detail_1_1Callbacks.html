@@ -146,6 +146,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ae855041cd6c69a511ec1838183e27e51"><td class="mdescLeft">&#160;</td><td class="mdescRight">From <span class="tt"><a class="el" href="../../de/d86/classmorph_1_1ui_1_1TabsWidget.html#ab26a51b8e9603780798c5dc4c90f027a" title="Sets what a user&#39;s tab choice calls, with its index.">TabsWidget::setOnSelect</a></span>.  <br /></td></tr>
 <tr class="memitem:ac7c98cf48ab6c759f0eaa9c3c1288746" id="r_ac7c98cf48ab6c759f0eaa9c3c1288746"><td class="memItemLeft">std::function&lt; void(std::optional&lt; <a class="el" href="../../db/dec/structmorph_1_1time_1_1Timestamp.html">morph::time::Timestamp</a> &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac7c98cf48ab6c759f0eaa9c3c1288746">dateTime</a></td></tr>
 <tr class="memdesc:ac7c98cf48ab6c759f0eaa9c3c1288746"><td class="mdescLeft">&#160;</td><td class="mdescRight">From <span class="tt"><a class="el" href="../../db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html#a152ce8979db7ac496374e3c842e5343e" title="Sets what a user edit calls, with the instant entered or nullopt for a cleared field.">DateTimeInputWidget::setOnChange</a></span>.  <br /></td></tr>
+<tr class="memitem:aa715c07639082aae2efdc9308cffc1df" id="r_aa715c07639082aae2efdc9308cffc1df"><td class="memItemLeft">std::function&lt; void(bool)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa715c07639082aae2efdc9308cffc1df">unreadable</a></td></tr>
+<tr class="memdesc:aa715c07639082aae2efdc9308cffc1df"><td class="mdescLeft">&#160;</td><td class="mdescRight">From <span class="tt"><a class="el" href="../../db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html#a37ea1ffb5e4d11722e9f5d8816cd0dc2" title="Sets what the backend calls when an edit ends in text that names no instant, with true,...">DateTimeInputWidget::setOnUnreadable</a></span> or <span class="tt"><a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#ad29cddddd720f74b270caa99b40e1b92" title="Sets what the backend calls when an edit ends in text that names no colour, with true,...">ColorInputWidget::setOnUnreadable</a></span>.  <br /></td></tr>
 <tr class="memitem:a8d4b1ccfdf7644304b097029e69f929f" id="r_a8d4b1ccfdf7644304b097029e69f929f"><td class="memItemLeft">std::function&lt; void(std::int64_t)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a8d4b1ccfdf7644304b097029e69f929f">slide</a></td></tr>
 <tr class="memdesc:a8d4b1ccfdf7644304b097029e69f929f"><td class="mdescLeft">&#160;</td><td class="mdescRight">From <span class="tt"><a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a7e3e607a55aea8a1a4fcaf3b225dbf51" title="Sets what a user move calls, with the new value.">SliderWidget::setOnChange</a></span>.  <br /></td></tr>
 <tr class="memitem:ac09399e77edbcac6deec7ecdd82d89e8" id="r_ac09399e77edbcac6deec7ecdd82d89e8"><td class="memItemLeft">std::function&lt; void(std::int64_t)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ac09399e77edbcac6deec7ecdd82d89e8">slideCommit</a></td></tr>
@@ -362,6 +364,24 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="aa715c07639082aae2efdc9308cffc1df" name="aa715c07639082aae2efdc9308cffc1df"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa715c07639082aae2efdc9308cffc1df">&#9670;&#160;</a></span>unreadable</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(bool)&gt; morph::ui::testing::detail::Callbacks::unreadable</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>From <span class="tt"><a class="el" href="../../db/d9b/classmorph_1_1ui_1_1DateTimeInputWidget.html#a37ea1ffb5e4d11722e9f5d8816cd0dc2" title="Sets what the backend calls when an edit ends in text that names no instant, with true,...">DateTimeInputWidget::setOnUnreadable</a></span> or <span class="tt"><a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#ad29cddddd720f74b270caa99b40e1b92" title="Sets what the backend calls when an edit ends in text that names no colour, with true,...">ColorInputWidget::setOnUnreadable</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00614">614</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a8d4b1ccfdf7644304b097029e69f929f" name="a8d4b1ccfdf7644304b097029e69f929f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8d4b1ccfdf7644304b097029e69f929f">&#9670;&#160;</a></span>slide</h2>
 
@@ -376,7 +396,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a7e3e607a55aea8a1a4fcaf3b225dbf51" title="Sets what a user move calls, with the new value.">SliderWidget::setOnChange</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00614">614</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00616">616</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -394,7 +414,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d4/d7d/classmorph_1_1ui_1_1SliderWidget.html#a044859ca2b4076c75ddb899bf9b74361" title="Sets what a finished move calls, with the value it ended on: a release after a drag,...">SliderWidget::setOnCommit</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00616">616</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00618">618</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -412,7 +432,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d4/d2a/classmorph_1_1ui_1_1FilePickerWidget.html#a698981c59383e16055e9e1a288380344" title="Sets what a user pick calls, with the path.">FilePickerWidget::setOnPicked</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00618">618</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00620">620</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -430,7 +450,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d6/d53/classmorph_1_1ui_1_1ImageWidget.html#a992e6331fcaac30d8034538142ad1d71" title="Sets what a press on a region, or Enter or Space on a focused one, calls, with the region&#39;s id.">ImageWidget::setOnRegion</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00620">620</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00622">622</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +468,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a83b23e9a290e85b093b34272988e6681" title="Sets the handler of a user opening or closing a row.">TreeWidget::setOnToggle</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00622">622</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00624">624</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -466,7 +486,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a7bb79611c6e56a0068c2c58fa302a444" title="Sets the handler of a user selecting a row.">TreeWidget::setOnSelect</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00624">624</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00626">626</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -484,7 +504,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d9/d66/classmorph_1_1ui_1_1TreeWidget.html#a8ea5a57656c689798cb5e08dd9ab3dbb" title="Sets the handler of a user moving a row from the keyboard.">TreeWidget::setOnMove</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00626">626</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00628">628</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -502,7 +522,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d4/d7f/classmorph_1_1ui_1_1DialogWidget.html#abfe9f8e1ed2759f606aa3ffc0f3766d3" title="Sets what a user dismissal (Esc on the TUI) of the open dialog calls.">DialogWidget::setOnDismiss</a></span>, <span class="tt"><a class="el" href="../../de/d3c/classmorph_1_1ui_1_1DrawerWidget.html#a942321f59ec1fe79a37c1d986da435be" title="Sets what a user dismissal (Esc on the TUI) calls.">DrawerWidget::setOnDismiss</a></span> or <span class="tt"><a class="el" href="../../d6/d9f/classmorph_1_1ui_1_1BannerWidget.html#acd6ac56f433e99367ab4fc36500c0754" title="Sets what a dismissal calls. A dismissal leaves the banner shown: the application hides it.">BannerWidget::setOnDismiss</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00628">628</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00630">630</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -520,7 +540,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a77d0965830d028e1480f745d9a39e63b" title="Sets what a user&#39;s selection change calls, with the keys of every row then selected and the kind of c...">TableWidget::setOnSelectionChange</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00630">630</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00632">632</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -538,7 +558,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ac00fed62056c476c5aec27e4b40b71eb" title="Sets what activating a row (Enter or a double click) calls, with its key.">TableWidget::setOnActivate</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00632">632</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -556,7 +576,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a99971d376c067a53123c47b357e87b64" title="Sets what a user&#39;s request to sort calls: a click on a sortable column&#39;s header (or Enter or Space on...">TableWidget::setOnSort</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00634">634</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00636">636</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -574,7 +594,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#ad7ec8033cade0e6d893afcd0d7363431" title="Sets what choosing the status line&#39;s &quot;Retry&quot; calls.">TableWidget::setOnRetry</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00636">636</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00638">638</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -592,7 +612,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a5ea95a431da2b736a74bc30df5a481f9" title="Sets what the backend calls when the tooltip of a cell whose accent has detail would show: on hover a...">TableWidget::setOnCellDetail</a></span>: a row's key and a column. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00638">638</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00640">640</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -610,7 +630,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d70/classmorph_1_1ui_1_1TableWidget.html#a2be30ffba09108db2be13470c09e5267" title="Sets what focus moving to a widget outside the table, its cell editor and its popups calls.">TableWidget::setOnFocusOut</a></span>: called when focus moves from inside the table to outside it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00640">640</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -628,7 +648,7 @@ Public Attributes</h2></td></tr>
 
 <p>The drop handler's predicate, from <span class="tt"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html#a44149526ce728896e68e2b525d6eaf52" title="Makes the widget a drop target that takes a drop onto itself only.">Widget::setDropHandler</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00642">642</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00644">644</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -646,7 +666,7 @@ Public Attributes</h2></td></tr>
 
 <p>The drop handler, from <span class="tt"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html#a44149526ce728896e68e2b525d6eaf52" title="Makes the widget a drop target that takes a drop onto itself only.">Widget::setDropHandler</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00644">644</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00646">646</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -664,7 +684,7 @@ Public Attributes</h2></td></tr>
 
 <p>The positions the drop handler takes, from <span class="tt"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html#a130671be29dff11339964be4751b5b0d" title="Makes the widget a drop target.">Widget::setDropTarget</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00646">646</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00648">648</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -682,7 +702,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d2/dd1/classmorph_1_1ui_1_1CustomWidget.html#aaaa74680031235895bf9d0cbfcb89684" title="Hands over the handler of the component&#39;s events.">CustomWidget::setOnEvent</a></span>: the event's name and its payload. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00648">648</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00650">650</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -700,7 +720,7 @@ Public Attributes</h2></td></tr>
 
 <p>The chord handler, from <span class="tt"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html#a96f94ca0cf2c093d8f8463091d91bbfb" title="Declares the keyboard chords the widget handles while focus is inside it.">Widget::setKeys</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00650">650</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00652">652</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -718,7 +738,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html#ae7647f2e8d57d47de8d1297a4c5669a9" title="Calls onHover each time the pointer comes to rest over the widget. A backend without a pointer,...">Widget::setOnHover</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00652">652</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00654">654</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -736,7 +756,7 @@ Public Attributes</h2></td></tr>
 
 <p>A menu's activation handler, from <span class="tt"><a class="el" href="../../d4/dfc/classmorph_1_1ui_1_1MenuWidget.html#ac14a09b9c4e2deffaa9098846e5576df" title="Sets what choosing an entry calls, with its path.">MenuWidget::setOnActivate</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00654">654</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00656">656</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -754,7 +774,7 @@ Public Attributes</h2></td></tr>
 
 <p>An action button's handler, from <span class="tt"><a class="el" href="../../d6/d9f/classmorph_1_1ui_1_1BannerWidget.html#adc39da7a96f9a818d469c639852b53ef" title="Sets what activating the action button calls.">BannerWidget::setOnAction</a></span> or <span class="tt"><a class="el" href="../../de/d82/classmorph_1_1ui_1_1EmptyStateWidget.html#ab39ab95b1b516cc499cdfa34e30bcf27" title="Sets what activating the action button calls.">EmptyStateWidget::setOnAction</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00656">656</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00658">658</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -772,7 +792,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../d7/d2a/classmorph_1_1ui_1_1SplitterWidget.html#a69d9eb149048b0d89dfc80a2db0eee33" title="Sets what dragging a handle calls, with every pane&#39;s size once the user lets go.">SplitterWidget::setOnResize</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00658">658</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00660">660</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -790,7 +810,7 @@ Public Attributes</h2></td></tr>
 
 <p>From <span class="tt"><a class="el" href="../../df/df5/classmorph_1_1ui_1_1DropZoneWidget.html#a80c778bf4680cc79e7dba30a405a47fd" title="Sets what a drop it takes calls. A drop with a file outside the accepted extensions,...">DropZoneWidget::setOnDrop</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00660">660</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00662">662</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>

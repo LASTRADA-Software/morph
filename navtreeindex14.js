@@ -1,5 +1,11 @@
 var NAVTREEINDEX14 =
 {
+"d3/d68/classmorph_1_1math_1_1WireClampScope.html#aa5b2591743ee0e3f174346b0aadb97c2":[3,0,0,15,3,0],
+"d3/d68/classmorph_1_1math_1_1WireClampScope.html#aabf463705127cf7821606cb315e0ed36":[3,0,0,15,3,1],
+"d3/d68/classmorph_1_1math_1_1WireClampScope.html#ab07096909467f8d092cc4f700a2cd16b":[3,0,0,15,3,2],
+"d3/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeCustom.html":[3,0,0,32,3,0,12],
+"d3/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeCustom.html#a2ebfcb33e4cfdb0b7f204beb540be0b8":[3,0,0,32,3,0,12,3],
+"d3/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeCustom.html#a7b2e33aa6c1ee3573f030b6f3181caca":[3,0,0,32,3,0,12,0],
 "d3/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeCustom.html#a7c827d07869683a311dda07b8932893c":[3,0,0,32,3,0,12,2],
 "d3/d68/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeCustom.html#af06df5d3bed4d1338a1fe63ea75d84a6":[3,0,0,32,3,0,12,1],
 "d3/d68/sha1_8hpp_source.html":[4,0,0,6,0,0],
@@ -243,11 +249,5 @@ var NAVTREEINDEX14 =
 "d3/da2/structmorph_1_1ui_1_1FilePicker.html#af1ea4430df804b1f03ea44619ab131fe":[3,0,0,32,163,1],
 "d3/da5/action__refusal_8hpp.html":[4,0,0,1,2],
 "d3/da5/action__refusal_8hpp_source.html":[4,0,0,1,2],
-"d3/da8/classmorph_1_1table_1_1CodePointCollator.html":[3,0,0,28,11],
-"d3/da8/classmorph_1_1table_1_1CodePointCollator.html#abe05fd9bc16ea792f76c06ab111594f6":[3,0,0,28,11,1],
-"d3/da8/classmorph_1_1table_1_1CodePointCollator.html#ac681cc7afec7476f6533d3c2fca85837":[3,0,0,28,11,0],
-"d3/da8/structmorph_1_1ui_1_1ShellSourceView.html":[1,0,0,1,407],
-"d3/da8/structmorph_1_1ui_1_1ShellSourceView.html":[3,0,0,32,408],
-"d3/da8/structmorph_1_1ui_1_1ShellSourceView.html#a1d6431346d71a825a41ca33d2d319d0f":[1,0,0,1,407,0],
-"d3/da8/structmorph_1_1ui_1_1ShellSourceView.html#a1d6431346d71a825a41ca33d2d319d0f":[3,0,0,32,408,0]
+"d3/da8/classmorph_1_1table_1_1CodePointCollator.html":[3,0,0,28,11]
 };

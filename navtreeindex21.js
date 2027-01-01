@@ -1,5 +1,11 @@
 var NAVTREEINDEX21 =
 {
+"d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#afa40d2c24c84e7e2447bd6e8b112dba6":[3,0,0,32,0,75,29],
+"d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#afab66b9ee091257cbc577ccb1e488967":[3,0,0,32,0,75,26],
+"d4/de9/structmorph_1_1wire_1_1ChangesBody.html":[3,0,0,36,11],
+"d4/de9/structmorph_1_1wire_1_1ChangesBody.html#aac035b97865f3242e32cdec1d489251b":[3,0,0,36,11,0],
+"d4/de9/structmorph_1_1wire_1_1ChangesBody.html#afe8dca3723bc1d3a65fc6320958538fc":[3,0,0,36,11,1],
+"d4/def/structmorph_1_1forms_1_1Blankable.html":[3,0,0,10,4],
 "d4/def/structmorph_1_1forms_1_1Blankable.html#a0dee1f2f51062a9d508f9613d48eb90a":[3,0,0,10,4,6],
 "d4/def/structmorph_1_1forms_1_1Blankable.html#a0f8b2922be4a600f2bbf619b3a450e96":[3,0,0,10,4,10],
 "d4/def/structmorph_1_1forms_1_1Blankable.html#a2e240aaf9f320c2a3be2503050d84f92":[3,0,0,10,4,9],
@@ -243,11 +249,5 @@ var NAVTREEINDEX21 =
 "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a1a2bc14c746dbd8bccc1076f06679646":[3,0,0,32,0,53,8],
 "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a2bef5782c043f194ac980f9a9a33ad9b":[3,0,0,32,0,53,3],
 "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a382eab6f89870f4331973097ec516be6":[3,0,0,32,0,53,5],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a4141d030a371918f14a37a10701cabfd":[3,0,0,32,0,53,1],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a6c58461f81f60bc7edfda23acfabc6ee":[3,0,0,32,0,53,10],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a97cc2f7bbbcfff9e041fc9c306eb228f":[3,0,0,32,0,53,0],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#aa42bf1b53f946fad55d62d41138e6f24":[3,0,0,32,0,53,9],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#ab37f98a9b0016e4de1ca1a3905796ee4":[3,0,0,32,0,53,2],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#adc45918a3e82bbe2f88180604abfa029":[3,0,0,32,0,53,4],
-"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#aff1259e493edb1f645994f3597755af4":[3,0,0,32,0,53,6]
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a4141d030a371918f14a37a10701cabfd":[3,0,0,32,0,53,1]
 };

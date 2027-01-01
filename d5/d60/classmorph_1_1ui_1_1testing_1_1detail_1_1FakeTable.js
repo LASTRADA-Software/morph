@@ -76,6 +76,7 @@ var classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable =
     [ "setHorizontalOffset", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#ac6e3692c7c9b6da619414b6dff951e40", null ],
     [ "setOnSelectRange", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a4c761a0b6f9a40d762e7558212644cc4", null ],
     [ "setFocusCell", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a7f401ead07c22e85303cdc705ebf0572", null ],
+    [ "setFocusRow", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a2176e06a084daec5ec2e3bd1d79830da", null ],
     [ "setOnColumnMeasured", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a59b60035e448003552cc5fe61cccd6a5", null ],
     [ "setOnFocusMove", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#aedff30a5129cc0efadab10c98177dd55", null ],
     [ "setOnText", "d5/d60/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeTable.html#a3f828155d0f494cd6b5530961bc71153", null ],

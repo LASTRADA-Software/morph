@@ -133,7 +133,7 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a984af3a2c13cfed4390ad7ccf1726fcc" id="r_a984af3a2c13cfed4390ad7ccf1726fcc"><td class="memItemLeft">std::uint64_t&#160;</td><td class="memItemRight"><a class="el" href="#a984af3a2c13cfed4390ad7ccf1726fcc">seq</a> = 0</td></tr>
 <tr class="memdesc:a984af3a2c13cfed4390ad7ccf1726fcc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Increases by one per event of a turn.  <br /></td></tr>
 <tr class="memitem:a8dd7b5677b43293888862c7fb6952ec0" id="r_a8dd7b5677b43293888862c7fb6952ec0"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a8dd7b5677b43293888862c7fb6952ec0">kind</a></td></tr>
-<tr class="memdesc:a8dd7b5677b43293888862c7fb6952ec0"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#ad14a06b9c5a20ad84a5cc0a4660279e8" title="The text piece, the tool&#39;s name, the reason, or a draft event&#39;s accepted document.">text</a></span>, <span class="tt">tool</span>, <span class="tt">draft</span>, <span class="tt">done</span> or <span class="tt">error</span>.  <br /></td></tr>
+<tr class="memdesc:a8dd7b5677b43293888862c7fb6952ec0"><td class="mdescLeft">&#160;</td><td class="mdescRight"><span class="tt"><a class="el" href="#ad14a06b9c5a20ad84a5cc0a4660279e8" title="The text piece, the tool&#39;s name, the reason, or a draft event&#39;s accepted document.">text</a></span>, <span class="tt">tool</span>, <span class="tt">draft</span>, <span class="tt">models</span>, <span class="tt">done</span> or <span class="tt">error</span>. <span class="tt">models</span> goes only to a client whose request set <span class="tt"><a class="el" href="../../d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#a0246c2240eebf094c87f9ef16dabc7d5" title="Whether the client answers a models event. Without it the server asks for nothing,...">TurnRequest::answersModels</a></span>: a call found its model instance gone, and waits for a <span class="tt"><a class="el" href="../../d5/d61/structmorph_1_1ui_1_1chat_1_1TurnModels.html" title="The instances a running turn&#39;s screen holds now: the client&#39;s answer to a models event.">TurnModels</a></span>.  <br /></td></tr>
 <tr class="memitem:ad14a06b9c5a20ad84a5cc0a4660279e8" id="r_ad14a06b9c5a20ad84a5cc0a4660279e8"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ad14a06b9c5a20ad84a5cc0a4660279e8">text</a></td></tr>
 <tr class="memdesc:ad14a06b9c5a20ad84a5cc0a4660279e8"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text piece, the tool's name, the reason, or a <span class="tt">draft</span> event's accepted document.  <br /></td></tr>
 <tr class="memitem:a25561ff63f553ebd7606ef8b37c80e48" id="r_a25561ff63f553ebd7606ef8b37c80e48"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a25561ff63f553ebd7606ef8b37c80e48">arguments</a></td></tr>
@@ -146,7 +146,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A hint that a turn moved. Events can be lost, so <span class="tt"><a class="el" href="../../d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html" title="A turn&#39;s state as the server holds it, which outranks any event.">TurnState</a></span> is the record. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00158">158</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00175">175</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a1b1fe3db50097d34c54f18af6fb9f3fb" name="a1b1fe3db50097d34c54f18af6fb9f3fb"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a1b1fe3db50097d34c54f18af6fb9f3fb">&#9670;&#160;</a></span>turnId</h2>
@@ -162,7 +162,7 @@ Public Attributes</h2></td></tr>
 
 <p>The turn's id. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00160">160</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00177">177</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -180,7 +180,7 @@ Public Attributes</h2></td></tr>
 
 <p>Increases by one per event of a turn. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00162">162</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00179">179</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -196,9 +196,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p><span class="tt"><a class="el" href="#ad14a06b9c5a20ad84a5cc0a4660279e8" title="The text piece, the tool&#39;s name, the reason, or a draft event&#39;s accepted document.">text</a></span>, <span class="tt">tool</span>, <span class="tt">draft</span>, <span class="tt">done</span> or <span class="tt">error</span>. </p>
+<p><span class="tt"><a class="el" href="#ad14a06b9c5a20ad84a5cc0a4660279e8" title="The text piece, the tool&#39;s name, the reason, or a draft event&#39;s accepted document.">text</a></span>, <span class="tt">tool</span>, <span class="tt">draft</span>, <span class="tt">models</span>, <span class="tt">done</span> or <span class="tt">error</span>. <span class="tt">models</span> goes only to a client whose request set <span class="tt"><a class="el" href="../../d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#a0246c2240eebf094c87f9ef16dabc7d5" title="Whether the client answers a models event. Without it the server asks for nothing,...">TurnRequest::answersModels</a></span>: a call found its model instance gone, and waits for a <span class="tt"><a class="el" href="../../d5/d61/structmorph_1_1ui_1_1chat_1_1TurnModels.html" title="The instances a running turn&#39;s screen holds now: the client&#39;s answer to a models event.">TurnModels</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00164">164</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00182">182</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -216,7 +216,7 @@ Public Attributes</h2></td></tr>
 
 <p>The text piece, the tool's name, the reason, or a <span class="tt">draft</span> event's accepted document. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00166">166</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -234,7 +234,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt">tool</span> event's arguments as JSON text. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00168">168</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00186">186</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,7 +252,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt">tool</span> event's outcome: whether the action ran. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00170">170</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00188">188</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>
@@ -270,7 +270,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether a <span class="tt"><a class="el" href="#ad14a06b9c5a20ad84a5cc0a4660279e8" title="The text piece, the tool&#39;s name, the reason, or a draft event&#39;s accepted document.">text</a></span> event is the first piece of a round that follows tool calls, so it starts a new text. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00172">172</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/dd1/protocol_8hpp_source.html#l00190">190</a> of file <a class="el" href="../../d8/dd1/protocol_8hpp_source.html">protocol.hpp</a>.</p>
 
 </div>
 </div>

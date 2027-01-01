@@ -45,6 +45,7 @@ var classmorph_1_1ui_1_1TableWidget =
     [ "setHorizontalOffset", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a1783b3533af5fd59f7e15577cfdd2bcf", null ],
     [ "setOnSelectRange", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#acd75f4a3f284810cec8f7fa23a1f9d60", null ],
     [ "setFocusCell", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a9bda388be8e17049de0541e1f75d26c4", null ],
+    [ "setFocusRow", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a72ec5f3fd21f0bc8f3ab4c88ae745fb0", null ],
     [ "setOnColumnMeasured", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a070615134e4115cebbed0f26d8b918eb", null ],
     [ "setOnFocusMove", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#ab9bb49f24ed5eec5aeba36afd5d445f2", null ],
     [ "setOnText", "d7/d70/classmorph_1_1ui_1_1TableWidget.html#aba390115556c2bb42a8a16df54f4b6ac", null ],

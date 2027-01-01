@@ -6,5 +6,6 @@ var structmorph_1_1ui_1_1chat_1_1TurnRequest =
     [ "paramsJson", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#a7c2481cffe1b80a61b38ce2a49375645", null ],
     [ "models", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#a16276db4a55997a41bf8b73b775028db", null ],
     [ "text", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#a12b15395966395c58c402d029d3ee712", null ],
-    [ "draft", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#ae256ea87028b244b7ff5a468e6e144d6", null ]
+    [ "draft", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#ae256ea87028b244b7ff5a468e6e144d6", null ],
+    [ "answersModels", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html#a0246c2240eebf094c87f9ef16dabc7d5", null ]
 ];

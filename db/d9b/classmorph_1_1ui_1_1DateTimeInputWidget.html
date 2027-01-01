@@ -145,6 +145,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a7171669f3163f62f75206b71b6f6c16c"><td class="mdescLeft">&#160;</td><td class="mdescRight">Shows an instant. Never calls the <span class="tt">onChange</span> handler.  <br /></td></tr>
 <tr class="memitem:a152ce8979db7ac496374e3c842e5343e" id="r_a152ce8979db7ac496374e3c842e5343e"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a152ce8979db7ac496374e3c842e5343e">setOnChange</a> (std::function&lt; void(std::optional&lt; <a class="el" href="../../db/dec/structmorph_1_1time_1_1Timestamp.html">morph::time::Timestamp</a> &gt;)&gt; onChange)=0</td></tr>
 <tr class="memdesc:a152ce8979db7ac496374e3c842e5343e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what a user edit calls, with the instant entered or <span class="tt">nullopt</span> for a cleared field.  <br /></td></tr>
+<tr class="memitem:a37ea1ffb5e4d11722e9f5d8816cd0dc2" id="r_a37ea1ffb5e4d11722e9f5d8816cd0dc2"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a37ea1ffb5e4d11722e9f5d8816cd0dc2">setOnUnreadable</a> (std::function&lt; void(bool)&gt; onUnreadable)</td></tr>
+<tr class="memdesc:a37ea1ffb5e4d11722e9f5d8816cd0dc2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what the backend calls when an edit ends in text that names no instant, with <span class="tt">true</span>, and when a later edit ends with the value the field held before, with <span class="tt">false</span>. An edit that ends with another value calls <span class="tt">onChange</span> alone, which says that the text is gone, as <span class="tt"><a class="el" href="#a7171669f3163f62f75206b71b6f6c16c" title="Shows an instant. Never calls the onChange handler.">setValue</a></span> does. The default drops the handler, so such text is not known to be unsaved.  <br /></td></tr>
 <tr class="memitem:ad504e51fdf2ec7c3126cf2bc74306d2f" id="r_ad504e51fdf2ec7c3126cf2bc74306d2f"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#ad504e51fdf2ec7c3126cf2bc74306d2f">setPattern</a> (std::string_view pattern)=0</td></tr>
 <tr class="memdesc:ad504e51fdf2ec7c3126cf2bc74306d2f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the pattern the field shows its value in and reads typed text in (<span class="tt"><a class="el" href="../../d3/d89/date__pattern_8hpp.html#ab82034f230a13157c9e260a7db1f6aac" title="Writes an instant in a pattern.">formatDate</a></span>, <span class="tt"><a class="el" href="../../d3/d89/date__pattern_8hpp.html#ac0aea9c5e9cc796b7d6fd4ff7c72ff4c" title="Reads the instant a text names: in the pattern, then as ISO 8601 (yyyy-MM-dd, yyyy-MM-dd HH:mm or yyy...">parseDate</a></span>), ISO being always read too. The mount calls it before the value when the pattern is not empty, and again each time the session's pattern changes, an empty one included; the field then shows the value it holds in the new pattern. A new field shows ISO.  <br /></td></tr>
 <tr class="memitem:a047364a41149883b10dcac79c22a4023" id="r_a047364a41149883b10dcac79c22a4023"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a047364a41149883b10dcac79c22a4023">settleEdit</a> (bool keep)</td></tr>
@@ -209,7 +211,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A date or date-and-time field, in the mode and display zone fixed at creation. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01345">1345</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01351">1351</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a7171669f3163f62f75206b71b6f6c16c" name="a7171669f3163f62f75206b71b6f6c16c"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7171669f3163f62f75206b71b6f6c16c">&#9670;&#160;</a></span>setValue()</h2>
@@ -281,6 +283,43 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 </div>
 </div>
+<a id="a37ea1ffb5e4d11722e9f5d8816cd0dc2" name="a37ea1ffb5e4d11722e9f5d8816cd0dc2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a37ea1ffb5e4d11722e9f5d8816cd0dc2">&#9670;&#160;</a></span>setOnUnreadable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::DateTimeInputWidget::setOnUnreadable </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(bool)&gt;</td>          <td class="paramname"><span class="paramname"><em>onUnreadable</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets what the backend calls when an edit ends in text that names no instant, with <span class="tt">true</span>, and when a later edit ends with the value the field held before, with <span class="tt">false</span>. An edit that ends with another value calls <span class="tt">onChange</span> alone, which says that the text is gone, as <span class="tt"><a class="el" href="#a7171669f3163f62f75206b71b6f6c16c" title="Shows an instant. Never calls the onChange handler.">setValue</a></span> does. The default drops the handler, so such text is not known to be unsaved. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">onUnreadable</td><td>The handler; empty does nothing. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented in <a class="el" href="../../d1/de5/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDateTimeInput.html#aa0f7affb9b12e0a74111d0c7787f256c">morph::ui::testing::detail::FakeDateTimeInput</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01368">1368</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+
+</div>
+</div>
 <a id="ad504e51fdf2ec7c3126cf2bc74306d2f" name="ad504e51fdf2ec7c3126cf2bc74306d2f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ad504e51fdf2ec7c3126cf2bc74306d2f">&#9670;&#160;</a></span>setPattern()</h2>
 
@@ -349,7 +388,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d1/de5/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDateTimeInput.html#afd1ccb61fe9306229d92ed5824f7dde5">morph::ui::testing::detail::FakeDateTimeInput</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01366">1366</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01381">1381</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -386,7 +425,7 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 
 <p>Reimplemented in <a class="el" href="../../d1/de5/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeDateTimeInput.html#a7613706345ef15cf46c69e1798ff4945">morph::ui::testing::detail::FakeDateTimeInput</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01371">1371</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l01386">1386</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

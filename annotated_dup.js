@@ -864,6 +864,7 @@ var annotated_dup =
           [ "TranscriptionState", "d9/dc4/structmorph_1_1ui_1_1chat_1_1TranscriptionState.html", "d9/dc4/structmorph_1_1ui_1_1chat_1_1TranscriptionState" ],
           [ "TurnAccepted", "df/df9/structmorph_1_1ui_1_1chat_1_1TurnAccepted.html", "df/df9/structmorph_1_1ui_1_1chat_1_1TurnAccepted" ],
           [ "TurnEvent", "d1/d31/structmorph_1_1ui_1_1chat_1_1TurnEvent.html", "d1/d31/structmorph_1_1ui_1_1chat_1_1TurnEvent" ],
+          [ "TurnModels", "d5/d61/structmorph_1_1ui_1_1chat_1_1TurnModels.html", "d5/d61/structmorph_1_1ui_1_1chat_1_1TurnModels" ],
           [ "TurnPart", "d4/d6c/structmorph_1_1ui_1_1chat_1_1TurnPart.html", "d4/d6c/structmorph_1_1ui_1_1chat_1_1TurnPart" ],
           [ "TurnRequest", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html", "d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest" ],
           [ "TurnState", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html", "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState" ]

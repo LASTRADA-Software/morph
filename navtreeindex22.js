@@ -1,5 +1,11 @@
 var NAVTREEINDEX22 =
 {
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a6c58461f81f60bc7edfda23acfabc6ee":[3,0,0,32,0,53,10],
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a97cc2f7bbbcfff9e041fc9c306eb228f":[3,0,0,32,0,53,0],
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#aa42bf1b53f946fad55d62d41138e6f24":[3,0,0,32,0,53,9],
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#ab37f98a9b0016e4de1ca1a3905796ee4":[3,0,0,32,0,53,2],
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#adc45918a3e82bbe2f88180604abfa029":[3,0,0,32,0,53,4],
+"d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#aff1259e493edb1f645994f3597755af4":[3,0,0,32,0,53,6],
 "d5/d1d/structmorph_1_1reactive_1_1detail_1_1EqualityUsable_3_01std_1_1pair_3_01First_00_01Second_01_4_01_4.html":[1,0,0,0,0,4],
 "d5/d1d/structmorph_1_1reactive_1_1detail_1_1EqualityUsable_3_01std_1_1pair_3_01First_00_01Second_01_4_01_4.html":[3,0,0,23,0,3],
 "d5/d23/structmorph_1_1ui_1_1chat_1_1ToolCall.html":[3,0,0,32,1,32],
@@ -243,11 +249,5 @@ var NAVTREEINDEX22 =
 "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a371e8d69a67745f2aebf35080f6999bc":[3,0,0,32,186,17],
 "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a37284f97d8b492db5a2090fd8c5e1f3c":[1,0,0,1,185,30],
 "d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a37284f97d8b492db5a2090fd8c5e1f3c":[3,0,0,32,186,30],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a390f81052c295991e030833e979b5bff":[1,0,0,1,185,11],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a390f81052c295991e030833e979b5bff":[3,0,0,32,186,11],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a39f00df57242d2ac65de4532b99bb692":[1,0,0,1,185,48],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a39f00df57242d2ac65de4532b99bb692":[3,0,0,32,186,48],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a3b13490ccb62821cfa503cacb0c0606c":[1,0,0,1,185,0],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a3b13490ccb62821cfa503cacb0c0606c":[3,0,0,32,186,0],
-"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a40f83bc40601c925746f1520c5b6a836":[1,0,0,1,185,40]
+"d5/d48/classmorph_1_1ui_1_1FormGridSource.html#a390f81052c295991e030833e979b5bff":[1,0,0,1,185,11]
 };

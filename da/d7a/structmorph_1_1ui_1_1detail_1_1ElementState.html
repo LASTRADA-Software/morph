@@ -156,6 +156,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a9f091114b68ee9792752fd4747842681"><td class="mdescLeft">&#160;</td><td class="mdescRight">The committed value of an input whose value no expression binds.  <br /></td></tr>
 <tr class="memitem:a5497148404d6652cd6b9976c5c2e46ef" id="r_a5497148404d6652cd6b9976c5c2e46ef"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5497148404d6652cd6b9976c5c2e46ef">edited</a></td></tr>
 <tr class="memdesc:a5497148404d6652cd6b9976c5c2e46ef"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the user changed the draft since it last followed the bound value.  <br /></td></tr>
+<tr class="memitem:ae32ee2b35de4aae58ac5daa69eefbecf" id="r_ae32ee2b35de4aae58ac5daa69eefbecf"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ae32ee2b35de4aae58ac5daa69eefbecf">unreadable</a></td></tr>
+<tr class="memdesc:ae32ee2b35de4aae58ac5daa69eefbecf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the field holds text the user typed that is no value of its kind, such as half a date. The draft does not hold it, so it is <span class="tt">dirty</span> beside <span class="tt"><a class="el" href="#a5497148404d6652cd6b9976c5c2e46ef" title="Whether the user changed the draft since it last followed the bound value.">edited</a></span>.  <br /></td></tr>
 <tr class="memitem:af2af21f4c395c620210b2eab7a24c9ce" id="r_af2af21f4c395c620210b2eab7a24c9ce"><td class="memItemLeft"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt; bool &gt;&#160;</td><td class="memItemRight"><a class="el" href="#af2af21f4c395c620210b2eab7a24c9ce">touched</a></td></tr>
 <tr class="memdesc:af2af21f4c395c620210b2eab7a24c9ce"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it has been committed at least once (Enter or focus leaving after an edit).  <br /></td></tr>
 <tr class="memitem:ab64437fee5f82564b97e1f2820bbddcd" id="r_ab64437fee5f82564b97e1f2820bbddcd"><td class="memItemLeft">std::unique_ptr&lt; <a class="el" href="../../de/df1/classmorph_1_1reactive_1_1Scope.html">reactive::Scope</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ab64437fee5f82564b97e1f2820bbddcd">events</a></td></tr>
@@ -372,6 +374,24 @@ Public Attributes</h2></td></tr>
 
 </div>
 </div>
+<a id="ae32ee2b35de4aae58ac5daa69eefbecf" name="ae32ee2b35de4aae58ac5daa69eefbecf"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae32ee2b35de4aae58ac5daa69eefbecf">&#9670;&#160;</a></span>unreadable</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dc/d97/classmorph_1_1reactive_1_1Signal.html">reactive::Signal</a>&lt;bool&gt; morph::ui::detail::ElementState::unreadable</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the field holds text the user typed that is no value of its kind, such as half a date. The draft does not hold it, so it is <span class="tt">dirty</span> beside <span class="tt"><a class="el" href="#a5497148404d6652cd6b9976c5c2e46ef" title="Whether the user changed the draft since it last followed the bound value.">edited</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01661">1661</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
 <a id="af2af21f4c395c620210b2eab7a24c9ce" name="af2af21f4c395c620210b2eab7a24c9ce"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#af2af21f4c395c620210b2eab7a24c9ce">&#9670;&#160;</a></span>touched</h2>
 
@@ -386,7 +406,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it has been committed at least once (Enter or focus leaving after an edit). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01660">1660</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01663">1663</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -404,7 +424,7 @@ Public Attributes</h2></td></tr>
 
 <p>A form's <span class="tt">onSubmit</span>, <span class="tt">onSuccess</span> and <span class="tt">onError</span> effects, made anew at each lowering of the form. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01662">1662</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01665">1665</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -422,7 +442,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it has keyboard focus. The view tree reports no focus, so it stays false. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01664">1664</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01667">1667</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -440,7 +460,7 @@ Public Attributes</h2></td></tr>
 
 <p>A dialog's or drawer's <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span>, set by <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> and <span class="tt">close</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01666">1666</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01669">1669</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -458,7 +478,7 @@ Public Attributes</h2></td></tr>
 
 <p>How often <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> opened a dialog or drawer that was closed. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01668">1668</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01671">1671</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -476,7 +496,7 @@ Public Attributes</h2></td></tr>
 
 <p>A dialog's or drawer's <span class="tt"><a class="el" href="#aa017ba064313e52ec7940afaaf67d9d9" title="A dialog&#39;s or drawer&#39;s submitted.">submitted</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01670">1670</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01673">1673</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -494,7 +514,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's selected keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01672">1672</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01675">1675</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -512,7 +532,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's own sort, a list of keys, while no <span class="tt"><a class="el" href="#a2f093daf50a0f2ee699368319ae7c7cf" title="A table&#39;s own sort, a list of keys, while no sort key binds one.">sort</a></span> key binds one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01674">1674</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01677">1677</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -530,7 +550,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's last activated key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01676">1676</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01679">1679</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -548,7 +568,7 @@ Public Attributes</h2></td></tr>
 
 <p>Bumped when a check targeting it comes or goes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01678">1678</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01681">1681</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -566,7 +586,7 @@ Public Attributes</h2></td></tr>
 
 <p>A dialog's or drawer's scope while its content is mounted. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01680">1680</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01683">1683</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -584,7 +604,7 @@ Public Attributes</h2></td></tr>
 
 <p>The checks targeting it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01682">1682</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01685">1685</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -602,7 +622,7 @@ Public Attributes</h2></td></tr>
 
 <p>The value an expression binds (<span class="tt">value</span>, <span class="tt">checked</span>, <span class="tt">selected</span>, a table's <span class="tt"><a class="el" href="#af6a1d021de4e988a2f469e4f9c8252bd" title="A table&#39;s selected keys.">selection</a></span>); <span class="tt">nullptr</span> when the element is uncontrolled. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01685">1685</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01688">1688</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -620,7 +640,7 @@ Public Attributes</h2></td></tr>
 
 <p>What is wrong now, as a list of strings: <span class="tt">required</span> unmet, the node's <span class="tt"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180" title="What is wrong now, as a list of strings: required unmet, the node&#39;s errors, the reply&#39;s field errors ...">errors</a></span>, the reply's field errors and the failing checks' messages. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01688">1688</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01691">1691</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -638,7 +658,7 @@ Public Attributes</h2></td></tr>
 
 <p><span class="tt"><a class="el" href="#a9bcceb3094a1cdd51b8e99a5982e3180" title="What is wrong now, as a list of strings: required unmet, the node&#39;s errors, the reply&#39;s field errors ...">errors</a></span> without those a mutation's reply gave: what keeps a dialog from its next submission, since the reply's own go only with another reply. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01691">1691</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01694">1694</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -656,7 +676,7 @@ Public Attributes</h2></td></tr>
 
 <p>What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01694">1694</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01697">1697</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -674,7 +694,7 @@ Public Attributes</h2></td></tr>
 
 <p>What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.    </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01696">1696</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01699">1699</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -692,7 +712,7 @@ Public Attributes</h2></td></tr>
 
 <p>What the node's <span class="tt"><a class="el" href="#a91cf6abeb10d7f6bc331548298e2ee5f" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">visible</a></span>, <span class="tt"><a class="el" href="#a3fce9152a1137e361257b1d5017a9918" title="What the node&#39;s visible, enabled and open are now, as flags; nullptr for one it does not give....">enabled</a></span> and <span class="tt"><a class="el" href="#ad87d042dadc9f727e9062b781851b562" title="A dialog&#39;s or drawer&#39;s open, set by open and close.">open</a></span> are now, as flags; <span class="tt">nullptr</span> for one it does not give. Kept, so a value many others read is computed once.    </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01698">1698</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01701">1701</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -710,7 +730,7 @@ Public Attributes</h2></td></tr>
 
 <p>The facts of the locale scope a table or a select is mounted in, below the scope that declares it, which its rows, options and column labels are written in; null writes them in the declaring scope's. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01701">1701</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01704">1704</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -728,7 +748,7 @@ Public Attributes</h2></td></tr>
 
 <p>Where a grid the element keeps was lowered last, which its cells' expressions are read in; null for an element that keeps none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01704">1704</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01707">1707</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -746,7 +766,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's rows or a select's options, for its counts and <span class="tt">selectedOption</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01706">1706</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01709">1709</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -764,7 +784,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's bound <span class="tt"><a class="el" href="#a2f093daf50a0f2ee699368319ae7c7cf" title="A table&#39;s own sort, a list of keys, while no sort key binds one.">sort</a></span>; <span class="tt">nullptr</span> while the table holds its own. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01708">1708</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01711">1711</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -782,7 +802,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table's rows as it shows them, in its engine's order, and the page of them it shows: what every reader of the table's element values reads; <span class="tt">nullptr</span> for a table without <span class="tt"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438" title="A table&#39;s rows or a select&#39;s options, for its counts and selectedOption.">rows</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01711">1711</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01714">1714</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -800,7 +820,7 @@ Public Attributes</h2></td></tr>
 
 <p>The rows a table's mount reads: a table over <span class="tt"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438" title="A table&#39;s rows or a select&#39;s options, for its counts and selectedOption.">rows</a></span> its <span class="tt"><a class="el" href="../../d1/d61/classmorph_1_1ui_1_1EngineRows.html" title="A table&#39;s rows over a table::Engine: every row is present.">EngineRows</a></span>, a model-backed table the rows over its window that tell the element of each change and gesture, a collection its engine's rows that tell its table of each change; null for any other element. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01715">1715</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01718">1718</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -818,7 +838,7 @@ Public Attributes</h2></td></tr>
 
 <p>A model-backed table's window over the server's pages; null for any other element. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01717">1717</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01720">1720</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -836,7 +856,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="#a71536346fc591492bee40816ec25796a" title="A form&#39;s session (spec 2), made when the element is wired; null when its schema is unknown.">form</a></span>'s session (spec 2), made when the element is wired; null when its schema is unknown. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01719">1719</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01722">1722</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -854,7 +874,7 @@ Public Attributes</h2></td></tr>
 
 <p>Loads the form with what its <span class="tt">prefill</span> gives now, when that changed since it was last loaded; empty for a form without one. A command that reads a form right after a <span class="tt">set</span> its prefill follows runs it first. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01722">1722</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01725">1725</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -872,7 +892,7 @@ Public Attributes</h2></td></tr>
 
 <p>Puts a form back to what its <span class="tt">prefill</span> gives now, whatever was typed; empty for a form without one. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01724">1724</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01727">1727</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -890,7 +910,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="#a2386249559cbedb11911818a512e2c09" title="A collection&#39;s session (spec 2), made when the element is wired; null when its view document is unkno...">collection</a></span>'s session (spec 2), made when the element is wired; null when its view document is unknown or does not build. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01727">1727</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01730">1730</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -908,7 +928,7 @@ Public Attributes</h2></td></tr>
 
 <p>A <span class="tt"><a class="el" href="#a61861dd646bf624c7790632dcccdd9f5" title="A wizard&#39;s session (spec 2), made when the element is wired; null when its wizard document or a step&#39;...">wizard</a></span>'s session (spec 2), made when the element is wired; null when its wizard document or a step's schema is unknown or does not build. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01730">1730</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01733">1733</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -926,7 +946,7 @@ Public Attributes</h2></td></tr>
 
 <p>A model-backed table's rows, description, persisted state and status line, made when the element is wired; null for any other element. It outlives every mount of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01733">1733</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01736">1736</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -944,7 +964,7 @@ Public Attributes</h2></td></tr>
 
 <p>A table over <span class="tt"><a class="el" href="#a1e5d0c426d2c18cfb40a25d020127438" title="A table&#39;s rows or a select&#39;s options, for its counts and selectedOption.">rows</a></span>: its source, engine and page, its persisted state and its status line, made when the element is wired; a collection's table: its engine over the session's source, its configuring, persisted state and status line. Null for any other element. It outlives every mount of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01737">1737</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01740">1740</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -962,7 +982,7 @@ Public Attributes</h2></td></tr>
 
 <p>A grid of a form (a table with <span class="tt"><a class="el" href="#a71536346fc591492bee40816ec25796a" title="A form&#39;s session (spec 2), made when the element is wired; null when its schema is unknown.">form</a></span> and <span class="tt">field</span>) or a fixed grid (a table with <span class="tt">layoutRows</span>): its grid and its status line, made when the table is first lowered; null for any other element. It outlives every mount of the table. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01741">1741</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01744">1744</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -980,7 +1000,7 @@ Public Attributes</h2></td></tr>
 
 <p>A form's fields drawn as grids through a field overlay's <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a1b3c921ce2a6f18f482f6022a88ef42d" title="Cells in a fixed number of columns.">grid</a></span> part, by the field's name: each an element of its own, whose node is the part, holding its grid. Empty for any other element. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01744">1744</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l01747">1747</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

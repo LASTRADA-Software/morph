@@ -8,6 +8,7 @@ var structmorph_1_1ui_1_1detail_1_1ElementState =
     [ "draft", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a0495623e28b252d69995ce0db3f69f41", null ],
     [ "committed", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a9f091114b68ee9792752fd4747842681", null ],
     [ "edited", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#a5497148404d6652cd6b9976c5c2e46ef", null ],
+    [ "unreadable", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#ae32ee2b35de4aae58ac5daa69eefbecf", null ],
     [ "touched", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#af2af21f4c395c620210b2eab7a24c9ce", null ],
     [ "events", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#ab64437fee5f82564b97e1f2820bbddcd", null ],
     [ "focused", "da/d7a/structmorph_1_1ui_1_1detail_1_1ElementState.html#aadd36dae8eb50fa7421aa5702fb4b4fe", null ],

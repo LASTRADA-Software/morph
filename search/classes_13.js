@@ -128,13 +128,14 @@ var searchData=
   ['treewidget_125',['TreeWidget',['../d9/d66/classmorph_1_1ui_1_1TreeWidget.html',1,'morph::ui']]],
   ['turnaccepted_126',['TurnAccepted',['../df/df9/structmorph_1_1ui_1_1chat_1_1TurnAccepted.html',1,'morph::ui::chat']]],
   ['turnevent_127',['TurnEvent',['../d1/d31/structmorph_1_1ui_1_1chat_1_1TurnEvent.html',1,'morph::ui::chat']]],
-  ['turnpart_128',['TurnPart',['../d4/d6c/structmorph_1_1ui_1_1chat_1_1TurnPart.html',1,'morph::ui::chat']]],
-  ['turnrequest_129',['TurnRequest',['../d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html',1,'morph::ui::chat']]],
-  ['turnstate_130',['TurnState',['../d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html',1,'morph::ui::chat']]],
-  ['type_131',['Type',['../df/d58/structmorph_1_1ui_1_1Type.html',1,'morph::ui']]],
-  ['type_132',['type',['../df/d19/structmorph_1_1model_1_1HandlerResult.html',1,'morph::model::type&lt; T &gt;'],['../d7/d2c/structmorph_1_1procedure_1_1detail_1_1AcquireKeyOf.html',1,'morph::procedure::detail::type&lt; M &gt;'],['../d5/ddf/structmorph_1_1table_1_1detail_1_1TableRowOf.html',1,'morph::table::detail::type&lt;&gt;'],['../d8/d96/structmorph_1_1ui_1_1author_1_1detail_1_1LiteralOf.html',1,'morph::ui::author::detail::type&lt;&gt;'],['../d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped.html',1,'morph::ui::author::detail::type&lt; T &gt;']]],
-  ['typed_133',['Typed',['../df/d32/structmorph_1_1table_1_1Typed.html',1,'morph::table']]],
-  ['typedforeach_134',['TypedForEach',['../df/d32/classmorph_1_1ui_1_1detail_1_1TypedForEach.html',1,'morph::ui::detail']]],
-  ['typedmeasure_135',['TypedMeasure',['../dc/d50/structmorph_1_1ui_1_1TypedMeasure.html',1,'morph::ui']]],
-  ['typedwindowrows_136',['TypedWindowRows',['../d0/d86/structmorph_1_1table_1_1detail_1_1TypedWindowRows.html',1,'morph::table::detail']]]
+  ['turnmodels_128',['TurnModels',['../d5/d61/structmorph_1_1ui_1_1chat_1_1TurnModels.html',1,'morph::ui::chat']]],
+  ['turnpart_129',['TurnPart',['../d4/d6c/structmorph_1_1ui_1_1chat_1_1TurnPart.html',1,'morph::ui::chat']]],
+  ['turnrequest_130',['TurnRequest',['../d5/d78/structmorph_1_1ui_1_1chat_1_1TurnRequest.html',1,'morph::ui::chat']]],
+  ['turnstate_131',['TurnState',['../d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html',1,'morph::ui::chat']]],
+  ['type_132',['Type',['../df/d58/structmorph_1_1ui_1_1Type.html',1,'morph::ui']]],
+  ['type_133',['type',['../df/d19/structmorph_1_1model_1_1HandlerResult.html',1,'morph::model::type&lt; T &gt;'],['../d7/d2c/structmorph_1_1procedure_1_1detail_1_1AcquireKeyOf.html',1,'morph::procedure::detail::type&lt; M &gt;'],['../d5/ddf/structmorph_1_1table_1_1detail_1_1TableRowOf.html',1,'morph::table::detail::type&lt;&gt;'],['../d8/d96/structmorph_1_1ui_1_1author_1_1detail_1_1LiteralOf.html',1,'morph::ui::author::detail::type&lt;&gt;'],['../d3/d5c/structmorph_1_1ui_1_1author_1_1detail_1_1Unwrapped.html',1,'morph::ui::author::detail::type&lt; T &gt;']]],
+  ['typed_134',['Typed',['../df/d32/structmorph_1_1table_1_1Typed.html',1,'morph::table']]],
+  ['typedforeach_135',['TypedForEach',['../df/d32/classmorph_1_1ui_1_1detail_1_1TypedForEach.html',1,'morph::ui::detail']]],
+  ['typedmeasure_136',['TypedMeasure',['../dc/d50/structmorph_1_1ui_1_1TypedMeasure.html',1,'morph::ui']]],
+  ['typedwindowrows_137',['TypedWindowRows',['../d0/d86/structmorph_1_1table_1_1detail_1_1TypedWindowRows.html',1,'morph::table::detail']]]
 ];

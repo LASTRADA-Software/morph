@@ -1,5 +1,7 @@
 var NAVTREEINDEX1 =
 {
+"d0/d41/structmorph_1_1ui_1_1CustomScreenChecked.html#af76c37a4dee8b3a4373bad99b2f325e6":[3,0,0,32,104,0],
+"d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider.html":[3,0,0,32,1,1,0],
 "d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider.html#a1b8679c66fe6c2bdb360e3539b30f10b":[3,0,0,32,1,1,0,3],
 "d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider.html#a34684102566d76e8af1bf0fd5762127f":[3,0,0,32,1,1,0,0],
 "d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider.html#a4052389c632d49ded7997baa1c39a05f":[3,0,0,32,1,1,0,2],
@@ -247,7 +249,5 @@ var NAVTREEINDEX1 =
 "d0/d9c/classmorph_1_1ui_1_1TourRegistry.html#a9697aa64ea39085be50e5e3bac67f06c":[1,0,0,1,496,3],
 "d0/d9c/classmorph_1_1ui_1_1TourRegistry.html#a9697aa64ea39085be50e5e3bac67f06c":[3,0,0,32,497,3],
 "d0/d9c/classmorph_1_1ui_1_1TourRegistry.html#adc17c215daff77070da6b24df299f3ae":[1,0,0,1,496,5],
-"d0/d9c/classmorph_1_1ui_1_1TourRegistry.html#adc17c215daff77070da6b24df299f3ae":[3,0,0,32,497,5],
-"d0/d9c/structmorph_1_1ui_1_1SetSortDirection.html":[1,0,0,1,386],
-"d0/d9c/structmorph_1_1ui_1_1SetSortDirection.html":[3,0,0,32,387]
+"d0/d9c/classmorph_1_1ui_1_1TourRegistry.html#adc17c215daff77070da6b24df299f3ae":[3,0,0,32,497,5]
 };

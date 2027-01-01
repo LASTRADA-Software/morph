@@ -146,6 +146,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a570eb8b858cbedfe5239ffea85b919bf"><td class="mdescLeft">&#160;</td><td class="mdescRight">Visibility, enablement, layout, drag-and-drop.  <br /></td></tr>
 <tr class="memitem:aa29aadd733eaeac4210e5636dd2d5067" id="r_aa29aadd733eaeac4210e5636dd2d5067"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aa29aadd733eaeac4210e5636dd2d5067">pattern</a></td></tr>
 <tr class="memdesc:aa29aadd733eaeac4210e5636dd2d5067"><td class="mdescLeft">&#160;</td><td class="mdescRight">The pattern the value is shown and read in (<span class="tt"><a class="el" href="../../d3/d89/date__pattern_8hpp.html#a89c061e04e31b770e72f93ac6e97b730" title="Checks a date pattern: only the tokens yyyy, MM, MMM, dd, HH, mm, ss and xxx and the literals -,...">checkDatePattern</a></span>), ISO being always read too; empty means ISO.  <br /></td></tr>
+<tr class="memitem:a2cd8cb33d86317d62aed826bd56e374d" id="r_a2cd8cb33d86317d62aed826bd56e374d"><td class="memItemLeft">std::function&lt; void(bool)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a2cd8cb33d86317d62aed826bd56e374d">onUnreadable</a></td></tr>
+<tr class="memdesc:a2cd8cb33d86317d62aed826bd56e374d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with <span class="tt">true</span> when an edit ended in text that names no instant, which <span class="tt"><a class="el" href="#ac4ce42130e5f69b59771ae80eb9e331b" title="Called with the instant the user entered, or nullopt when they cleared the field.">onChange</a></span> does not report, and with <span class="tt">false</span> when a later edit ended with the value held before; after another value, only <span class="tt"><a class="el" href="#ac4ce42130e5f69b59771ae80eb9e331b" title="Called with the instant the user entered, or nullopt when they cleared the field.">onChange</a></span> is.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A date, or a date and time, edited in a display zone and reported as an instant. </p>
@@ -311,6 +313,24 @@ Public Attributes</h2></td></tr>
 <p>The pattern the value is shown and read in (<span class="tt"><a class="el" href="../../d3/d89/date__pattern_8hpp.html#a89c061e04e31b770e72f93ac6e97b730" title="Checks a date pattern: only the tokens yyyy, MM, MMM, dd, HH, mm, ss and xxx and the literals -,...">checkDatePattern</a></span>), ISO being always read too; empty means ISO. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01958">1958</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a2cd8cb33d86317d62aed826bd56e374d" name="a2cd8cb33d86317d62aed826bd56e374d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a2cd8cb33d86317d62aed826bd56e374d">&#9670;&#160;</a></span>onUnreadable</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(bool)&gt; morph::ui::DateTimeInput::onUnreadable</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with <span class="tt">true</span> when an edit ended in text that names no instant, which <span class="tt"><a class="el" href="#ac4ce42130e5f69b59771ae80eb9e331b" title="Called with the instant the user entered, or nullopt when they cleared the field.">onChange</a></span> does not report, and with <span class="tt">false</span> when a later edit ended with the value held before; after another value, only <span class="tt"><a class="el" href="#ac4ce42130e5f69b59771ae80eb9e331b" title="Called with the instant the user entered, or nullopt when they cleared the field.">onChange</a></span> is. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l01963">1963</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

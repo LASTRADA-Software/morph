@@ -149,6 +149,8 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:aa9477f3a35f1b61ae17b96597d004639"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what a user edit calls, with the colour entered or chosen.  <br /></td></tr>
 <tr class="memitem:a292fdd764324797271f1807038428c22" id="r_a292fdd764324797271f1807038428c22"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a292fdd764324797271f1807038428c22">setOnCommit</a> (std::function&lt; void(std::string)&gt; onCommit) override</td></tr>
 <tr class="memdesc:a292fdd764324797271f1807038428c22"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what a commit calls, with the colour: Enter or leaving the hex field after an edit, or a swatch's press. It runs after <span class="tt">onChange</span> for the same colour.  <br /></td></tr>
+<tr class="memitem:ae99e855a905ef11edc2cc5e898751d14" id="r_ae99e855a905ef11edc2cc5e898751d14"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ae99e855a905ef11edc2cc5e898751d14">setOnUnreadable</a> (std::function&lt; void(bool)&gt; onUnreadable) override</td></tr>
+<tr class="memdesc:ae99e855a905ef11edc2cc5e898751d14"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets what the backend calls when an edit ends in text that names no colour, with <span class="tt">true</span>, and when a later edit ends with the value the field held before, with <span class="tt">false</span>. An edit that ends with another value calls <span class="tt">onChange</span> alone, which says that the text is gone, as <span class="tt"><a class="el" href="#ae110ae77bfc37277e3b848f4fe8ca1e3" title="Shows a colour. Never calls a handler.">setValue</a></span> does. The default drops the handler, so such text is not known to be unsaved.  <br /></td></tr>
 <tr class="memitem:ac5fe1661f3e2443ca48f53e7acdae6ae" id="r_ac5fe1661f3e2443ca48f53e7acdae6ae"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#ac5fe1661f3e2443ca48f53e7acdae6ae">setCaption</a> (std::string_view label, bool shown) override</td></tr>
 <tr class="memdesc:ac5fe1661f3e2443ca48f53e7acdae6ae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets the field's label, and whether the input draws it as a visible caption above its control. Without <span class="tt">shown</span>, the caption is drawn elsewhere (a form's cell), or not at all.  <br /></td></tr>
 <tr class="memitem:ad90d99168ccf71f848d2185c595103fc" id="r_ad90d99168ccf71f848d2185c595103fc"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../d0/ded/structmorph_1_1ui_1_1ColorSwatch.html">ColorSwatch</a> &gt; const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#ad90d99168ccf71f848d2185c595103fc">swatches</a> () const noexcept</td></tr>
@@ -230,7 +232,7 @@ Additional Inherited Members</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A fake <span class="tt"><a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html" title="A colour: a preview, a hex field and a row of swatches.">ColorInputWidget</a></span>: properties <span class="tt">value</span>, <span class="tt"><a class="el" href="#ad90d99168ccf71f848d2185c595103fc" title="The swatches last set.">swatches</a></span> (each <span class="tt">#rrggbb</span>, with <span class="tt">:label</span> when it has one), <span class="tt">caption</span>, <span class="tt">captionShown</span>, and <span class="tt">error</span> while the user's last text was not a colour. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01744">1744</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01749">1749</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ae110ae77bfc37277e3b848f4fe8ca1e3" name="ae110ae77bfc37277e3b848f4fe8ca1e3"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae110ae77bfc37277e3b848f4fe8ca1e3">&#9670;&#160;</a></span>setValue()</h2>
@@ -265,7 +267,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a500201ca4e0b691dc840999c70c04e28">morph::ui::ColorInputWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01747">1747</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01752">1752</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -302,7 +304,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a3fa8c112120c83f710c935b0f99169cd">morph::ui::ColorInputWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01754">1754</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01759">1759</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -339,7 +341,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a630264c08ec63498a83081023337ba6a">morph::ui::ColorInputWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01760">1760</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01765">1765</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -376,7 +378,44 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a562ace1ea47f6c8bb79d85dd902fab46">morph::ui::ColorInputWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01761">1761</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01766">1766</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae99e855a905ef11edc2cc5e898751d14" name="ae99e855a905ef11edc2cc5e898751d14"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae99e855a905ef11edc2cc5e898751d14">&#9670;&#160;</a></span>setOnUnreadable()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::testing::detail::FakeColorInput::setOnUnreadable </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void(bool)&gt;</td>          <td class="paramname"><span class="paramname"><em>onUnreadable</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Sets what the backend calls when an edit ends in text that names no colour, with <span class="tt">true</span>, and when a later edit ends with the value the field held before, with <span class="tt">false</span>. An edit that ends with another value calls <span class="tt">onChange</span> alone, which says that the text is gone, as <span class="tt"><a class="el" href="#ae110ae77bfc37277e3b848f4fe8ca1e3" title="Shows a colour. Never calls a handler.">setValue</a></span> does. The default drops the handler, so such text is not known to be unsaved. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">onUnreadable</td><td>The handler; empty does nothing. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented from <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#ad29cddddd720f74b270caa99b40e1b92">morph::ui::ColorInputWidget</a>.</p>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01767">1767</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -418,7 +457,7 @@ Additional Inherited Members</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#adb02bb4d5ede066bc544cc5229f4bd64">morph::ui::ColorInputWidget</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01762">1762</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01770">1770</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +487,7 @@ Additional Inherited Members</h2></td></tr>
 <p>The swatches last set. </p>
 <dl class="section return"><dt>Returns</dt><dd>Them, in order. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01769">1769</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l01777">1777</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>

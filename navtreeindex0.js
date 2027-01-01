@@ -51,12 +51,14 @@ var NAVTREEINDEX0 =
 "d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a3fa8c112120c83f710c935b0f99169cd":[3,0,0,32,79,1],
 "d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a500201ca4e0b691dc840999c70c04e28":[1,0,0,1,78,0],
 "d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a500201ca4e0b691dc840999c70c04e28":[3,0,0,32,79,0],
-"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a562ace1ea47f6c8bb79d85dd902fab46":[1,0,0,1,78,3],
-"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a562ace1ea47f6c8bb79d85dd902fab46":[3,0,0,32,79,3],
+"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a562ace1ea47f6c8bb79d85dd902fab46":[1,0,0,1,78,4],
+"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a562ace1ea47f6c8bb79d85dd902fab46":[3,0,0,32,79,4],
 "d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a630264c08ec63498a83081023337ba6a":[1,0,0,1,78,2],
 "d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#a630264c08ec63498a83081023337ba6a":[3,0,0,32,79,2],
-"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#adb02bb4d5ede066bc544cc5229f4bd64":[1,0,0,1,78,4],
-"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#adb02bb4d5ede066bc544cc5229f4bd64":[3,0,0,32,79,4],
+"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#ad29cddddd720f74b270caa99b40e1b92":[1,0,0,1,78,3],
+"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#ad29cddddd720f74b270caa99b40e1b92":[3,0,0,32,79,3],
+"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#adb02bb4d5ede066bc544cc5229f4bd64":[1,0,0,1,78,5],
+"d0/d0b/classmorph_1_1ui_1_1ColorInputWidget.html#adb02bb4d5ede066bc544cc5229f4bd64":[3,0,0,32,79,5],
 "d0/d0d/classmorph_1_1forms_1_1FieldState.html":[3,0,0,10,40],
 "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a043ae2850ae00664b3d38a5da357e208":[3,0,0,10,40,35],
 "d0/d0d/classmorph_1_1forms_1_1FieldState.html#a051db3d93842ecd9dc38c06747f929fe":[3,0,0,10,40,22],
@@ -247,7 +249,5 @@ var NAVTREEINDEX0 =
 "d0/d3b/structmorph_1_1ui_1_1ThemeShadow.html#ae3acb5131199bdb1eacc094eac6590da":[3,0,0,32,484,4],
 "d0/d41/structmorph_1_1ui_1_1CustomScreenChecked.html":[1,0,0,1,103],
 "d0/d41/structmorph_1_1ui_1_1CustomScreenChecked.html":[3,0,0,32,104],
-"d0/d41/structmorph_1_1ui_1_1CustomScreenChecked.html#af76c37a4dee8b3a4373bad99b2f325e6":[1,0,0,1,103,0],
-"d0/d41/structmorph_1_1ui_1_1CustomScreenChecked.html#af76c37a4dee8b3a4373bad99b2f325e6":[3,0,0,32,104,0],
-"d0/d45/classmorph_1_1ui_1_1chat_1_1testing_1_1FakeChatProvider.html":[3,0,0,32,1,1,0]
+"d0/d41/structmorph_1_1ui_1_1CustomScreenChecked.html#af76c37a4dee8b3a4373bad99b2f325e6":[1,0,0,1,103,0]
 };
