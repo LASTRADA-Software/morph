@@ -143,7 +143,7 @@ morph::wire::Envelope serverReply(morph::backend::RemoteServer& server, std::str
     auto future = replied.get_future();
     server.handle(morph::wire::encode(executeEnvelope(registered.modelId, "T_ErrLeaky", actionType, body)),
                   [&replied](std::string reply) { replied.set_value(std::move(reply)); });
-    REQUIRE(future.wait_for(std::chrono::seconds{30}) == std::future_status::ready);
+    REQUIRE(future.wait_for(morph::testing::scaledBudget(std::chrono::seconds{30})) == std::future_status::ready);
     return morph::wire::decode(future.get());
 }
 
@@ -236,7 +236,7 @@ TEST_CASE("an execute started with an origin answers a throw with the redacted t
     server->executeWithOrigin(executeEnvelope(registered.modelId, "T_ErrLeaky", "T_ErrFine", R"({"value":1})"),
                               morph::session::RunOrigin{.kind = "assistant", .text = "run it"},
                               [&replied](std::string const& reply) { replied.set_value(reply); });
-    REQUIRE(future.wait_for(std::chrono::seconds{30}) == std::future_status::ready);
+    REQUIRE(future.wait_for(morph::testing::scaledBudget(std::chrono::seconds{30})) == std::future_status::ready);
     auto const reply = morph::wire::decode(future.get());
 
     REQUIRE(reply.kind == "err");

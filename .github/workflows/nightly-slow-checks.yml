@@ -126,8 +126,9 @@ jobs:
           MORPH_TEST_TIMEOUT_SCALE: "10"
         # Each suite has its own wall-clock budget, about twice its slowest passing
         # run, so a hung test case fails its suite and the remaining suites still
-        # run, inside the job's limit. Budgets sum to 250 minutes; the build takes
-        # up to 100.
+        # run, inside the job's limit. Budgets sum to 240 minutes; the build takes
+        # up to 100. A suite that runs for more than 15 minutes in one process is
+        # split into shards.
         #
         # stdout is line-buffered (stdbuf, whose preload Valgrind passes on to the
         # program) and Catch2 prints every case's duration as it finishes, so the
@@ -147,9 +148,9 @@ jobs:
             tests/morph_core_tests:10 \
             tests/morph_runtime_tests:20 \
             tests/morph_forms_tests:10 \
-            tests/morph_ui_document_tests:80 \
-            tests/morph_ui_shell_tests:20 \
-            tests/morph_ui_table_tests:40:4 \
+            tests/morph_ui_document_tests:50:4 \
+            tests/morph_ui_shell_tests:20:4 \
+            tests/morph_ui_table_tests:60:4 \
             tests/net/morph_net_tests:60 \
             tests/offline_sqlite/morph_offline_sqlite_tests:10; do
             IFS=: read -r suite budget shards <<<"$entry"

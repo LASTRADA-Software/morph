@@ -2002,7 +2002,7 @@ TEST_CASE("a procedure's calls run under the origin the server gave the execute"
         auto answered = std::make_shared<std::promise<std::string>>();
         auto answer = answered->get_future();
         send([answered](std::string const& text) { answered->set_value(text); });
-        REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         return morph::wire::decode(answer.get());
     };
     auto const bound = ask([&](auto reply) {
@@ -2061,7 +2061,7 @@ TEST_CASE("an attempt that goes without ending gives back the gates and referenc
     std::promise<bool> entered;
     auto answer = entered.get_future();
     host->strandsOfPool->runOnStrand({1}, [&] { entered.set_value(holder->actionGate().tryEnter()); });
-    REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+    REQUIRE(answer.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
     CHECK(answer.get());
 }
 

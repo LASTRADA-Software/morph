@@ -13,6 +13,8 @@
 #include <optional>
 #include <stdexcept>
 
+#include "test_support.hpp"
+
 namespace {
 
 using morph::exec::MainThreadExecutor;
@@ -54,7 +56,7 @@ Seen runOnPool(ThreadPoolExecutor& pool, Body body) {
     std::promise<Seen> done;
     auto result = done.get_future();
     pool.post([&] { done.set_value(body()); });
-    REQUIRE(result.wait_for(std::chrono::seconds{10}) == std::future_status::ready);
+    REQUIRE(result.wait_for(morph::testing::scaledBudget(std::chrono::seconds{10})) == std::future_status::ready);
     return result.get();
 }
 

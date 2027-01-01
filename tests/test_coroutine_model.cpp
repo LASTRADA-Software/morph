@@ -1307,7 +1307,7 @@ TEST_CASE("dispatchAsync reports a Task handler's refused journal append as Acti
             "Coro_Model", "Coro_Double", *holder, "{}", executor, core::async::StopToken{},
             [&](const std::string&, const std::exception_ptr& error) { outcome.set_value(error); });
     });
-    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    REQUIRE(settled.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
     auto const error = settled.get();
 
     // The wire payload decodes to x == 0, so the committed result is 0.
@@ -1362,7 +1362,7 @@ TEST_CASE("a Task handler that refuses before it makes its Task is journaled as 
                 "Coro_Model", "Coro_Early", *holder, "{}", executor, core::async::StopToken{},
                 [&](const std::string&, const std::exception_ptr& error) { outcome.set_value(error); });
         });
-        REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+        REQUIRE(settled.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         CHECK(holds<std::invalid_argument>(settled.get()));
         strands->close();
     }
@@ -1489,7 +1489,7 @@ TEST_CASE("a Task handler that throws is journalled as Outcome::Failed, locally 
             "Coro_Model", "Coro_Throw", *holder, "{}", executor, core::async::StopToken{},
             [&](const std::string&, const std::exception_ptr& error) { outcome.set_value(error); });
     });
-    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    REQUIRE(settled.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
     REQUIRE(settled.get() != nullptr);
     strands->close();
 
@@ -1646,7 +1646,7 @@ TEST_CASE("ActionGate counts a second thread inside it as an overlap", "[corouti
             static_cast<void>(released.wait_for(5s));
         });
     }};
-    REQUIRE(inside.get_future().wait_for(5s) == std::future_status::ready);
+    REQUIRE(inside.get_future().wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
 
     // The holder is still inside enter(); this thread touching the gate now is
     // exactly the misuse the counter exists to catch.
@@ -1994,7 +1994,7 @@ TEST_CASE("the server's Task runner records a result that cannot move, because i
                                      outcome.set_value({resultJson, error});
                                  });
     });
-    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    REQUIRE(settled.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
     auto const [resultJson, error] = settled.get();
     auto const moves = coro_test::fragileMoves.load();
     coro_test::fragileMovesThrow = false;
@@ -2038,7 +2038,7 @@ TEST_CASE("the Task driver hands its handler's result to done in place, and free
                                        .error = error != nullptr});
             });
     });
-    REQUIRE(settled.wait_for(5s) == std::future_status::ready);
+    REQUIRE(settled.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
     auto const seen = settled.get();
     coro_test::fragileMovesThrow = false;
     strands->close();

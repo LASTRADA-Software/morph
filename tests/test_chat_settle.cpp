@@ -153,7 +153,7 @@ struct Rig {
         auto replied = std::make_shared<std::promise<std::string>>();
         auto answer = replied->get_future();
         server->handle(wire::encode(env), [replied](std::string const& text) { replied->set_value(text); }, cid);
-        REQUIRE(answer.wait_for(5s) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         return wire::decode(answer.get());
     }
 

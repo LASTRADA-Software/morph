@@ -468,10 +468,10 @@ TEST_CASE("table over the bridge: one sort for many watchers", "[net][tables][vi
         REQUIRE(client.pumpUntil([&] { return !client.changes.empty(); }));
     }
     // The fifty refetches are sent before any reply is read, and the computation they share waits until the other
-    // forty-nine have joined it (or ten seconds, when they compute instead).
+    // forty-nine have joined it (or the wait gives up, when they compute instead).
     auto const waitsBefore = server.server->viewStats().waits;
     server.gate = [&server, waitsBefore] {
-        auto const deadline = std::chrono::steady_clock::now() + 10s;
+        auto const deadline = std::chrono::steady_clock::now() + morph::testing::scaledBudget(10s);
         while (server.server->viewStats().waits < waitsBefore + 49 && std::chrono::steady_clock::now() < deadline) {
             std::this_thread::yield();
         }
@@ -489,7 +489,7 @@ TEST_CASE("table over the bridge: one sort for many watchers", "[net][tables][vi
                              [&replies, i](ui::ExchangeReply answer) { replies[i] = std::move(answer); });
     }
     for (std::size_t i = 0; i < clients.size(); ++i) {
-        REQUIRE(clients[i]->pumpUntil([&] { return replies[i].has_value(); }, 30s));
+        REQUIRE(clients[i]->pumpUntil([&] { return replies[i].has_value(); }, morph::testing::scaledBudget(30s)));
         REQUIRE(replies[i]->has_value());
         CHECK((*replies[i])->kind == "ok");
     }

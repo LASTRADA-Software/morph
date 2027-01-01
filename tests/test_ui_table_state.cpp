@@ -37,6 +37,7 @@
 #include <utility>
 #include <vector>
 
+#include "test_support.hpp"
 #include "ui_preferences_support.hpp"
 #include "ui_table_support.hpp"
 
@@ -71,16 +72,21 @@ table::TableStateKey const kKey = keyOf("samples");
 struct StateServer {
     explicit StateServer(TableStateOptions options, std::shared_ptr<morph::session::IAuthorizer> authorizer =
                                                         std::make_shared<prefs_test::TokenAuthorizer>()) {
+        if (!options.clock) {
+            // An upload expires on a clock that stands still, so a slow run (a sanitizer, Valgrind) drops none.
+            options.clock = [] { return std::chrono::milliseconds{0}; };
+        }
         ui::registerTableState(prefs, dispatcher, registry, std::move(options));
         server = std::make_shared<morph::backend::RemoteServer>(pool, std::move(authorizer), dispatcher, registry);
     }
 
     morph::wire::Envelope send(morph::wire::Envelope const& request) {
-        std::promise<std::string> replied;
-        auto reply = replied.get_future();
+        // Shared with the reply, which comes after this call has returned when the wait below gives up.
+        auto const replied = std::make_shared<std::promise<std::string>>();
+        auto reply = replied->get_future();
         server->handle(morph::wire::encode(request),
-                       [&replied](std::string text) { replied.set_value(std::move(text)); });
-        REQUIRE(reply.wait_for(std::chrono::seconds{10}) == std::future_status::ready);
+                       [replied](std::string text) { replied->set_value(std::move(text)); });
+        REQUIRE(reply.wait_for(morph::testing::scaledBudget(std::chrono::seconds{10})) == std::future_status::ready);
         return morph::wire::decode(reply.get());
     }
 

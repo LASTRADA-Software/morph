@@ -384,7 +384,8 @@ inline void checkConcurrentInserts(JobStoreCheck& check, ::morph::jobs::IJobStor
     static_cast<void>(store.insert(jobRow("runner")));
     std::array<std::vector<std::string>, 4> answers;
     std::barrier together{static_cast<std::ptrdiff_t>(answers.size())};
-    std::atomic<int> working{static_cast<int>(answers.size())};
+    int const inserts = static_cast<int>(answers.size()) * kKeys;
+    std::atomic<int> finished{0};
     std::atomic<bool> threw{false};
     std::vector<std::thread> threads;
     threads.reserve(answers.size());
@@ -399,18 +400,23 @@ inline void checkConcurrentInserts(JobStoreCheck& check, ::morph::jobs::IJobStor
                 } catch (std::exception const&) {
                     threw = true;
                 }
+                ++finished;
+                finished.notify_one();
             }
-            --working;
         });
     }
     int saves = 0;
     std::exception_ptr failure;
     try {
-        while (saves == 0 || working > 0) {
+        // One round for each insert that ended, beside those that still run. A loop without this wait can keep a
+        // store's lock from the inserts for minutes where threads take turns, as under Valgrind.
+        for (int seen = 0; saves == 0 || seen < inserts;) {
             auto job = jobRow("runner");
             job.step = ++saves;
             store.save(job);
             static_cast<void>(store.due(jobInstant(5), {}, 10));
+            finished.wait(seen);
+            seen = finished;
         }
     } catch (...) {
         failure = std::current_exception();
