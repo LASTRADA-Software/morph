@@ -572,10 +572,13 @@ TEST_CASE("custom screen chrome: Save as... asked again while the source is bein
     rig.click("source_button_notes.edit");
     rig.click("source_save_as");
     rig.type("save_as_title", "Once");
+    // The preview's answer closes the dialog, so it must not arrive before the dialog is read.
+    ServerHold hold{rig};
     rig.click("save_as_confirm");
     rig.chrome->askSaveAs(rig.tabAt(0), true);
     REQUIRE(rig.find("TextInput", "save_as_title").has_value());
     CHECK(rig.field("save_as_title") == "Once");
+    hold.release();
     REQUIRE(rig.pump([&rig] { return morph::ui::isCustomScreenId(rig.screenOf(0)); }));
     CHECK(rig.sync->listed().screens.size() == 1);
 }
