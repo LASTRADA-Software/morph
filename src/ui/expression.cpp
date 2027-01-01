@@ -36,6 +36,8 @@
 #include <utility>
 #include <vector>
 
+#include "expression_forms.hpp"
+
 namespace morph::ui {
 
 namespace detail {
@@ -209,16 +211,6 @@ template <std::size_t N>
 // NOLINTBEGIN(misc-no-recursion): an expression is a tree and parsing descends it; the node bound limits the depth.
 class ExprParser {
 public:
-    /// @brief The keys a form may carry beside its own.
-    struct FormKeys {
-        /// @brief The form's own key.
-        std::string_view key;
-        /// @brief The form.
-        ExprKind kind;
-        /// @brief The keys allowed beside it.
-        std::array<std::string_view, 3> companions;
-    };
-
     /// @brief Parses @p json, whose JSON Pointer is @p path.
     /// @param json The expression.
     /// @param path Its JSON Pointer.
@@ -228,34 +220,8 @@ public:
     }
 
 private:
-    // NOLINTBEGIN(modernize-use-designated-initializers,readability-trailing-comma): one row per form reads as a table. A trailing comma would put every row member on a line of its own.
-    static constexpr std::array<FormKeys, 24> kForms = {{
-        {"lit", ExprKind::Literal, {"as", ""}},
-        {"ref", ExprKind::Ref, {}},
-        {"row", ExprKind::Row, {}},
-        {"query", ExprKind::Query, {}},
-        {"pending", ExprKind::Pending, {}},
-        {"error", ExprKind::Error, {}},
-        {"result", ExprKind::Result, {}},
-        {"errorKind", ExprKind::ErrorKind, {}},
-        {"refusal", ExprKind::Refusal, {}},
-        {"can", ExprKind::Can, {}},
-        {"pref", ExprKind::Pref, {}},
-        {"fn", ExprKind::Call, {"args", ""}},
-        {"t", ExprKind::Call, {"fallback", "args"}},
-        {"if", ExprKind::If, {}},
-        {"obj", ExprKind::Object, {}},
-        {"list", ExprKind::List, {}},
-        {"map", ExprKind::Map, {"as", "to"}},
-        {"filter", ExprKind::Filter, {"as", "where"}},
-        {"sort", ExprKind::Sort, {"as", "by", "order"}},
-        {"runs", ExprKind::Runs, {"as", "by"}},
-        {"env", ExprKind::Env, {}},
-        {"session", ExprKind::Session, {}},
-        {"host", ExprKind::Host, {}},
-        {"get", ExprKind::Get, {"path", ""}},
-    }};
-    // NOLINTEND(modernize-use-designated-initializers,readability-trailing-comma)
+    static constexpr char const* kIfShape =
+        "`if` takes [condition, then, else], with more pairs of a condition and a value before the else";
 
     [[nodiscard]] static std::unexpected<Refusal> refuse(std::string const& path, std::string reason) {
         return std::unexpected(Refusal{.document = {}, .path = path, .reason = std::move(reason)});
@@ -302,10 +268,10 @@ private:
 
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): finds the one form, then one case per form
     [[nodiscard]] std::optional<Refusal> form(Expr& made, Json::object_t const& object, std::string const& path) {
-        FormKeys const* chosen = nullptr;
+        detail::FormKeys const* chosen = nullptr;
         for (auto const& [key, value] : object) {
             static_cast<void>(value);
-            for (FormKeys const& candidate : kForms) {
+            for (detail::FormKeys const& candidate : detail::kForms) {
                 if (candidate.key != key) {
                     continue;
                 }
@@ -385,7 +351,14 @@ private:
                 }
                 return call(made, object, path);
             case ExprKind::If:
-                return operands(made.args, primary, primaryPath, 3, "`if` takes [condition, then, else]");
+                if (auto refused = operands(made.args, primary, primaryPath, 0, kIfShape)) {
+                    return refused;
+                }
+                // Pairs of a condition and its value, then the value when none holds.
+                if (made.args.size() < 3 || made.args.size() % 2 == 0) {
+                    return refuse(primaryPath, kIfShape).error();
+                }
+                return std::nullopt;
             case ExprKind::List:
                 return operands(made.args, primary, primaryPath, 0, "`list` takes an array of expressions");
             case ExprKind::Object:
@@ -790,22 +763,24 @@ private:
     }
 
     [[nodiscard]] std::expected<Type, Refusal> choice(Expr const& expr) {
-        auto cond = condition(*expr.args.at(0), "the condition of `if`");
-        if (!cond) {
-            return cond;
+        std::optional<Type> common;
+        bool sameKind = true;
+        for (std::size_t index = 0; index < expr.args.size(); ++index) {
+            bool const isElse = index + 1 == expr.args.size();
+            if (index % 2 == 0 && !isElse) {
+                if (auto cond = condition(*expr.args.at(index), "the condition of `if`"); !cond) {
+                    return cond;
+                }
+                continue;
+            }
+            auto value = check(*expr.args.at(index));
+            if (!value) {
+                return value;
+            }
+            sameKind = sameKind && value->kind != TypeKind::List && (!common || common->kind == value->kind);
+            common = Type::of(value->kind, value->optional || (common && common->optional));
         }
-        auto then = check(*expr.args.at(1));
-        if (!then) {
-            return then;
-        }
-        auto otherwise = check(*expr.args.at(2));
-        if (!otherwise) {
-            return otherwise;
-        }
-        if (then->kind == otherwise->kind && then->kind != TypeKind::List) {
-            return Type::of(then->kind, then->optional || otherwise->optional);
-        }
-        return Type::any();
+        return sameKind ? *common : Type::any();
     }
 
     [[nodiscard]] std::expected<Type, Refusal> comprehension(Expr const& expr) {
@@ -1497,15 +1472,20 @@ private:
     }
 
     Value choice(Expr const& expr) {
-        Value const cond = eval(*expr.args.at(0));
-        if (cond.isNull()) {
-            return Value{};
+        for (std::size_t index = 0; index + 1 < expr.args.size(); index += 2) {
+            Value const cond = eval(*expr.args.at(index));
+            if (cond.isNull()) {
+                return Value{};
+            }
+            bool const* const flag = cond.asBool();
+            if (flag == nullptr) {
+                return mismatch(expr, "the condition of `if` is not a bool");
+            }
+            if (*flag) {
+                return eval(*expr.args.at(index + 1));
+            }
         }
-        bool const* const flag = cond.asBool();
-        if (flag == nullptr) {
-            return mismatch(expr, "the condition of `if` is not a bool");
-        }
-        return eval(*expr.args.at(*flag ? 1 : 2));
+        return eval(*expr.args.back());
     }
 
     Value comprehension(Expr const& expr) {

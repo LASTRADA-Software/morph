@@ -105,6 +105,8 @@ API surface).
   "heightClass"}` is `compact`, `medium` or `expanded` as `widthClass` is, and
   `{"env": "pointer"}` is `fine` or `coarse` by the last press
   (`IViewBackend::heightClass`, `pointer`, `setOnSurface`, all with defaults).
+- **Several conditions in one `if`.** `{"if": [c1, a1, c2, a2, b]}` nests no
+  deeper with each condition; the builder's `cond` takes a list.
 - **Parts: a piece of a screen written once and placed several times.** A
   screen's `parts` declare them, a `place` node shows one, and `args` passes
   values. Each place has its own scope. A document keeps its parts as parts, so

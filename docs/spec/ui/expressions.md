@@ -40,7 +40,7 @@ clients keeps such documents free of it. The shared corpus is
 | `{"pref": "point.path"}` | `Pref` | A customization point's choice |
 | `{"fn": "name", "args": [...]}` | `Call` | A library function |
 | `{"t": "key", "fallback": "text", "args": {...}}` | `Call` (`t`) | The translated message |
-| `{"if": [c, a, b]}` | `If` | |
+| `{"if": [c, a, b]}` | `If` | `a` when `c` is true, else `b`. More conditions go into the same list, `[c1, a1, c2, a2, …, b]`: the value of the first that is true. A `null` condition makes the whole `null`, and nothing after the condition that decides is evaluated. Two levels however many conditions, where a nested `if` costs two each; a client that knows only three operands refuses a longer list |
 | `{"obj": {...}}`, `{"list": [...]}` | `Object`, `List` | Constructors |
 | `{"map": e, "as": "x", "to": e}`, `{"filter": e, "as": "x", "where": e}` | `Map`, `Filter` | Comprehensions over a list |
 | `{"runs": e, "as": "x", "by": e}` | `Runs` | The list split into runs of adjacent elements whose `by` values are equal, each a record `{key, count, first, last, items}` |

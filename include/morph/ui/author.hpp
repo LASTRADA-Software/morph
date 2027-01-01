@@ -1356,6 +1356,30 @@ template <typename T>
     return Handle<T>::raw(std::move(json));
 }
 
+/// @brief `{"if": [c1, a1, c2, a2, ..., b]}`: the value of the first condition that is true.
+/// @tparam T The value type of the branches.
+/// @param branches  The conditions, in the order they are tried, each with its value; at least one.
+/// @param otherwise The value when none is true.
+/// @return The choice.
+/// @throws AuthoringError when @p branches is empty.
+template <typename T>
+[[nodiscard]] Handle<T> cond(std::vector<std::pair<Handle<bool>, Handle<T>>> const& branches,
+                             Handle<T> const& otherwise) {
+    if (branches.empty()) {
+        throw AuthoringError{"`cond` needs a condition"};
+    }
+    Json::array_t operands;
+    operands.reserve((branches.size() * 2) + 1);
+    for (auto const& [condition, then] : branches) {
+        operands.push_back(condition.json());
+        operands.push_back(then.json());
+    }
+    operands.push_back(otherwise.json());
+    Json json = Json::object_t{};
+    detail::put(json, "if", std::move(operands));
+    return Handle<T>::raw(std::move(json));
+}
+
 /// @brief `{"obj": {...}}`: a record built from expressions.
 /// @param fields The fields, in order.
 /// @return The record.

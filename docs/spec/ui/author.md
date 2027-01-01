@@ -59,7 +59,7 @@ by name.
 | `x.orElse(y)` | `coalesce(x, y)` |
 | `x.at(&T::member)`, `x.at("name")` | A field read: `{"ref": "x.member"}`, `{"row": "member"}`, and below a computed value `{"get": e, "path": "member"}` |
 | `ref<T>("name.path")`, `row(&T::member)`, `row("path")`, `row<T>()` | `{"ref": ...}`, `{"row": ...}` |
-| `cond(c, a, b)`, `obj({{"k", e}})`, `list({...})` | `{"if": [...]}`, `{"obj": ...}`, `{"list": ...}` |
+| `cond(c, a, b)`, `cond<T>({{c1, a1}, {c2, a2}}, b)`, `obj({{"k", e}})`, `list({...})` | `{"if": [...]}` (the second with several conditions in one list), `{"obj": ...}`, `{"list": ...}` |
 | `map(list, "x", fn)`, `filter(list, "x", fn)`, `filter(list, &T::flag)` | The comprehensions; `fn` receives the element's handle |
 | `sorted(list, "x", by, order?)` | The `sort` form: `by` receives the element's handle and gives the value to order by; `order` is absent for ascending |
 | `runs(list, "x", by)` | The `runs` form: `by` receives the element's handle and gives the value a run shares |
