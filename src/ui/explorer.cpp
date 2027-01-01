@@ -177,6 +177,13 @@ std::vector<ActionUse> actionUses(Document const& document, Catalog const& catal
     if (document.view) {
         detail::explorer::nodeUses(uses, scopes, catalog, *document.view);
     }
+    for (auto const& [name, part] : document.parts) {
+        static_cast<void>(name);
+        scopes.push_back(&part.scope);
+        detail::explorer::scopeUses(uses, scopes, catalog);
+        detail::explorer::nodeUses(uses, scopes, catalog, *part.view);
+        scopes.pop_back();
+    }
     return uses;
 }
 

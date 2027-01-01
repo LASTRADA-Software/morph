@@ -551,6 +551,12 @@
         "action": {"values": ["Lims_CaptureConcentration"], "needed": true}
       }
     },
+    "place": {
+      "node": {"kind": "place", "part": "First"},
+      "top": {"parts": {"First": {"params": {"p": "any"}, "view": {"kind": "text", "text": {"fn": "format", "args": ["{0}", {"ref": "args.p"}]}}},
+                        "Other": {"params": {"p": "any"}, "view": {"kind": "text", "text": "other"}}}},
+      "keys": {"part": ["First", "Other"], "args": [{"p": 1}]}
+    },
     "custom": {
       "node": {"kind": "custom", "name": "Gauge"},
       "top": {"components": {"Gauge": {"host": "gauge", "version": 1, "props": {"p": "json"}, "events": {"picked": "any"}, "fallback": {"kind": "text", "text": "fall"}}, "Other": {"host": "gauge", "version": 2, "fallback": {"kind": "text", "text": "other"}}}},

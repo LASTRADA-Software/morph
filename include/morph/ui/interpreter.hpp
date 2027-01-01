@@ -1895,6 +1895,12 @@ public:
     /// @return The declaration, or `nullptr`.
     [[nodiscard]] NameRef const* find(std::string_view name) const;
 
+    /// @brief The scope this one is on the screen in: for a component's fallback and a part, that of the node it
+    /// stands
+    ///        for; else the enclosing scope. Names are looked up through `parent` instead.
+    /// @return The scope; `nullptr` for the screen's.
+    [[nodiscard]] RtScope* around() const noexcept { return contentOf != nullptr ? contentOf.get() : parent.get(); }
+
     /// @brief The innermost row, from this scope outwards.
     /// @return The row signal, or `nullptr`.
     [[nodiscard]] reactive::Signal<Value> const* innermostRow() const;
@@ -1932,12 +1938,13 @@ public:
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
     /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
-    ///        itself to its parent's list when it is made and takes itself out when it goes. A component fallback's
-    ///        scope, which has no parent, is listed in its `contentOf`'s.
+    ///        itself to its parent's list when it is made and takes itself out when it goes. The scope of a
+    ///        component's fallback or of a part is listed in its `contentOf`'s.
     std::vector<RtScope*> children;
-    /// @brief For a component fallback's scope, the scope its `custom` node sits in. The fallback's names are isolated
-    ///        from it, so it is not the parent, but the fallback is its content: `ready` and `reset` reach the
-    ///        fallback through it. `nullptr` for any other scope.
+    /// @brief For the scope of a component's fallback or of a part, the scope its `custom` or `place` node sits in.
+    ///        Its names are isolated from it, so it is not the parent, but what the scope holds is its content:
+    ///        `ready` and `reset` reach it through this scope, which also decides the formatting. `nullptr` for any
+    ///        other scope.
     std::shared_ptr<RtScope> contentOf;
     /// @brief The row of a row scope.
     reactive::Signal<Value> const* row = nullptr;
@@ -1952,10 +1959,13 @@ public:
     /// @brief For a scope of a table row that holds no cell content (the row's own, a cell menu's) or one cell's: an
     ///        element of another cell of the row, by its id; empty for any other scope.
     std::function<ElementState*(std::string_view element)> rowElement;
-    /// @brief For a component fallback's scope, reads the focus key of the `custom` node it is lowered for, so one
-    ///        fallback lowered for two uses keys its elements apart; empty for any other scope.
+    /// @brief For the scope of a component's fallback or of a part, reads the focus key of the `custom` or `place`
+    /// node
+    ///        it is lowered for, so what is lowered for two nodes keys its elements apart; empty for any other scope.
     std::function<std::string()> usePrefix;
-    /// @brief Whether a component's fallback is on the screen: not while the backend draws the component itself.
+    /// @brief Whether a component's fallback is on the screen: not while the backend draws the component itself. A
+    /// part
+    ///        always is.
     bool drawn = false;
     /// @brief For a scope that only a menu's entries keep: called when an entry's commands start, and answers what to
     ///        call when they are done. It keeps the scope meanwhile, since the menu may be dropped before a reply the
@@ -1991,11 +2001,8 @@ public:
     reactive::Computed<std::shared_ptr<FormatContext const>>* localeFormat = nullptr;
     /// @brief Whether the scope declares nothing: the elements of its nodes are the enclosing scope's.
     bool transparent = false;
-    /// @brief For the scope of a component's fallback, whose names are isolated from the use site's: the use site's
-    ///        scope, which still decides the formatting.
-    std::shared_ptr<RtScope> formatSource;
     /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the `custom`
-    ///        node of a component fallback; `nullptr` for any other scope.
+    ///        node of a component fallback, the `place` of a part; `nullptr` for any other scope.
     DocNode const* holder = nullptr;
     /// @brief The case of the `holder` switch this scope is; `nullptr` for any other scope.
     DocNode const* casePart = nullptr;
@@ -3126,6 +3133,13 @@ private:
     ///        type's empty value.
     CustomProp customProp(DocNode const& node, LowerCtx const& ctx,
                           std::pair<std::string const, std::string> const& declared);
+
+    /// The part @p node, a `place`, names, lowered in a scope of its own: a child of the screen's scope, and content
+    /// of the place's.
+    Node lowerPlace(DocNode const& node, LowerCtx const& ctx);
+
+    /// A record of the expressions under @p key of @p node, each read at the node.
+    static std::function<Value()> recordOf(DocNode const& node, std::string_view key, LowerCtx const& ctx);
     Node lowerChart(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// Everything a chart draws, read from its node in @p scope; the one tracked read of the chart's binding.
     ChartData chartData(DocNode const& node, RtScope const& scope, Bindings const* bindings);

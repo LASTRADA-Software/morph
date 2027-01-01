@@ -59,10 +59,12 @@ constexpr std::uint64_t kDefaultOutlineDepth = 8;
 // shaped and what keeps it from being accepted.
 constexpr std::string_view kVocabularyReference =
     "A screen's document is one JSON object in the vocabulary `ui/1`: `vocab` and `id`, optional declarations "
-    "(`title`, `params`, `models`, `state`, `let`, `queries`, `mutations`, `watch`, `checks`, `components`, `keys`), "
+    "(`title`, `params`, `models`, `state`, `let`, `queries`, `mutations`, `watch`, `checks`, `components`, `parts`, "
+    "`keys`), "
     "command lists (`onMount`, `onUnmount`, `onClose`, `onSave`), and `view`, a tree of nodes that each have a "
     "`kind`. Keep `vocab` and `id` exactly as they are in the screen being edited, and change only what the person "
-    "asked for. Use the models, queries, mutations and components the screen already declares and nothing it does "
+    "asked for. A part under `parts` is shown by each `place` node that names it, so a change in it shows at every "
+    "place. Use the models, queries, mutations and components the screen already declares and nothing it does "
     "not, within what is listed below. The tool refuses a patch that breaks a rule and says which operation, and "
     "which part of the document as a JSON Pointer, so read the refusal and propose again. A `form` node shows every "
     "field of its action's schema, and its `fields` only adjusts them: an entry there changes how one field looks or "

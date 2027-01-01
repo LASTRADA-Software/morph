@@ -73,6 +73,11 @@ DocNode const* Screen::shownRoot() const {
         }
         node = shown.size() == 1 ? shown.front().get() : nullptr;
     }
+    if (node != nullptr && node->kind == "place") {
+        // What a part's own switch shows is read in the part's scope, which is not at hand here.
+        node = _core->doc().parts.find(node->name("part"))->second.view.get();
+        return node->kind == "switch" || node->kind == "place" ? nullptr : node;
+    }
     return node;
 }
 

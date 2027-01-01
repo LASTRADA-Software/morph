@@ -97,7 +97,7 @@ RtScope::~RtScope() {
         element->fieldGrids.clear();
         element->gridTable.reset();
     }
-    if (RtScope* const lister = parent != nullptr ? parent.get() : contentOf.get(); lister != nullptr) {
+    if (RtScope* const lister = around(); lister != nullptr) {
         std::erase(lister->children, this);
         if (!coreAlive.expired()) {
             lister->noteChildren();

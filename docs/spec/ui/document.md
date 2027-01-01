@@ -78,6 +78,7 @@ refused: a lab writes dates one way everywhere, so the pattern is the applicatio
 | `showErrors` | `showErrors` | `touched`, `submit` or `always` |
 | `prefetch` | `prefetch` | Screen queries started before the screen mounts |
 | `components` | `components` | Name to `Component` |
+| `parts` | `parts` | Name to `Part` ([Parts](#parts)); a screen's only |
 | `customize` | `customize` | Name to `CustomizePoint` |
 | `view` | `view` | The root `DocNode`; required on a screen |
 | — | `knownVersion` | A custom screen's: the base version it was last saved or updated against ([Element versions](#element-versions)); a version, or the document is refused at `/knownVersion` |
@@ -342,6 +343,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `form` | `model`, `action` (required), `schema` (an expression giving a definition record `{definition, version, schema}`, read once when the form is declared, that the form builds from instead of the catalog's schema; [`../forms/definition_values.md`](../forms/definition_values.md#in-ui1--a-form-whose-schema-comes-from-data)), `into` (with `schema`, required: the action member the fields' values go in, as a `DefinitionValues`), `with` (with `schema`: a record of the action's other members, read when the form submits), `prefill`, `key` (the identity of the record `prefill` holds), `submit` (`explicit` or `auto`; absent keeps the schema's mode), `showErrors` (not followed yet, and reported as such when the form is declared: [Not yet lowered](interpreter.md#not-yet-lowered)), `fields` (field name to overlay of expressions: `omit`, `hidden`, `label`, `unit`, `decimals`, `widget`, `blankAs`; an overlay may also name a `component` that draws the field, with `props`, a record of expressions. An overlay whose `widget` is the literal `grid` may give a `grid` part, the keys a `table` over a `form` takes beside its `form` and `field` (`columns`, `enterMoves`, `walk`, `onActivate`, `layout`, `onLayoutChange`, `configurable`, `onFiltersChange`, `cellMenu`, `headerMenu`, `headerEnabled`, `testId`), read as such a table's are: the grid that draws the field is that table; a `grid` part beside any other `widget` is refused, "a field's `grid` gives a grid widget its columns; give it `widget: \"grid\"`". An overlay's `decimals` overrides the schema's `x-decimalPlaces` for that field and means exactly what the key means in `InstanceConstraints`: the canonical unit's entry places (the most fraction digits it accepts) and the wire `dp`. Another unit of a Quantity keeps its own places, so a unit switch never rewrites or rejects a draft by places that belong to another unit; a literal overlay and a served key mean the same. On a Decimal, a Quantity and a plain Number it bounds what is accepted and is the places a value is shown at (on a Number, in place of `x-displayDecimals`); on an Integer it does nothing. A prefill is shown at the places the expression gives when it loads (the canonical unit's, as a served key would show it; the schema's when it gives none), so a Decimal or Quantity record with fewer places than the schema loads without trailing zeros, a Number record with fewer places is padded with zeros to them, and one with more places is not rounded. It follows its expression: a change re-checks the draft the field holds, a prefilled one included, which stays as typed and shows the field's `too-precise` error when it no longer fits. An expression that gives no places (null, negative, not an integer) restores the schema's places, whatever it gave before. The form builds from the catalog's static schema for the action, so the overlay is how a screen gives a field its record's places; the schema a form builds from is not decorated per instance, which is also why an instance's `minimum` and `maximum` have no client half here), `onSubmit`, `onSuccess`, `onError`, `title`, `submitLabel`, `showStatus` (a literal `bool`; default `true`), `columns` (a literal integer, 1 to 12), `fieldLayout` (`stacked`, the default, or `inline`: each label beside its control), `captionWidth` (the width of the inline label column in units, a literal integer from 1 to 64, refused without `fieldLayout: inline`; absent keeps the engine's 16; it is the document spelling of `inlineLabelWidth`, and means what it means on `keyValue`), `derive` (an action of the form's model, checked against the catalog as the form's `action` is, that the form calls with `{"body": <the body as far as it encodes>}` after a grid's commit to load its derived members, [`../table/editing.md`](../table/editing.md#derived-values)), `deriveDebounce` (a literal integer, milliseconds of no commit before a round of derived values, default 150: a round evaluates the action, for its computed members, and calls `derive` when the form names one, so the debounce times both and is taken without `derive`; refused when it is not a literal of 0 or more, "`deriveDebounce` is a literal count of milliseconds, 0 or more") | `ready`, `body`, `submitted`, `pending`, and each field as a record of `value`, `draft`, `valid`, `required`, `visible`, `readonly` and `errors` (`form.field.value`) |
 | `collection`, `wizard` | `model`, `action` (required), and `submitLabel`, `showStatus`, `columns`, `fieldLayout` and `captionWidth` as on `form`, reaching every form the view draws; `title` replaces its heading | |
 | `custom` | `name` (required), `props` (record of expressions), `on` (record of command lists) | |
+| `place` | `part` (required, a declared part's name), `args` (record of expressions); it gives a part a place ([Parts](#parts)) | |
 
 `gap` and `padding` are spacing steps, 0 to 5 ([`view_tree.md`](view_tree.md)); the mount clamps any other value.
 
@@ -379,6 +381,56 @@ and keeps a dialog from `ready`. A group counts as touched once any element insi
 policy its message shows as soon as the user has acted inside it.
 
 A node list is an array of nodes or one node. `nodeKinds()` lists the kinds.
+
+### Parts
+
+A part is a piece of a screen's view that is written once and shown by each `place` node that names it:
+
+```json
+"parts": {
+  "address": {
+    "params": { "title": "string", "wide": "bool?" },
+    "scope": { "state": { "open": { "type": "bool", "init": true } } },
+    "view": { "kind": "panel", "title": { "ref": "args.title" }, "children": [] }
+  }
+}
+```
+
+```json
+{ "kind": "place", "part": "address", "args": { "title": "Delivery" } }
+```
+
+- **Kept, not expanded.** A loaded `Document` holds each part once (`Document::parts`). It is checked once and lowered
+  at each place.
+- **What a part sees.** Its scope is a child of the screen's: a name resolves in the part first, then in the screen. It
+  sees nothing of what surrounds a place: not its `row`, not what a dialog or a row there declares, not its `event` or
+  `boundary`. What it needs of them is passed in `args`.
+- **Arguments.** A place's `args` are read where the place is, and followed. Inside the part they are `args.<name>`, and
+  `args` cannot be declared there. An argument the part does not declare, a missing one whose type is not optional, and
+  one that does not fit its type are refused at the place. An optional one left out is `null`.
+- **One scope per place.** Each place has its own states, element values, queries and mutations, so two places never
+  share typed text. The ids inside a part are unique within the part and are no names of the screen.
+- **Around a part.** A dialog around a place counts the part's errors in its `ready`, a `reset` of it resets the part,
+  and a `localeScope` formats it. `close: self` inside a part closes only a dialog or drawer of the part's own.
+- **`focus` reaches into parts.** A target the scope chain does not name is looked for in the parts placed below the
+  chain, through places and `switch` cases, never into a row, a dialog or a drawer. Two parts that declare it, or a part
+  and a case, are refused. Of several places of one part the first in document order that is mounted and takes the focus
+  gets it; a command may reach at most 256 (`kMaxFocusPlaces`), all commands together 4,096
+  (`kMaxFocusPlacesInAll`). Nothing else reads into a part.
+- **Common properties.** A place that gives one (`id`, `visible`, `sizing`, …) has a column around the part that carries
+  them; any other place shows the part's view itself. A part's view root takes no `alignSelf`, `bleed` or `percent`,
+  since what it stands in differs by place.
+- **Refused:** a place of an undeclared part, a part that is placed nowhere, `parts` in the app document, a place inside a
+  component's fallback, and parts that contain each other ("the parts form a cycle: A → B → A").
+- **Bounds.** With every part put in at its places, the view nests at most 80 levels (`kMaxPlacedDepth`), counted as in
+  the JSON, and holds at most 50,000 nodes and node parts (`kMaxPlacedNodes`). A place adds two levels to those of its
+  part's view, as a column does, and one with a common property four. Both are computed from one total per part before anything is checked or lowered, so a document
+  that multiplies parts costs nothing.
+- **Paths.** A refusal, a report at run time and a JSON Patch name a node of a part where it is written,
+  `/parts/<name>/view/...`.
+- **A table in a part** keeps its arrangement under its own id, without the place: every place of the part shares it, and
+  a table that moves into a part keeps what its users arranged.
+- **Older readers** refuse the document, since `place` is a node kind they do not know.
 
 ### Element versions
 
@@ -592,7 +644,7 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
 - **Scopes.** The screen is a scope; so is every `dialog` and `drawer`, every `switch` case, and
   every row of a `forEach` or `table`. A scope-creating node writes its declarations under
   `"scope"`. A component's fallback is a scope of its own with no parent: it sees its `props` and
-  nothing of the screen.
+  nothing of the screen. Each place of a [part](#parts) is a scope whose parent is the screen's.
 - **What a scope declares.** Its params (the screen), model aliases, state, `let`, queries,
   mutations, the ids of the elements inside it that belong to no nested scope, and the transfer ids
   of the `upload` commands in it. All share one namespace per scope; a name declared twice is
@@ -672,7 +724,8 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   optional type, a list literal only with elements the element type holds). A `set` with a path writes into a
   record, so it names state typed `record` (or with no type) and never an input, whose draft is written whole.
 - **Cycles.** The `let` graph, the state inits, the watch graph, the element values and the component fallbacks
-  are acyclic. A state's `init` is in the graph whether or not the state declares its `type`. A watch's edges run
+  are acyclic, and no part contains itself. A read of a part's `args` counts as a read of what every place of it gives,
+  all places taken together. A state's `init` is in the graph whether or not the state declares its `type`. A watch's edges run
   from what it writes (`set`, `reset`) to the watches that read it in `on`, directly or through
   `let`; a watch that writes what it reads is a cycle of one. An element value's edges run from the value to the
   element values its own properties read, directly or through `let`: `visible` and `enabled` read those keys, the
@@ -695,14 +748,14 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   `queries`, `mutations`, `watch` or `checks`: it reads the form in the scope around it and opens none of its own
   ("a table over a form or `layoutRows` has no scope of its own; declare this around it").
 - **An `arrange` point is in the view.** The `of` of an arrangement names a container of the document's own view, not
-  one inside a component's fallback, which is no part of the screen.
+  one inside a part or a component's fallback.
 - **Targets.** `set` names state, an input (`textInput`, `checkbox`, `select`, `dateTimeInput`,
   `slider`) or `app.name`, never a table: a table's selection changes through state its `selection` binds, and the
   refusal says so; `reset` state or a dialog; `run`, `signIn` and `upload` a mutation;
   `refetch` a query; `open` and `close` a dialog or drawer (`close` also `self`: the innermost dialog or drawer whose
-  content holds the command, or the screen when there is none; inside a component, only a dialog or drawer of the
-  component's own); `focus` an element of the command's scope chain, or else one declared in the `switch` cases
-  reachable below that chain (down through cases only, never into a row, dialog, drawer or component): the
+  content holds the command, or the screen when there is none; inside a component or a part, only a dialog or drawer
+  of its own); `focus` an element of the command's scope chain, or else one declared in the `switch` cases
+  or the [parts](#parts) reachable below that chain (never into a row, dialog, drawer or component): the
   declarations there must all be cases of one switch, since at most one case is mounted, and two switches declaring
   the name are refused with both paths. `focus` with `row` (an expression of a row key) names an element of a
   `forEach`'s or table's row scope: the one row scope declaring it among the command's own and those below its scope

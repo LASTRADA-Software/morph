@@ -105,6 +105,11 @@ API surface).
   "heightClass"}` is `compact`, `medium` or `expanded` as `widthClass` is, and
   `{"env": "pointer"}` is `fine` or `coarse` by the last press
   (`IViewBackend::heightClass`, `pointer`, `setOnSurface`, all with defaults).
+- **Parts: a piece of a screen written once and placed several times.** A
+  screen's `parts` declare them, a `place` node shows one, and `args` passes
+  values. Each place has its own scope. A document keeps its parts as parts, so
+  it nests less and each is checked once. `Scope::part`, `arg` and `place` write
+  them. A reader without parts refuses such a document.
 - **Headings in a document's menus.** A menu entry with `"heading": true` and a
   `label` names the entries after it (`ui::menuHeading`, `ui::MenuItem::heading`).
 - **An action can ask the user before it finishes.** `model::askUser(question)`

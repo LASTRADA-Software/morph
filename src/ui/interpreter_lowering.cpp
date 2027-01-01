@@ -278,8 +278,9 @@ void ScreenCore::layoutOf(DocNode const& node, LowerCtx const& ctx, LayoutHints&
         if (current->row != nullptr) {
             place.rows.push_back(current->rowKeyNow ? current->rowKeyNow() : current->rowKey);
         }
-        if (current->parent == nullptr) {
-            place.prefix = current->usePrefix ? current->usePrefix() : std::string{};
+        if (current->usePrefix) {
+            place.prefix = current->usePrefix();
+            break;
         }
     }
     std::ranges::reverse(place.rows);
@@ -304,9 +305,8 @@ namespace {
 
 // Whether a scope, or one it sits in, holds a row that changes: a pooled table cell.
 [[nodiscard]] bool underChangingRow(RtScope const& scope) {
-    // A component's fallback is in the row its `custom` node is in.
-    for (RtScope const* current = &scope; current != nullptr;
-         current = current->parent != nullptr ? current->parent.get() : current->contentOf.get()) {
+    // A component's fallback is in the row its `custom` node is in, and a part in the row of its place.
+    for (RtScope const* current = &scope; current != nullptr; current = current->around()) {
         if (current->rowKeyNow) {
             return true;
         }
@@ -1797,6 +1797,9 @@ Node ScreenCore::lowerKind(DocNode const& node, LowerCtx const& ctx, ElementStat
     }
     if (kind == "custom") {
         return lowerCustom(node, ctx);
+    }
+    if (kind == "place") {
+        return lowerPlace(node, ctx);
     }
     if (kind == "customize") {
         return lowerCustomize(node, ctx);

@@ -9,6 +9,7 @@
 #include <QCoreApplication>
 #include <QFile>
 #include <QImage>
+#include <QInputMethodEvent>
 #include <QList>
 #include <QPointF>
 #include <QQmlEngine>
@@ -22,6 +23,7 @@
 #include <algorithm>
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -175,6 +177,63 @@ TEST_CASE("qt_quick interpreter: a bound property follows its value", "[qt_quick
     h.click("add");
     CHECK(QtHarness::widget("count").shownText() == "2");
     CHECK(readJson(*screen, R"({"ref": "count"})") == "2");
+}
+
+// Mutations: end the give-up as the chord's handler returns (what Esc set reaches the field on a later turn, which
+// commits it); let the popup close without it; never end it (the field that stays commits nothing when it is left).
+TEST_CASE("qt_quick interpreter: what a document's Esc hides or closes commits nothing", "[qt_quick][interpreter]") {
+    QtHarness h;
+    auto const mounted = [&h](std::string_view view) {
+        auto screen = h.mount(R"({"vocab": "ui/1", "id": "esc", "state": {
+              "open": {"type": "bool", "init": true}, "commits": {"type": "int", "init": 0}}, "view": )" +
+                              std::string{view} + "}");
+        QtHarness::widget("field").takeFocus();
+        h.scene.type(QStringLiteral("ab"));
+        return screen;
+    };
+    std::string const field = R"({"kind": "textInput", "label": "f", "testId": "field", "visible": {"ref": "open"},
+        "onCommit": [{"set": "commits", "value": {"fn": "add", "args": [{"ref": "commits"}, 1]}}]})";
+    SECTION("a chord hides the field") {
+        auto const screen = mounted(R"({"kind": "column", "keys": {"Esc": [{"set": "open", "value": false}]},
+                                        "children": [)" +
+                                    field + "]}");
+        h.scene.key(Qt::Key_Escape);
+        CHECK(readJson(*screen, R"({"ref": "open"})") == "false");
+        CHECK(readJson(*screen, R"({"ref": "commits"})") == "0");
+    }
+    SECTION("a dialog closes over the field") {
+        auto const screen = mounted(R"({"kind": "dialog", "id": "d", "title": "D", "open": {"ref": "open"},
+                                        "onDismiss": [{"set": "open", "value": false}], "children": [)" +
+                                    field + "]}");
+        h.scene.key(Qt::Key_Escape);
+        CHECK(readJson(*screen, R"({"ref": "open"})") == "false");
+        CHECK(readJson(*screen, R"({"ref": "commits"})") == "0");
+    }
+    SECTION("a field that stays commits when it is left") {
+        auto const screen = mounted(R"({"kind": "column", "keys": {"Esc": [{"set": "commits", "value": 0}]},
+                                        "children": [)" +
+                                    field + R"(, {"kind": "button", "label": "b", "onClick": []}]})");
+        h.scene.key(Qt::Key_Escape);
+        CHECK(readJson(*screen, R"({"ref": "commits"})") == "0");
+        h.scene.key(Qt::Key_Tab);
+        CHECK(readJson(*screen, R"({"ref": "commits"})") == "1");
+    }
+    SECTION("what is typed after it commits, also from an input method and when another field is clicked") {
+        auto const screen = mounted(R"({"kind": "column", "keys": {"Esc": [{"set": "commits", "value": 0}]},
+                                        "children": [)" +
+                                    field + R"(, {"kind": "textInput", "label": "o", "testId": "other"}]})");
+        h.scene.key(Qt::Key_Escape);
+        if (GENERATE(false, true)) {
+            QInputMethodEvent composed;
+            composed.setCommitString(QStringLiteral("c"));
+            QCoreApplication::sendEvent(h.scene.window().activeFocusItem(), &composed);
+        } else {
+            h.scene.type(QStringLiteral("c"));
+        }
+        CHECK(QtHarness::widget("field").shownText() == "abc");
+        h.scene.click(*QtHarness::widget("other").item());
+        CHECK(readJson(*screen, R"({"ref": "commits"})") == "1");
+    }
 }
 
 // A page inside a locale scope: the scope is a slot over a holder column, so the page's parent is no longer the

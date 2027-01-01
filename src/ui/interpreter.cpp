@@ -1834,9 +1834,10 @@ reactive::Signal<Value> const* RtScope::innermostRow() const {
 
 RtScope const& RtScope::policyScope() const {
     RtScope const* scope = this;
-    // A component's fallback stands where the `custom` node does: the dialog around that node is its own too.
+    // A component's fallback stands where the `custom` node does, and a part at its place: the dialog around that node
+    // is its own too.
     while (scope->submitted == nullptr) {
-        RtScope const* const around = scope->parent != nullptr ? scope->parent.get() : scope->contentOf.get();
+        RtScope const* const around = scope->around();
         if (around == nullptr) {
             break;
         }
@@ -2891,7 +2892,7 @@ namespace {
 /// Whether what @p node holds can refuse a submission as it is mounted: an input that is required, or judged by an
 /// expression. What a blocking check says is its scope's (`mayRefuse` of the case).
 // NOLINTNEXTLINE(misc-no-recursion): a document is a tree of nodes.
-[[nodiscard]] bool mayRefuse(DocNode const& node) {
+[[nodiscard]] bool mayRefuse(Document const& doc, DocNode const& node) {
     if (node.kind == "dialog" || node.kind == "drawer") {
         return false;
     }
@@ -2899,9 +2900,13 @@ namespace {
         (node.scope && std::ranges::any_of(node.scope->checks, &CheckDecl::blocking))) {
         return true;
     }
-    // NOLINTBEGIN(misc-no-recursion): as deep as the document nests
-    return std::ranges::any_of(node.children, [](auto const& entry) {
-        return std::ranges::any_of(entry.second, [](DocNodePtr const& child) { return mayRefuse(*child); });
+    // NOLINTBEGIN(misc-no-recursion): as deep as the document nests with its parts put in
+    if (node.kind == "place") {
+        Part const& part = doc.parts.find(node.name("part"))->second;
+        return std::ranges::any_of(part.scope.checks, &CheckDecl::blocking) || mayRefuse(doc, *part.view);
+    }
+    return std::ranges::any_of(node.children, [&doc](auto const& entry) {
+        return std::ranges::any_of(entry.second, [&doc](DocNodePtr const& child) { return mayRefuse(doc, *child); });
     });
     // NOLINTEND(misc-no-recursion)
 }
@@ -2916,10 +2921,8 @@ bool RtScope::holderShown() const {
     if (holder == nullptr) {
         return true;
     }
-    // The holding node was declared in the nearest enclosing scope that declares anything; a component fallback's
-    // `custom` node, in the scope the fallback is content of.
-    RtScope const* const lister = parent != nullptr ? parent.get() : contentOf.get();
-    for (RtScope const* at = lister; at != nullptr; at = at->transparent ? at->parent.get() : nullptr) {
+    // The holding node was declared in the nearest scope around this one that declares anything.
+    for (RtScope const* at = around(); at != nullptr; at = at->transparent ? at->parent.get() : nullptr) {
         if (auto const found = at->holderChains.find(holder); found != at->holderChains.end()) {
             return chainShown(*at, found->second);
         }
@@ -2958,7 +2961,7 @@ bool RtScope::ready() const {
             // A command of this batch chose another case, whose content the next flush mounts: what it may refuse is
             // not known yet, so the submission waits for a press on what is then shown.
             DocNode const* const next = selectedCase(*child->parent, *child->holder);
-            return next == nullptr || !mayRefuse(*next);
+            return next == nullptr || !mayRefuse(child->core.doc(), *next);
         }
         return child->ready();
     });
@@ -3096,8 +3099,7 @@ Value ScopeEnv::client(ExprKind form, std::string_view name) const {
 }
 
 FormatContext const& RtScope::formatting() const {
-    for (RtScope const* scope = this; scope != nullptr;
-         scope = scope->parent != nullptr ? scope->parent.get() : scope->formatSource.get()) {
+    for (RtScope const* scope = this; scope != nullptr; scope = scope->around()) {
         if (scope->localeFormat != nullptr) {
             return *scope->localeFormat->get();
         }

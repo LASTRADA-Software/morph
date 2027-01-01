@@ -602,7 +602,8 @@ TEST_CASE("locale scope: a table's translated labels follow a tag a query delive
     CHECK(h.backend.prop(h.byTestId("Table", "lines"), "columns") == "[Summe:content;filterable=true]");
 }
 
-// Mutation: leave `formatSource` out of the component's scope (the fallback's text shows 1.5).
+// Mutation: read the formatting through `parent` only, which a component's scope has none of (the fallback's text
+// shows 1.5).
 TEST_CASE("locale scope: a custom component's fallback formats in the scope of its use site", "[ui][page]") {
     Harness h;
     h.session.setLocale("en");

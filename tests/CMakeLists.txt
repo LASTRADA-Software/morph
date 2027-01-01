@@ -461,6 +461,7 @@ set(MORPH_UI_SHELL_TEST_SOURCES
     test_ui_spotlight_recording.cpp
     test_ui_common.cpp
     test_ui_custom.cpp
+    test_ui_parts.cpp
     test_ui_shell_frame.cpp
     test_ui_shell_tours.cpp
     test_ui_shell_parts.cpp

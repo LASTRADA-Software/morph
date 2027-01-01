@@ -87,7 +87,7 @@ struct NamedAction {
     bool changes = false;
 };
 
-// NOLINTBEGIN(misc-no-recursion): view nodes nest; parseJson bounds the depth at 64.
+// NOLINTBEGIN(misc-no-recursion): view nodes nest; parseJson bounds the depth (`kMaxJsonDepth`).
 // Collects what a document names, resolving each alias through the enclosing scopes as loading did.
 class ScreenWalk {
 public:
@@ -95,6 +95,12 @@ public:
         enter(document.scope);
         if (document.view) {
             node(*document.view);
+        }
+        for (auto const& [name, part] : document.parts) {
+            static_cast<void>(name);
+            enter(part.scope);
+            node(*part.view);
+            leave(part.scope);
         }
     }
 

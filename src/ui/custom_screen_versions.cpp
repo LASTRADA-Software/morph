@@ -40,9 +40,14 @@ struct Element {
     std::string id;
     std::string path;
     std::string since;
-    /// The id of the nearest element holding it, and that element's path; both empty for the document itself.
+    /// The key of the nearest element holding it, and that element's path; both empty for the document itself.
     std::string parent;
     std::string parentPath;
+    /// The part it is in; empty for one of the screen's view or head.
+    std::string part;
+
+    /// What names it in the document: its id, and in a part the part's name before it, since two parts may use one id.
+    [[nodiscard]] std::string key() const { return part.empty() ? id : part + ":" + id; }
 };
 
 /// @brief One `form` node: its id, the action it binds, where it is, and the fields its overlays name.
@@ -59,8 +64,19 @@ struct Form {
 struct Walked {
     std::vector<Element> elements;
     std::vector<Form> forms;
-    /// The first element of each id; an id used in more than one scope is found by its first.
-    std::map<std::string, std::size_t, std::less<>> byId;
+    /// The first element of each key; an id used in more than one scope is found by its first.
+    std::map<std::string, std::size_t, std::less<>> byKey;
+    /// Every id, in whichever part.
+    std::set<std::string, std::less<>> ids;
+    /// The parts' names.
+    std::set<std::string, std::less<>> parts;
+
+    /// Whether the document has @p element of another: under the same key, or anywhere for one that is in no part or
+    /// in a part this document has not, since an element can move into a part or out of one.
+    [[nodiscard]] bool has(Element const& element) const {
+        bool const samePart = !element.part.empty() && parts.contains(element.part);
+        return byKey.contains(element.key()) || (!samePart && ids.contains(element.id));
+    }
 };
 
 // NOLINTBEGIN(misc-no-recursion): a document is a tree of nodes, and the walk descends it.
@@ -76,10 +92,17 @@ void walkNode(DocNode const& node, Element const& holder, Walked& walked) {
         walked.forms.push_back(std::move(form));
     }
     if (node.kind != "field" && !node.id.empty()) {
-        walked.byId.try_emplace(node.id, walked.elements.size());
-        walked.elements.push_back(Element{
-            .id = node.id, .path = node.path, .since = node.since, .parent = holder.id, .parentPath = holder.path});
-        inner = Element{.id = node.id, .path = node.path, .since = {}, .parent = {}, .parentPath = {}};
+        Element element{.id = node.id,
+                        .path = node.path,
+                        .since = node.since,
+                        .parent = holder.id.empty() ? std::string{} : holder.key(),
+                        .parentPath = holder.path,
+                        .part = holder.part};
+        walked.byKey.try_emplace(element.key(), walked.elements.size());
+        walked.ids.insert(node.id);
+        inner = Element{
+            .id = node.id, .path = node.path, .since = {}, .parent = {}, .parentPath = {}, .part = holder.part};
+        walked.elements.push_back(std::move(element));
     }
     for (auto const& [key, nodes] : node.children) {
         for (DocNodePtr const& child : nodes) {
@@ -94,8 +117,8 @@ void walkNode(DocNode const& node, Element const& holder, Walked& walked) {
 }
 // NOLINTEND(misc-no-recursion)
 
-/// @brief The elements and forms of a document: its head's parts and its view. A component's fallback is a scope of
-///        its own that nothing outside it names, so it is not walked.
+/// @brief The elements and forms of a document: its head's parts, its view and its parts, each once. A component's
+///        fallback is a scope of its own that nothing outside it names, so it is not walked.
 [[nodiscard]] Walked walk(Document const& document) {
     Walked walked;
     Element const top{};
@@ -106,6 +129,11 @@ void walkNode(DocNode const& node, Element const& holder, Walked& walked) {
     }
     if (document.view != nullptr) {
         walkNode(*document.view, top, walked);
+    }
+    for (auto const& [name, part] : document.parts) {
+        walked.parts.insert(name);
+        Element const holder{.id = {}, .path = {}, .since = {}, .parent = {}, .parentPath = {}, .part = name};
+        walkNode(*part.view, holder, walked);
     }
     return walked;
 }
@@ -284,8 +312,8 @@ struct SchemaField {
 }
 
 /// @brief The elements of the base that are added: newer than @p known, and absent from @p layout. An element held by
-///        another added element comes with it and is not listed. @p paths gets each one's place in the base, in the
-///        same order.
+///        another added element comes with it and is not listed, nor is one in a part the copy has not, which comes
+///        with the part's place. @p paths gets each one's place in the base, in the same order.
 void addElements(Walked const& base, Json& baseJson, Walked const& layout, FieldVersion const& known,
                  std::vector<LayoutAddition>& added, std::vector<std::string>& paths) {
     // The places of the elements that come. What one holds comes with it, an element the copy has elsewhere too.
@@ -295,13 +323,16 @@ void addElements(Walked const& base, Json& baseJson, Walked const& layout, Field
             coming.insert(element.path);
             continue;
         }
-        if (layout.byId.contains(element.id) || forms::parseSince(element.since).value_or(FieldVersion{}) <= known) {
+        if (!element.part.empty() && !layout.parts.contains(element.part)) {
+            continue;
+        }
+        if (layout.has(element) || forms::parseSince(element.since).value_or(FieldVersion{}) <= known) {
             continue;
         }
         coming.insert(element.path);
         paths.push_back(element.path);
         added.push_back(LayoutAddition{.kind = LayoutItemKind::Element,
-                                       .key = element.id,
+                                       .key = element.key(),
                                        .id = element.id,
                                        .since = element.since,
                                        .place = placeOf(element, baseJson),
@@ -366,16 +397,15 @@ void addFields(Walked const& base, Walked const& layout, ActionSchemaLookup cons
         }
     };
     for (Element const& element : layout.elements) {
-        if (!element.since.empty() && !base.byId.contains(element.id)) {
+        if (!element.since.empty() && !base.has(element)) {
             std::vector<std::string> holds;
             for (Element const& inside : layout.elements) {
-                if (inside.path.starts_with(element.path + "/") &&
-                    (inside.since.empty() || base.byId.contains(inside.id))) {
+                if (inside.path.starts_with(element.path + "/") && (inside.since.empty() || base.has(inside))) {
                     holds.push_back(inside.id);
                 }
             }
             note(LayoutRemoval{.kind = LayoutItemKind::Element,
-                               .key = element.id,
+                               .key = element.key(),
                                .id = element.id,
                                .form = {},
                                .action = {},
@@ -556,8 +586,8 @@ constexpr std::string_view kHolderMark = "\x01holder";
 ///        before it moved. The document between two choices need not load: one may name what the next one brings.
 void markHolders(Compared& compared) {
     for (LayoutAddition const& addition : compared.changes.added) {
-        auto const found = compared.layoutWalk.byId.find(addition.place.parent);
-        if (addition.place.parent.empty() || found == compared.layoutWalk.byId.end()) {
+        auto const found = compared.layoutWalk.byKey.find(addition.place.parent);
+        if (addition.place.parent.empty() || found == compared.layoutWalk.byKey.end()) {
             continue;
         }
         Json* const holder = resolve(compared.layout.json, compared.layoutWalk.elements.at(found->second).path);
@@ -612,7 +642,68 @@ void unmark(Json& json) {
     }
 }
 
+/// @brief The parts the `place` nodes in @p json name.
+void placedIn(Json const& json, std::set<std::string, std::less<>>& out) {
+    if (auto const* const object = std::get_if<Json::object_t>(&json.data)) {
+        Json::object_t::const_iterator const kind = object->find("kind");
+        Json::object_t::const_iterator const part = object->find("part");
+        if (kind != object->end() && part != object->end()) {
+            auto const* const named = std::get_if<std::string>(&kind->second.data);
+            auto const* const name = std::get_if<std::string>(&part->second.data);
+            if (named != nullptr && *named == "place" && name != nullptr) {
+                out.insert(*name);
+            }
+        }
+        for (auto const& [key, value] : *object) {
+            placedIn(value, out);
+        }
+    } else if (auto const* const array = std::get_if<Json::array_t>(&json.data)) {
+        for (Json const& item : *array) {
+            placedIn(item, out);
+        }
+    }
+}
+
 // NOLINTEND(misc-no-recursion)
+
+/// @brief Gives the copy the parts of the base that what was taken over places, and takes out those nothing places any
+///        more: a part that is placed nowhere is refused.
+void settleParts(Json& json, Json& baseJson) {
+    auto* const document = std::get_if<Json::object_t>(&json.data);
+    Json const* const view = resolve(json, "/view");
+    if (document == nullptr || view == nullptr) {
+        return;
+    }
+    Json::object_t kept;
+    std::set<std::string, std::less<>> wanted;
+    placedIn(*view, wanted);
+    std::vector<std::string> pending{wanted.begin(), wanted.end()};
+    while (!pending.empty()) {
+        std::string const name = std::move(pending.back());
+        pending.pop_back();
+        std::string const path = pointerAppend("/parts", name);
+        Json const* part = resolve(json, path);
+        if (part == nullptr) {
+            part = resolve(baseJson, path);
+        }
+        if (part == nullptr) {
+            continue;
+        }
+        kept.insert_or_assign(name, *part);
+        std::set<std::string, std::less<>> inside;
+        placedIn(*part, inside);
+        for (std::string const& next : inside) {
+            if (wanted.insert(next).second) {
+                pending.push_back(next);
+            }
+        }
+    }
+    if (!kept.empty()) {
+        document->insert_or_assign("parts", Json(std::move(kept)));
+    } else if (auto* const none = document->find("parts"); none != document->end()) {
+        document->erase(none);
+    }
+}
 
 /// @brief @p json with the base's element at @p from, which is @p addition, inserted at its place.
 [[nodiscard]] std::expected<Json, Refusal> inserted(Json json, Compared& compared, LayoutAddition const& addition,
@@ -718,6 +809,7 @@ std::expected<std::string, Refusal> applyLayoutChoices(std::string_view base, Ac
         return std::unexpected(std::move(json.error()));
     }
     unmark(*json);
+    settleParts(*json, compared->base.json);
     auto* const object = std::get_if<Json::object_t>(&json->data);
     object->insert_or_assign(std::string{kKnownVersionKey}, Json(compared->changes.baseVersion.text()));
     auto text = written(*json);

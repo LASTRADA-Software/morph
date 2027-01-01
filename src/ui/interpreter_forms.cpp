@@ -1446,9 +1446,10 @@ Node ScreenCore::lowerTabs(DocNode const& node, LowerCtx const& ctx, ElementStat
     return ui::tabs(std::move(spec));
 }
 
-// Focuses the declaration the command's target resolved to: of several candidates (cases of one switch), the one
-// that is mounted. Each candidate is keyed by the command's own enclosing row keys, as many as enclose the
-// candidate; with `row`, the innermost of them is the row's key instead.
+// Focuses the declaration the command's target resolved to: of several candidates (cases of one switch, places of one
+// part), the first that is mounted. Each candidate is keyed by the command's own enclosing row keys, as many as
+// enclose the candidate or the first place on the way to it; with `row`, the innermost of them is the row's key
+// instead.
 bool ScreenCore::focusTarget(Command const& command, RtScope const& scope, Bindings const* bindings) {
     if (!focusElement) {
         return false;
@@ -1467,17 +1468,25 @@ bool ScreenCore::focusTarget(Command const& command, RtScope const& scope, Bindi
         row = canonicalJson(valueOfKey(keyOf(value)));
     }
     for (FocusCandidate const& candidate : found->second.candidates) {
-        std::size_t const kept = row ? candidate.rows - 1 : candidate.rows;
         if (candidate.rows == 0 && row) {
             continue;
         }
-        if (kept > place.rows.size()) {
+        // A command in a part that names something of the screen starts there, outside every row.
+        FocusPlace candidatePlace = candidate.fromScreen ? FocusPlace{} : place;
+        // Keeps the keys of the rows around the next declaration on the way; none for a row the command is not in.
+        auto const keep = [&candidatePlace](std::size_t rows) {
+            bool const reached = rows <= candidatePlace.rows.size();
+            candidatePlace.rows.resize(std::min(rows, candidatePlace.rows.size()));
+            return reached;
+        };
+        bool reached = true;
+        for (FocusStep const& step : candidate.places) {
+            reached = reached && keep(step.rows);
+            candidatePlace = FocusPlace{.prefix = focusKey(candidatePlace, step.path) + ">", .rows = {}};
+        }
+        if (!reached || !keep(row ? candidate.rows - 1 : candidate.rows)) {
             continue;
         }
-        FocusPlace candidatePlace{
-            .prefix = place.prefix,
-            .rows = {place.rows.begin(), std::next(place.rows.begin(), static_cast<std::ptrdiff_t>(kept))},
-        };
         if (row) {
             candidatePlace.rows.push_back(*row);
         }
