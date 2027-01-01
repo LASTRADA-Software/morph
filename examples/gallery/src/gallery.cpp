@@ -70,6 +70,10 @@ ui::Screen homeScreen() {
         auto density = screen.choicePoint("density", {"comfortable", "compact"}, "comfortable");
         auto swatch = screen.component(
             "Swatch", {.host = "GallerySwatch", .version = 1, .fallback = ui::badge("Swatch", "info")});
+        auto const labelled = screen.part("labelled", {{"label", "string"}, {"value", "string"}}, [](ui::DeclScope&) {
+            return ui::row(
+                {ui::text({.text = ui::arg<std::string>("label")}), ui::badge(ui::arg<std::string>("value"))});
+        });
         auto about = ui::element("about");
         auto side = ui::element("side");
 
@@ -170,7 +174,8 @@ ui::Screen homeScreen() {
                        .onSelect = ui::set(part, ui::event())},
                       [](ui::RowScope& /*row*/) { return ui::text({.text = ui::row("label")}); })
                  .testId("kinds"),
-             ui::keyValue(facts.value())});
+             ui::keyValue(facts.value()), ui::place(labelled, {{"label", "Written"}, {"value", "once"}}),
+             ui::place(labelled, {{"label", "Placed"}, {"value", "twice"}})});
 
         auto feedback = ui::column(
             {ui::banner({.tone = "info", .text = "Every node kind of ui/1 the interpreter lowers is on this screen"}),
