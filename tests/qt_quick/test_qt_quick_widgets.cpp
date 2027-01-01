@@ -1647,6 +1647,7 @@ TEST_CASE(
     scene.settle();
     QQuickItem& item = Scene::itemOf(*image);
     REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    scene.settle();  // the item reports what it draws once its bindings have settled
 
     // A press arrives in the widget's own coordinates and is mapped to the picture's pixels: the widget is drawn at
     // several times the 40 x 20 picture, so a mapping that left a point as it is would hit other regions.
@@ -1697,6 +1698,7 @@ TEST_CASE("qt_quick widgets: a picture with many regions is one Tab stop, and th
     scene.settle();
     QQuickItem& item = Scene::itemOf(*image);
     REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    scene.settle();  // the item reports what it draws once its bindings have settled
     item.forceActiveFocus();
     scene.key(Qt::Key_Right);
     scene.key(Qt::Key_Down);
@@ -1722,6 +1724,7 @@ TEST_CASE("qt_quick widgets: a width fit with a zoom is as wide as it is drawn, 
     scene.settle();
     QQuickItem& item = Scene::itemOf(*image);
     REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    scene.settle();  // the item reports what it draws once its bindings have settled
     // The item is the drawn size, three times the width it fills, and not the width its container gave it.
     double const available = item.property("availableWidth").toDouble();
     double const fills = available > 0 ? available : 40.0;
