@@ -338,6 +338,15 @@ std::vector<std::int64_t> pagesMissingKeys(table::PageWindow<table::GenericRow> 
     return missing;
 }
 
+// Drops the entries of the keys @p slots hold.
+void eraseKeys(auto& entries, std::vector<std::optional<table::RowId>> const& slots) {
+    for (auto const& slot : slots) {
+        if (slot) {
+            entries.erase(*slot);
+        }
+    }
+}
+
 }  // namespace
 
 WindowRows::WindowRows(Session& session, WindowRowsOptions options)
@@ -1760,6 +1769,7 @@ void WindowRows::pageArrived(table::PageFetch const& fetch, std::string const& t
     auto const index = fetch.request.offset / size;
     auto const before = slotsOfPage(index);
     auto const rowsBefore = shownRows();
+    TableTotal const totalBefore = total();
     if (fetch.query == _window.query()) {
         boundTotal(*page, fetch.request.offset);
     }
@@ -1769,22 +1779,20 @@ void WindowRows::pageArrived(table::PageFetch const& fetch, std::string const& t
             _viewRevision = viewRevision;
         }
         auto const change = pageChange(index, rowsBefore, before, _heldPages);
-        for (auto const& slot : before) {
-            if (slot) {
-                _memo.erase(*slot);
-            }
-        }
-        for (auto const& slot : slotsOfPage(index)) {
-            if (slot) {
-                _memo.erase(*slot);
-            }
-        }
+        eraseKeys(_memo, before);
+        eraseKeys(_memo, slotsOfPage(index));
         std::erase_if(_heldPages, [this](std::int64_t held) { return !heldPage(held); });
         if (heldPage(index)) {
             _heldPages.insert(index);
         }
         heldUnmatched();
-        announce(change);
+        if (change.empty() && total() != totalBefore && _onChange) {
+            // A view with no rows changes none as its count is learnt, and the count is what its status line and the
+            // focus wait for.
+            _onChange(change);
+        } else {
+            announce(change);
+        }
     }
     planned(_window.owed());
     pump();

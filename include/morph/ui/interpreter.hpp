@@ -1656,6 +1656,9 @@ struct MORPH_API ElementState {
     reactive::Signal<Value> committed;
     /// @brief Whether the user changed the draft since it last followed the bound value.
     reactive::Signal<bool> edited;
+    /// @brief Whether the field holds text the user typed that is no value of its kind, such as half a date. The draft
+    ///        does not hold it, so it is `dirty` beside `edited`.
+    reactive::Signal<bool> unreadable;
     /// @brief Whether it has been committed at least once (Enter or focus leaving after an edit).
     reactive::Signal<bool> touched;
     /// @brief A form's `onSubmit`, `onSuccess` and `onError` effects, made anew at each lowering of the form.

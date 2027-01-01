@@ -920,3 +920,53 @@ TEST_CASE("the_probe_takes_the_servers_draft_limit", "[chat][client]") {
     rig.fakeExchange.ok(chat::kStateKind, chat::writeMessage(offered));
     CHECK(rig.client.maxDraftBytes() == 100);
 }
+
+// Mutations: read a `models` event as the turn's end; answer with another record's instances; say nothing for a closed
+// tab (the server's call then waits for its limit).
+TEST_CASE("a_models_event_is_answered_with_what_the_turns_tab_holds_now", "[chat][client][models]") {
+    Rig rig;
+    std::optional<chat::TurnRequest> tab = turnOn("s", "1", "");
+    tab->models.push_back(
+        {.path = "/models/m", .alias = "m", .modelType = "T", .instanceId = 9, .primary = std::string{}});
+    std::uint64_t asked = 0;
+    rig.client.onModels([&](std::uint64_t origin) {
+        asked = origin;
+        return tab;
+    });
+    rig.client.send(turnOn("s", "1", "hello"), 42);
+    auto const request = chat::readTurnRequest(rig.fakeExchange.sent.back().request.body);
+    REQUIRE(request.has_value());
+    CHECK(request->answersModels == true);
+    rig.fakeExchange.ok(chat::kTurnKind, chat::writeMessage(chat::TurnAccepted{.turnId = 7}));
+    auto const answer = [&](std::uint64_t seq) {
+        chat::TurnEvent event;
+        event.turnId = 7;
+        event.seq = seq;
+        event.kind = std::string{chat::kModelsEventKind};
+        rig.client.deliverEvent(eventOf(event));
+        REQUIRE(rig.fakeExchange.sent.back().request.kind == chat::kModelsKind);
+        auto const told = chat::readTurnModels(rig.fakeExchange.sent.back().request.body);
+        REQUIRE(told.has_value());
+        CHECK(told->turnId == 7);
+        rig.fakeExchange.ok(chat::kModelsKind);
+        return told->models;
+    };
+    auto const held = answer(1);
+    CHECK(asked == 42);
+    REQUIRE(held.size() == 1);
+    CHECK(held.at(0).instanceId == 9);
+    tab->identity = "2";
+    CHECK(answer(2).empty());
+    tab.reset();
+    CHECK(answer(3).empty());
+    CHECK(rig.client.running());
+}
+
+// Mutation: say so whatever the client can do (the server then waits for an answer that never comes).
+TEST_CASE("a_client_that_cannot_tell_its_models_does_not_offer_to", "[chat][client][models]") {
+    Rig rig;
+    rig.client.send(turnOn("s", "1", "hello"));
+    auto const request = chat::readTurnRequest(rig.fakeExchange.sent.back().request.body);
+    REQUIRE(request.has_value());
+    CHECK_FALSE(request->answersModels.has_value());
+}

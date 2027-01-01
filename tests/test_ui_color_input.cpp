@@ -105,6 +105,47 @@ TEST_CASE("colour input: text that is not a colour posts nothing and shows the r
     CHECK(h.backend.prop(free, "error") == "none");
 }
 
+// Mutations: leave `unreadable` out of `dirty` (a close drops the text without a question); keep it after a value,
+// or after one the application shows.
+TEST_CASE("text an input cannot read is unsaved until a value takes its place", "[ui][color][dirty]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "unread", "state": { "tint": { "init": "#336699" }, "day": { "init": "2026-10-04" } },
+      "dirty": { "fn": "or", "args": [ { "ref": "colour.dirty" }, { "ref": "date.dirty" } ] },
+      "view": { "kind": "column", "children": [
+        { "kind": "colorInput", "id": "colour", "testId": "colour", "label": "Colour", "value": { "ref": "tint" },
+          "onChange": [ { "set": "tint", "value": { "ref": "event" } } ] },
+        { "kind": "dateTimeInput", "id": "date", "testId": "date", "label": "Date", "mode": "date",
+          "value": { "ref": "day" }, "onChange": [ { "set": "day", "value": { "ref": "event" } } ] },
+        { "kind": "button", "testId": "set", "label": "Set", "onClick": [
+          { "set": "tint", "value": "#112233" }, { "set": "day", "value": "2026-11-05" } ] } ] } })");
+    int const colour = h.byTestId("ColorInput", "colour");
+    int const date = h.byTestId("DateTimeInput", "date");
+    CHECK_FALSE(screen->dirty());
+    CHECK_FALSE(h.backend.typeColor(colour, "#12"));
+    h.settle();
+    CHECK(screen->dirty());
+    REQUIRE(h.backend.typeColor(colour, "#abcdef"));
+    h.settle();
+    CHECK_FALSE(screen->dirty());
+
+    h.backend.typeUnreadableDate(date);
+    h.settle();
+    CHECK(screen->dirty());
+    h.backend.setDateTime(date, morph::time::Timestamp{morph::time::DateTime{
+                                    std::chrono::sys_days{std::chrono::year{2026} / 10 / 9}, std::chrono::hours{0}}});
+    h.settle();
+    CHECK_FALSE(screen->dirty());
+
+    CHECK_FALSE(h.backend.typeColor(colour, "#12"));
+    h.backend.typeUnreadableDate(date);
+    h.settle();
+    CHECK(screen->dirty());
+    h.backend.click(h.byTestId("Button", "set"));
+    h.settle();
+    CHECK_FALSE(screen->dirty());
+}
+
 TEST_CASE("colour input: pressing a swatch reports its colour", "[ui][color]") {
     Harness h;
     auto const screen = h.mount(kScreen);

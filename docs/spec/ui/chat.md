@@ -20,13 +20,14 @@ the push path every other change uses. The design is in
 
 ## Protocol
 
-`protocol.hpp`. Six envelope kinds on the GUI's connection, under its session:
+`protocol.hpp`. Seven envelope kinds on the GUI's connection, under its session:
 
 | Kind | Body | Reply |
 |---|---|---|
 | `ui-chat-turn` | `TurnRequest`: screen, title, identity, params, the aliases it holds, and the text | `TurnAccepted{turnId}`, at once |
 | `ui-chat-state` | `StateRequest{turnId?}`; with no id, it only asks whether a chat is available | `TurnState` |
 | `ui-chat-cancel` | none | `ok` |
+| `ui-chat-models` | `TurnModels{turnId, models}`: the instances the turn's screen holds now, in answer to a `models` event | `ok` |
 | `ui-chat-end` | none | `ok` |
 | `ui-chat-transcribe` | `TranscribeRequest{audio, mediaType, language?}`: a dictated clip, base64, `audio/wav` | `TranscribeAccepted{id}`, at once |
 | `ui-chat-transcription` | `TranscriptionQuery{id}` | `TranscriptionState{id, status: running \| done \| failed, text?, error?}` |
@@ -54,7 +55,7 @@ read as its `steps` and then its `text`.
 
 **Drafts.** `TurnRequest::draft` is the document of the draft the person has open on the screen, as JSON text, and
 `TurnState::draft` is the last document the server accepted this turn. A `draft` event on the `chat` topic carries that
-document in its `text`, so a client can mount it at once; like every event it is a hint, and a client that missed it reads
+document in its `text`; like every event it is a hint, and a client that missed it reads
 the document from `TurnState`. All three are optional on the wire: a peer that does not know them ignores them, and a
 message with none says nothing. The server refuses a turn whose draft is over `ChatLimits::maxDraftBytes` (256 KiB) or is
 not a JSON object, so a client's text is bounded and parsed before anything reads it. The server reaches a draft only
@@ -382,6 +383,15 @@ session. It runs on the owner, and takes the source's exchange, the current sess
   draft the turn proposes (`onDraft`, once per distinct document, whether the `draft` event or the turn's state brought
   it first). The shell uses it to name the tab, so a draft the assistant proposes belongs to the tab the turn started
   in even when the person has since moved to another.
+- **A screen mounted again during its turn.** The person can preview or discard a draft on the turn's tab while the turn
+  runs, which mounts the screen again on new model instances and releases the ones the turn's tools were bound to. A
+  call that finds its instance gone waits: the server sends a `models` event, and the client answers with
+  `ui-chat-models` (`TurnModels`: the turn's id and the aliases the tab holds now, from `onModels`). The server binds
+  each tool to the instance now under its path, alias, model type and primary key, and runs the call once more; the
+  first try ran nothing. A client answers with no models for a tab that is closed or shows another screen or record,
+  and the call then fails as "model not found", as it does with no answer within `ChatLimits::toolCallTimeout`. The
+  answer grants nothing: the call is checked under the turn's session, as every call is. The server asks only a client
+  whose request says it answers (`TurnRequest::answersModels`).
 - **Dictation.** The probe's answer also carries the dictation offer, which `dictation()` returns, or nothing.
   `transcribe(wav, language, done)` sends `ui-chat-transcribe` with the clip as base64, keeps the id, and reads
   `ui-chat-transcription` when the `transcription` event for that id arrives and on `resync`. `done` runs exactly once:
@@ -392,7 +402,7 @@ session. It runs on the owner, and takes the source's exchange, the current sess
   why a dictation failed. A running turn's redraw keeps it, after the turn's lines, and it is never sent.
 
 **What was not delivered.** A draft the assistant proposes is given to the application when the turn that made it has
-ended well. What the person wrote and the server never took is given back (the panel's `chat.refused`), so it can be
+ended well, so a turn that goes on to act runs on the screen the person asked about, and only its last draft is shown. What the person wrote and the server never took is given back (the panel's `chat.refused`), so it can be
 sent again, and a request that never got an answer shows the sentence `onUndelivered` makes. A reply to a send that
 names no turn is a refusal.
 

@@ -487,12 +487,14 @@ void DateTimeImpl::reportTyped(QString const& typed) {
         // user's text may already read the same as the held value, and the held value stays for the next edit.
         show(_shown, true);
         write("refusal", QStringLiteral("Not a date: ") + text);
+        tellUnreadable(true);
         return;
     }
     // Text put back as it was is no edit, nor is another writing of the same instant: the value held may be finer than
     // what the field shows of it.
     if (text == _shown || parsed == parseDateTime(_shown, _mode, _offsetMinutes, _pattern)) {
         show(_shown, true);
+        tellUnreadable(false);
         return;
     }
     // With a pattern the instant is shown in it: `ui::parseDate` also reads ISO, and a pasted ISO date should not
@@ -515,6 +517,7 @@ void DateTimeImpl::settleEdit(bool keep) {
         reportTyped(typed);
     } else {
         show(_shown, true);
+        tellUnreadable(false);
     }
 }
 
@@ -779,6 +782,7 @@ void ColorInputImpl::typed(QString const& text) {
     std::optional<std::string> const colour = ui::parseHexColor(toUtf8(text));
     if (!colour) {
         write("refusal", toQString(ui::notAColorMessage(toUtf8(text))));
+        tellUnreadable(true);
         return;
     }
     chosen(*colour);

@@ -276,6 +276,7 @@ void Mounter::placeFocus(SourceTable& table, std::int64_t index, std::size_t col
     table.focusUntold = false;
     table.focusWas.reset();
     table.focusUnconfirmed = false;
+    table.focusShifted.reset();
     table.focusLocate.request_stop();
     table.focusIndex = index;
     table.focusColumn = column;
@@ -483,9 +484,15 @@ void Mounter::follow(SourceTable& table, table::ViewChange const& change) {
             table.focusWas = table.focusKey;
         }
         table.focusLeft = table.focusLeft || !now.has_value();
+        std::int64_t const before = table.focusIndex;
         table.focusIndex = now.value_or(table.focusIndex);
         if (total.known) {
             table.focusIndex = std::min(table.focusIndex, std::max<std::int64_t>(total.rows - 1, 0));
+        }
+        if (table.focusIndex != before && !table.focusShifted) {
+            VisibleRange const range = focusRangeOf(table);
+            auto const place = static_cast<std::size_t>(before);
+            table.focusShifted = place >= range.first && place < range.first + range.count;
         }
     }
 }
@@ -1544,6 +1551,9 @@ Widget& Mounter::mountKind(reactive::Scope& scope, DateTimeInput const& spec, Co
         spec.onChange, controlled(scope, spec.value, [&widget](std::optional<morph::time::Timestamp> const& value) {
             widget.setValue(value);
         })));
+    if (spec.onUnreadable) {
+        widget.setOnUnreadable(event(spec.onUnreadable));
+    }
     applyCaption(scope, widget, spec.label, spec.showLabel);
     return widget;
 }
@@ -1586,6 +1596,9 @@ Widget& Mounter::mountKind(reactive::Scope& scope, ColorInput const& spec, Conta
                                       widget.setValue(value);
                                   })));
     widget.setOnCommit(event(spec.onCommit));
+    if (spec.onUnreadable) {
+        widget.setOnUnreadable(event(spec.onUnreadable));
+    }
     applyCaption(scope, widget, spec.label, spec.showLabel);
     return widget;
 }

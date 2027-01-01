@@ -1760,6 +1760,28 @@ TEST_CASE(
     CHECK(asked.size() == 2);
 }
 
+// Mutations: `setFocusRow` left out (row 1 is not the focused one, so its detail is not asked for); one that scrolls
+// to the row; one that focuses a table with no focused cell.
+TEST_CASE("tui table: a focus told by its row moves the mark and scrolls nothing", "[tui][table]") {
+    TuiWindowFixture f{100, 4, {.pinned = 0}};
+    std::vector<ui::Key> asked;
+    f.table->setOnCellDetail([&asked](ui::Key const& key, std::size_t /*column*/) { asked.push_back(key); });
+    auto& second = dynamic_cast<ui::Widget&>(*f.table->children()[1]);
+    f.table->setCellAccent(second, 1, ui::CellAccent{.tone = {}, .tooltip = {}, .invalid = false, .detail = true});
+    f.table->setFocusRow(1);
+    f.settle();
+    CHECK(asked.empty());
+    f.table->setFocusCell(2, 1);
+    f.settle();
+    CHECK(asked.empty());
+    f.table->setFocusRow(1);
+    f.settle();
+    CHECK(asked == std::vector{ui::Key{std::int64_t{1}}});
+    f.table->setFocusRow(90);
+    f.settle();
+    CHECK(f.screenLine(1).contains("r0c1"));
+}
+
 // Mutation: the terminal table placing a source table's cells by their order in the row, not by `setCellColumn` (a
 // reused row's parked cells draw the row it showed before, under other columns).
 TEST_CASE("tui table: a reused row shows its own cells under their columns while the frame budget holds some back",

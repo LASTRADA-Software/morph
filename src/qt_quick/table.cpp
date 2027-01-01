@@ -665,6 +665,8 @@ void TableImpl::setFocusCell(std::size_t viewRow, std::size_t column) {
     }
 }
 
+void TableImpl::setFocusRow(std::size_t viewRow) { write("focusedRowIndex", static_cast<qlonglong>(viewRow)); }
+
 void TableImpl::setOnFocusMove(std::function<void(ui::FocusMove)> handler) { _onFocusMove = std::move(handler); }
 
 void TableImpl::setOnText(std::function<void(std::string)> onText) {

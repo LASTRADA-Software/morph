@@ -126,6 +126,7 @@ public:
     DateTimeImpl(Context& context, ui::ContainerWidget* parent, ui::DateMode mode, int offsetMinutes);
     void setValue(std::optional<morph::time::Timestamp> const& value) override;
     void setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) override;
+    void setOnUnreadable(std::function<void(bool)> onUnreadable) override { _onUnreadable = std::move(onUnreadable); }
     void setPattern(std::string_view pattern) override;
     void settleEdit(bool keep) override;
     void startEdit(std::string_view text) override;
@@ -143,11 +144,19 @@ private:
     /// @brief A day the calendar chose: written with the time of day the field holds, shown and reported.
     /// @param day The day's `[year, month (zero-based), day]`.
     void picked(QVariant const& day);
+    /// @brief Says whether the text the last edit ended in names no value. The handler may destroy this widget.
+    /// @param unreadable Whether it names none.
+    void tellUnreadable(bool unreadable) const {
+        if (auto const told = _onUnreadable) {
+            told(unreadable);
+        }
+    }
 
     ui::DateMode _mode;
     int _offsetMinutes;
     std::string _pattern;
     std::function<void(std::optional<morph::time::Timestamp>)> _onChange;
+    std::function<void(bool)> _onUnreadable;
     QString _shown;
 };
 
@@ -203,6 +212,7 @@ public:
     void setSwatches(std::vector<ui::ColorSwatch> const& swatches) override;
     void setOnChange(std::function<void(std::string)> onChange) override { _onChange = std::move(onChange); }
     void setOnCommit(std::function<void(std::string)> onCommit) override { _onCommit = std::move(onCommit); }
+    void setOnUnreadable(std::function<void(bool)> onUnreadable) override { _onUnreadable = std::move(onUnreadable); }
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] std::string shownText() const override;
 
@@ -214,9 +224,17 @@ private:
     /// @brief Shows a colour the user chose or typed, then reports it as a change and a commit.
     /// @param colour The colour, `#rrggbb`.
     void chosen(std::string const& colour);
+    /// @brief Says whether the text the last edit ended in names no value. The handler may destroy this widget.
+    /// @param unreadable Whether it names none.
+    void tellUnreadable(bool unreadable) const {
+        if (auto const told = _onUnreadable) {
+            told(unreadable);
+        }
+    }
 
     std::function<void(std::string)> _onChange;
     std::function<void(std::string)> _onCommit;
+    std::function<void(bool)> _onUnreadable;
 };
 
 /// A path for a URL a file dialog or a drop gives: the local file of a `file:` URL, else the text itself.
@@ -888,6 +906,7 @@ public:
     /// twelve units, and a column's padding is `table.cellPaddingX` a side, as the unwindowed table sizes them.
     [[nodiscard]] ui::TableMeasure tableMeasure() const override;
     void setFocusCell(std::size_t viewRow, std::size_t column) override;
+    void setFocusRow(std::size_t viewRow) override;
     void setOnFocusMove(std::function<void(ui::FocusMove)> handler) override;
     /// MorphTable reports printable text typed on its focused cell, while no editor is open, as its `text` event.
     void setOnText(std::function<void(std::string)> onText) override;

@@ -1557,6 +1557,15 @@ void Mounter::afterPass(SourceTable& table, TableTotal const& total) {
             table.widget->setHighlightedRow(static_cast<std::size_t>(*now));
         }
     }
+    if (std::optional<bool> const shifted = std::exchange(table.focusShifted, std::nullopt);
+        shifted && table.focused && !table.focusSearching && !table.focusUntold && !table.focusUnconfirmed) {
+        auto const row = static_cast<std::size_t>(table.focusIndex);
+        if (*shifted) {
+            table.widget->setFocusCell(row, table.focusColumn);
+        } else {
+            table.widget->setFocusRow(row);
+        }
+    }
     if (table.focused && table.focusSearching && table.focusKey) {
         if (std::optional<std::int64_t> const now = placeOfKey(table, *table.focusKey, table.focusIndex)) {
             table.focusLocate.request_stop();
@@ -1573,6 +1582,10 @@ void Mounter::afterPass(SourceTable& table, TableTotal const& total) {
         if (table.focusIndex < total.rows) {
             table.focusUntold = false;
             tellLocatedFocus(table);
+        } else if (table.focusLeft && total.rows == 0) {
+            // No row holds the focus of an empty view, and there is nothing to scroll to: it waits at the start.
+            table.focusUntold = false;
+            table.widget->setFocusCell(0, table.focusColumn);
         }
     }
     if (table.focused && table.focusUnconfirmed && table.focusKey) {

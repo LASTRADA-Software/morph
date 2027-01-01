@@ -188,7 +188,8 @@ std::vector<std::string> choices(std::vector<MenuEntry> const& entries, std::vec
 // change; a hidden column still taking a click; the selection or the focus kept by place rather than by key.
 TEST_CASE("table gestures: a table over a list and one over a model that holds it answer every gesture alike",
           "[ui][table][gestures]") {
-    std::uint32_t const seed = GENERATE(1U, 2U, 3U, 4U, 35U, 432U, 834U, 1041U, 1050U, 1060U, 1335U);
+    std::uint32_t const seed =
+        GENERATE(1U, 2U, 3U, 4U, 35U, 158U, 432U, 834U, 1017U, 1034U, 1041U, 1050U, 1060U, 1335U, 1351U);
     CAPTURE(seed);
     Pair pair{morph::ui::testing::mixedRows()};
     // NOLINTNEXTLINE(cert-msc32-c,cert-msc51-cpp,bugprone-random-generator-seed): the same gestures on every run.
@@ -312,6 +313,10 @@ TEST_CASE("table gestures: a table over a list and one over a model that holds i
         anchor.follow(here);
         INFO(done);
         REQUIRE(seen(pair.here()) == seen(pair.served()));
+        auto const [focusRow, focusColumn] = pair.here().backend.focusCell(table);
+        auto const [servedRow, servedColumn] = pair.served().backend.focusCell(tableOf(pair.served()));
+        CHECK(focusRow == servedRow);
+        CHECK(focusColumn == servedColumn);
         // The served table holds the rows around the window and the focused one alone, in the order of the other's.
         std::vector<std::string> const all = morph::ui::testing::rowKeys(pair.here(), table);
         std::vector<std::string> const some = morph::ui::testing::rowKeys(pair.served(), tableOf(pair.served()));
@@ -323,4 +328,41 @@ TEST_CASE("table gestures: a table over a list and one over a model that holds i
             return place != all.end();
         }));
     }
+}
+
+// Mutations: drop `focusShifted` from `follow` (the list's mark stays where the row was); clamp to no last row (the
+// mark is past the rows).
+TEST_CASE("table gestures: the focus mark is on the same row of both tables once a filter moved or hid that row",
+          "[ui][table][gestures][focus]") {
+    auto const start = GENERATE(3, 5, 15);
+    CAPTURE(start);
+    Pair pair{morph::ui::testing::mixedRows()};
+    auto const focus = [](TableHarness& h) { return h.backend.focusCell(tableOf(h)).first; };
+    auto const rowAt = [&pair](std::size_t index) {
+        return morph::ui::testing::rowKeys(pair.here(), tableOf(pair.here())).at(index);
+    };
+    auto const choose = [&pair](int key, std::string_view label) {
+        pair.both([key, label](TableHarness& h, int at) {
+            h.backend.chooseCellMenu(at, Key{std::int64_t{key}}, 1, {std::string{label}});
+        });
+    };
+    pair.both([start](TableHarness& h, int at) {
+        for (int down = 0; down < start; ++down) {
+            h.backend.focusMove(at, FocusMove::Down);
+        }
+    });
+    REQUIRE(rowAt(focus(pair.here())) == std::to_string(start));
+    // Hidden with its name's other rows: the focus is on the row now at its place.
+    choose(start, "Exclude this value");
+    CHECK(rowAt(focus(pair.here())) == (start == 15 ? "18" : std::to_string(start + 1)));
+    CHECK(focus(pair.here()) == focus(pair.served()));
+    // Kept while the rows before it go.
+    choose(start + 2, "Filter by this value");
+    CHECK(rowAt(focus(pair.here())) == std::to_string(start + 2));
+    CHECK(focus(pair.here()) == focus(pair.served()));
+    // Hidden with every row: at the start, where the first row to come back is.
+    choose(start + 2, "Exclude this value");
+    REQUIRE(morph::ui::testing::rowKeys(pair.here(), tableOf(pair.here())).empty());
+    CHECK(focus(pair.here()) == 0);
+    CHECK(focus(pair.served()) == 0);
 }

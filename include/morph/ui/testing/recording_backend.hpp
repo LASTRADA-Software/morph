@@ -610,6 +610,8 @@ struct Callbacks {
     std::function<void(std::size_t)> index;
     /// @brief From `DateTimeInputWidget::setOnChange`.
     std::function<void(std::optional<morph::time::Timestamp>)> dateTime;
+    /// @brief From `DateTimeInputWidget::setOnUnreadable` or `ColorInputWidget::setOnUnreadable`.
+    std::function<void(bool)> unreadable;
     /// @brief From `SliderWidget::setOnChange`.
     std::function<void(std::int64_t)> slide;
     /// @brief From `SliderWidget::setOnCommit`.
@@ -1565,6 +1567,9 @@ public:
     void setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) override {
         callbacks().dateTime = std::move(onChange);
     }
+    void setOnUnreadable(std::function<void(bool)> onUnreadable) override {
+        callbacks().unreadable = std::move(onUnreadable);
+    }
     void setPattern(std::string_view pattern) override { set("pattern", formatText(pattern)); }
     /// @brief Holds @p value as typed and not reported yet, as a front end's field does until it is left.
     /// @param value The instant typed; `nullopt` for a cleared field.
@@ -1759,6 +1764,9 @@ public:
     }
     void setOnChange(std::function<void(std::string)> onChange) override { callbacks().change = std::move(onChange); }
     void setOnCommit(std::function<void(std::string)> onCommit) override { callbacks().commit = std::move(onCommit); }
+    void setOnUnreadable(std::function<void(bool)> onUnreadable) override {
+        callbacks().unreadable = std::move(onUnreadable);
+    }
     void setCaption(std::string_view label, bool shown) override {
         set("caption", formatText(label));
         set("captionShown", formatBool(shown));
@@ -3284,6 +3292,14 @@ public:
         }
         _focusKeys.push_back(std::move(named));
         set("focusCell", std::to_string(viewRow) + ":" + std::to_string(column));
+    }
+
+    /// @brief Moves the row of property `focusCell`, and adds nothing to the cells `RecordingBackend::focusCells`
+    /// lists.
+    /// @param viewRow The row.
+    void setFocusRow(std::size_t viewRow) override {
+        _focusCell.first = viewRow;
+        set("focusCell", std::to_string(viewRow) + ":" + std::to_string(_focusCell.second));
     }
 
     /// @brief Stores the handler `RecordingBackend::measureColumn` calls.
@@ -5321,6 +5337,16 @@ public:
         }
     }
 
+    /// @brief Ends an edit of a date-time field in text that names no instant: only `onUnreadable` hears of it.
+    /// @param widgetId The field.
+    /// @throws std::logic_error when the widget is not a date-time field.
+    void typeUnreadableDate(int widgetId) {
+        if (detail::Record const* const record = editable(widgetId, "typeUnreadableDate", {"DateTimeInput"});
+            record != nullptr) {
+            invoke(record->callbacks.unreadable, true);
+        }
+    }
+
     /// @brief Moves a slider to @p value, a finished move: `onChange` gets it, then `onCommit`.
     /// @param widgetId The slider.
     /// @param value The value moved to.
@@ -5477,7 +5503,7 @@ public:
 
     /// @brief Types text into a colour input's hex field and commits it. A colour (`#rrggbb` or `rrggbb`, either
     ///        case) is shown as `#rrggbb` in lower case, then `onChange` and `onCommit` get it; any other text sets
-    ///        property `error` to the message the field shows and calls nothing.
+    ///        property `error` to the message the field shows and calls `onUnreadable` alone.
     /// @param widgetId The colour input.
     /// @param text The text typed.
     /// @return Whether it was a colour.
@@ -5490,6 +5516,7 @@ public:
         std::optional<std::string> colour = parseHexColor(text);
         if (!colour) {
             _store->setByUser(widgetId, "error", detail::formatText(notAColorMessage(text)));
+            invoke(record->callbacks.unreadable, true);
             return false;
         }
         _store->setByUser(widgetId, "value", detail::formatText(*colour));

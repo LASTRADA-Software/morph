@@ -195,6 +195,7 @@ public:
         : TuiField{context}, _mode{mode}, _offsetMinutes{offsetMinutes}, _field{&adopt(makeFieldView(*this, *this))} {}
     void setValue(std::optional<morph::time::Timestamp> const& value) override;
     void setOnChange(std::function<void(std::optional<morph::time::Timestamp>)> onChange) override;
+    void setOnUnreadable(std::function<void(bool)> onUnreadable) override { _onUnreadable = std::move(onUnreadable); }
     /// Shows the value and reads typed text in @p pattern; ISO is always read too.
     void setPattern(std::string_view pattern) override;
     void settleEdit(bool keep) override;
@@ -224,6 +225,8 @@ private:
     void step(std::chrono::minutes delta);
     void commitTyped();
     void commit(std::optional<morph::time::DateTime> value);
+    /// Says whether the text the last edit ended in names no instant. The handler may destroy this widget.
+    void tellUnreadable(bool unreadable) const;
 
     ui::DateMode _mode;
     int _offsetMinutes;
@@ -232,6 +235,7 @@ private:
     std::optional<morph::time::DateTime> _committed;  ///< The instant last set or committed; none for an empty field.
     bool _invalid = false;
     std::function<void(std::optional<morph::time::Timestamp>)> _onChange;
+    std::function<void(bool)> _onUnreadable;
 };
 
 /// FilePicker: a path field (a terminal has no file dialog), prompted `Open: ` or `Save: `. Enter reports a
@@ -281,6 +285,7 @@ public:
     void setSwatches(std::vector<ui::ColorSwatch> const& swatches) override;
     void setOnChange(std::function<void(std::string)> onChange) override { _onChange = std::move(onChange); }
     void setOnCommit(std::function<void(std::string)> onCommit) override { _onCommit = std::move(onCommit); }
+    void setOnUnreadable(std::function<void(bool)> onUnreadable) override { _onUnreadable = std::move(onUnreadable); }
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] bool wantsFocus() const override { return true; }
     [[nodiscard]] std::string accessibleDescription() const override;
@@ -303,6 +308,8 @@ private:
     void commitTyped();
     /// Shows @p colour, then reports it as a change and a commit.
     void commit(std::string colour);
+    /// Says whether the text the last edit ended in names no colour. The handler may destroy this widget.
+    void tellUnreadable(bool unreadable) const;
     /// Steps the colour @p delta swatches from the one it matches; from none, a step down is the last swatch and a
     /// step up the first.
     void stepSwatch(int delta);
@@ -316,6 +323,7 @@ private:
     std::optional<std::string> _refused;
     std::function<void(std::string)> _onChange;
     std::function<void(std::string)> _onCommit;
+    std::function<void(bool)> _onUnreadable;
 };
 
 }  // namespace morph::tui::detail

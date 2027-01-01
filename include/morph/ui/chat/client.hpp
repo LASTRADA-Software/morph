@@ -174,11 +174,19 @@ public:
     /// @param handler The receiver; empty drops drafts.
     void onDraft(std::function<void(DraftProposal const&)> handler) { _onDraft = std::move(handler); }
 
+    /// @brief Sets what tells the client where the tab a turn was started in is now. The person can change that tab's
+    ///        screen while the turn runs, such as by a preview, and a screen mounted again holds other model
+    ///        instances; the server asks for them when a call finds its instance gone. Set it before the first `send`.
+    /// @param handler Given a turn's `origin`, answers that tab's context, or nothing for a closed one. Empty: calls
+    /// on
+    ///                an instance that is gone fail.
+    void onModels(std::function<std::optional<TurnRequest>(std::uint64_t)> handler) { _onModels = std::move(handler); }
+
     /// @brief Starts a turn, and selects its conversation. Refused locally while a turn runs, as the server would.
     /// @param request What the person said, and where they are.
     /// @param origin  An opaque number given back with each draft the turn proposes, so a shell can tell which tab
     ///                the turn belongs to. The client never reads it.
-    void send(TurnRequest const& request, std::uint64_t origin = 0) {
+    void send(TurnRequest request, std::uint64_t origin = 0) {
         if (_active) {
             return;
         }
@@ -189,6 +197,9 @@ public:
         _active = Active{
             .key = _selected, .base = conversation.size(), .origin = origin, .start = start, .said = request.text};
         notify();
+        if (_onModels) {
+            request.answersModels = true;
+        }
         send(std::string{kTurnKind}, writeMessage(request),
              [this, start](ExchangeReply const& reply) { accepted(start, reply); });
     }
@@ -280,6 +291,10 @@ public:
             return;
         }
         _active->seq = read->seq;
+        if (read->kind == kModelsEventKind) {
+            tellModels(*_active);
+            return;
+        }
         if (_active->reads > 0) {
             _active->during.push_back(*read);
         }
@@ -442,6 +457,17 @@ private:
         if (done) {
             done(std::move(outcome));
         }
+    }
+
+    // Answers the server with the instances the turn's screen holds now. A tab that is closed, or that shows another
+    // screen or record, holds none for this turn; the server hears that too, since a call waits for the answer.
+    void tellModels(Active const& active) {
+        TurnModels now{.turnId = active.turnId, .models = {}};
+        if (auto shown = _onModels ? _onModels(active.origin) : std::nullopt;
+            shown && Key{shown->screenId, shown->identity} == active.key) {
+            now.models = std::move(shown->models);
+        }
+        send(std::string{kModelsKind}, writeMessage(now), [](ExchangeReply const& /*reply*/) {});
     }
 
     // Hands a turn's draft on.
@@ -674,6 +700,7 @@ private:
     std::function<void()> _changed;
     std::function<std::string()> _undelivered;
     std::function<void(DraftProposal const&)> _onDraft;
+    std::function<std::optional<TurnRequest>(std::uint64_t)> _onModels;
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
     std::map<Key, Conversation> _conversations;
     Key _selected;
