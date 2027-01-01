@@ -1420,6 +1420,8 @@ if(MORPH_BUILD_QT)
     )
     target_link_libraries(morph_qt_impl PUBLIC morph_qt)
     set_target_properties(morph_qt_impl PROPERTIES AUTOMOC ON)
+    # An MSVC debug build of the server has more sections than a plain object file holds.
+    apply_bigobj(morph_qt_impl)
 
     if(MORPH_ENABLE_DICTATION)
         target_sources(morph_qt

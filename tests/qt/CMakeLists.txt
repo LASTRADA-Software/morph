@@ -160,6 +160,12 @@ endif()
 unset(MORPH_QT_NO_SSL_GUARD_COMPILES CACHE)
 set(_morph_saved_try_compile_target_type "${CMAKE_TRY_COMPILE_TARGET_TYPE}")
 set(CMAKE_TRY_COMPILE_TARGET_TYPE STATIC_LIBRARY)
+# The scratch project takes none of this project's options, and the server's source has more sections in a debug build
+# than MSVC's default object format holds.
+set(MORPH_QT_NO_SSL_GUARD_OPTIONS "-DQT_NO_SSL")
+if(MSVC)
+    list(APPEND MORPH_QT_NO_SSL_GUARD_OPTIONS "/bigobj")
+endif()
 try_compile(MORPH_QT_NO_SSL_GUARD_COMPILES
     SOURCES
         "${CMAKE_SOURCE_DIR}/src/qt/qt_websocket_backend.cpp"
@@ -169,7 +175,7 @@ try_compile(MORPH_QT_NO_SSL_GUARD_COMPILES
     LINK_LIBRARIES Qt6::Core Qt6::Network Qt6::WebSockets
     CMAKE_FLAGS "-DINCLUDE_DIRECTORIES=${MORPH_QT_NO_SSL_GUARD_MORPH_INCLUDE_DIRS}"
     CXX_STANDARD 23
-    COMPILE_DEFINITIONS "-DQT_NO_SSL"
+    COMPILE_DEFINITIONS ${MORPH_QT_NO_SSL_GUARD_OPTIONS}
 )
 set(CMAKE_TRY_COMPILE_TARGET_TYPE "${_morph_saved_try_compile_target_type}")
 unset(_morph_saved_try_compile_target_type)

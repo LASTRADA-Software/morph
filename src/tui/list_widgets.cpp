@@ -816,12 +816,16 @@ std::optional<EventResult> DropdownSelectImpl::overlayKey(::core::tui::KeyEvent 
          {KeyCode::PageDown, ui::SelectMove::PageDown},
          {KeyCode::Home, ui::SelectMove::First},
          {KeyCode::End, ui::SelectMove::Last}}};
-    auto const* const move =
-        std::ranges::find_if(kMoves, [&key](auto const& entry) { return isKey(key, entry.first); });
-    if (move != kMoves.end() && isPlain(key)) {
+    std::optional<ui::SelectMove> move;
+    for (auto const& [code, step] : kMoves) {
+        if (isKey(key, code)) {
+            move = step;
+        }
+    }
+    if (move && isPlain(key)) {
         _list.highlight(highlighted);
         int const shown = _popup.rows().screenBounds().height - (overlaySearch() ? 1 : 0);
-        _list.move(move->second, static_cast<std::size_t>(std::max(shown, 1)));
+        _list.move(*move, static_cast<std::size_t>(std::max(shown, 1)));
         if (auto const row = _list.highlighted()) {
             _popup.rows().setSelectedIndex(*row);
         }
