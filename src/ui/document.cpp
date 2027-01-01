@@ -194,7 +194,7 @@ constexpr std::array<KeySpec, 5> kMenuKeys = {{{"items", Shape::Parts, "menuItem
                                                {"icon", Shape::Expr},
                                                {"emphasis", Shape::Text}}};
 /// @brief The keys of a menu item part.
-constexpr std::array<KeySpec, 10> kMenuItemKeys = {{{"label", Shape::Expr},
+constexpr std::array<KeySpec, 11> kMenuItemKeys = {{{"label", Shape::Expr},
                                                     {"icon", Shape::Expr},
                                                     {"keys", Shape::Text},
                                                     {"checked", Shape::Expr},
@@ -202,11 +202,12 @@ constexpr std::array<KeySpec, 10> kMenuItemKeys = {{{"label", Shape::Expr},
                                                     {"onClick", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"items", Shape::Parts, "menuItem"},
                                                     {"separator", Shape::Flag},
+                                                    {"heading", Shape::Flag},
                                                     {"description", Shape::Expr},
                                                     {"visible", Shape::Condition}}};
 /// @brief The keys of a `headMenuItem` part: an entry of a screen head's own menu, a menu item with the `id` that
 ///        `ScreenHead::choose` takes; its submenu's entries are head menu items too.
-constexpr std::array<KeySpec, 11> kHeadMenuItemKeys = {{{"id", Shape::Name},
+constexpr std::array<KeySpec, 12> kHeadMenuItemKeys = {{{"id", Shape::Name},
                                                         {"label", Shape::Expr},
                                                         {"icon", Shape::Expr},
                                                         {"keys", Shape::Text},
@@ -215,6 +216,7 @@ constexpr std::array<KeySpec, 11> kHeadMenuItemKeys = {{{"id", Shape::Name},
                                                         {"onClick", Shape::Commands, {}, 0, EventClass::Press},
                                                         {"items", Shape::Parts, "headMenuItem"},
                                                         {"separator", Shape::Flag},
+                                                        {"heading", Shape::Flag},
                                                         {"description", Shape::Expr},
                                                         {"visible", Shape::Condition}}};
 /// @brief The keys of a `headTool` part: a search field or a select of a screen's head.
@@ -5344,16 +5346,20 @@ private:
     }
 
     // The head menu's entries, at every level: an entry that is chosen has an id, unique across the whole menu, since
-    // `ScreenHead::choose` names it by that id; a separator or a submenu is never chosen and takes none.
+    // `ScreenHead::choose` names it by that id; a separator, a heading or a submenu is never chosen and takes none.
     // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
     static void checkHeadMenu(std::span<DocNodePtr const> entries, std::set<std::string_view>& ids) {
         for (DocNodePtr const& entry : entries) {
             bool const submenu = !entry->partList("items").empty();
-            if (entry->flag("separator") || submenu) {
+            if (entry->flag("separator") || entry->flag("heading") || submenu) {
                 if (!entry->id.empty()) {
-                    refuse(pointerAppend(entry->path, "id"),
-                           submenu ? "a submenu is opened, not chosen, and takes no `id`"
-                                   : "a separator is a line between entries and takes no other key");
+                    std::string_view reason = "a separator is a line between entries and takes no other key";
+                    if (submenu) {
+                        reason = "a submenu is opened, not chosen, and takes no `id`";
+                    } else if (entry->flag("heading")) {
+                        reason = "a heading is not chosen and takes no `id`";
+                    }
+                    refuse(pointerAppend(entry->path, "id"), std::string{reason});
                 }
                 checkHeadMenu(entry->partList("items"), ids);
                 continue;
@@ -6225,7 +6231,28 @@ private:
         }
     }
 
+    // A heading names the entries after it: `true` beside a `label`, and nothing else but `visible`.
+    static void checkMenuHeading(DocNode const& node) {
+        if (!node.flag("heading")) {
+            refuse(pointerAppend(node.path, "heading"), "`heading` is `true`; leave it out for an entry");
+        }
+        if (node.prop("label") == nullptr) {
+            refuse(node.path, "a heading has a `label`, the text that names the entries after it");
+        }
+        bool const alone = node.events.empty() && node.parts.empty() && node.names.empty() && node.keys.empty() &&
+                           node.flags.size() == 1 && std::ranges::all_of(node.props, [](auto const& prop) {
+                               return prop.first == "label" || prop.first == "visible";
+                           });
+        if (!alone) {
+            refuse(node.path, "a heading takes no other key than `label` and `visible`");
+        }
+    }
+
     static void checkMenuItem(DocNode const& node) {
+        if (node.flags.contains("heading")) {
+            checkMenuHeading(node);
+            return;
+        }
         if (!node.flags.contains("separator")) {
             return;
         }

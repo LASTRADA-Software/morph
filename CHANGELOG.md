@@ -105,6 +105,8 @@ API surface).
   "heightClass"}` is `compact`, `medium` or `expanded` as `widthClass` is, and
   `{"env": "pointer"}` is `fine` or `coarse` by the last press
   (`IViewBackend::heightClass`, `pointer`, `setOnSurface`, all with defaults).
+- **Headings in a document's menus.** A menu entry with `"heading": true` and a
+  `label` names the entries after it (`ui::menuHeading`, `ui::MenuItem::heading`).
 - **An action can ask the user before it finishes.** `model::askUser(question)`
   returns the caller's answer or refuses with the question. The client's shell
   asks in a dialog on Qt Quick and the terminal and sends the same call again

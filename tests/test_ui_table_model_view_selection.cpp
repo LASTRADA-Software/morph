@@ -343,6 +343,34 @@ TEST_CASE("table menus: the application's entries read the row, the column and t
     CHECK(idHeader.back() != "-");
 }
 
+// Mutation: keep a heading that names no shown entry (before another heading, before a separator, last), or drop it
+// from what is shown but not from what is run, which runs another entry.
+
+TEST_CASE("table menus: a cell's and a header's menu leave out the headings that name no shown entry",
+          "[ui][table][menu]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    std::string const entries =
+        R"([{"heading":true,"label":"None shown"},{"label":"Gone","visible":false},{"heading":true,"label":"File"},)"
+        R"({"label":"Open","onClick":[{"set":"picked","value":7}]},{"heading":true,"label":"Before a line"},)"
+        R"({"separator":true},{"label":"Close"},{"heading":true,"label":"Last"}])";
+    auto const screen = h.mount(menuDoc(R"("cellMenu":)" + entries + R"(,"headerMenu":)" + entries));
+    REQUIRE(reportsOf(h).empty());
+    replyDescribe(h, describeJson(menuDescription()));
+    replyPage(h, menuPage(h));
+    int const table = h.byTestId("Table", "t");
+    std::size_t const mass = columnIndex(h, "mass");
+    std::vector<std::string> const shown{"-", "File", "Open", "-", "Close"};
+    std::vector<std::string> const cell = menuLabels(h.backend.rightClickCell(table, menuKey(2), mass));
+    REQUIRE(cell.size() > shown.size());
+    CHECK(std::vector<std::string>(cell.end() - 5, cell.end()) == shown);
+    std::vector<std::string> const header = menuLabels(h.backend.menuOf(table, mass));
+    REQUIRE(header.size() > shown.size());
+    CHECK(std::vector<std::string>(header.end() - 5, header.end()) == shown);
+    h.backend.chooseCellMenu(table, menuKey(2), mass, {"Open"});
+    CHECK(readJson(*screen, R"({"ref":"picked"})") == "7");
+}
+
 // Mutation: "Filter by this value" adding to include instead of replacing it, which keeps the earlier entry.
 
 TEST_CASE("table menus: filter by this value", "[ui][table][menu]") {

@@ -140,7 +140,7 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   icon, emphasis})` sets: the label is its text and accessible name; an icon-only trigger draws its
   icon from the theme's set, `more` as `⋯` when the set does not name it, and another icon the set
   does not name as the widget's accessible name, so a trigger is never blank. `setItems` replaces
-  the whole tree of `MenuEntry{label, icon, keys, checked, enabled, items, separator, description}`.
+  the whole tree of `MenuEntry{label, icon, keys, checked, enabled, items, separator, description, heading}`.
   `keys` is only shown beside the label; `checked` engaged shows a check mark that only `setItems`
   moves; an entry with `items` opens its submenu; a `separator` is a line between entries, never
   chosen or opened; a `description` is a muted line of help with its entry. `onActivate` receives

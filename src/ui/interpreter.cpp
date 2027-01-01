@@ -1651,9 +1651,16 @@ auto Screen::findHeadEntry(std::vector<detail::HeadMenuModel> const& level, std:
 // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
 std::vector<HeadMenuEntry> Screen::shownHeadMenu(std::vector<detail::HeadMenuModel> const& level) {
     std::vector<HeadMenuEntry> shown;
+    // A heading with no entry after it names nothing.
+    auto const dropHeading = [&shown] {
+        if (!shown.empty() && shown.back().heading) {
+            shown.pop_back();
+        }
+    };
     for (detail::HeadMenuModel const& model : level) {
         MenuItem const& item = model.item;
         if (item.separator) {
+            dropHeading();
             if (!shown.empty() && !shown.back().separator) {
                 shown.push_back(HeadMenuEntry{.separator = true});
             }
@@ -1661,6 +1668,9 @@ std::vector<HeadMenuEntry> Screen::shownHeadMenu(std::vector<detail::HeadMenuMod
         }
         if (!item.visible.evaluate()) {
             continue;
+        }
+        if (item.heading) {
+            dropHeading();
         }
         shown.push_back(HeadMenuEntry{
             .id = model.id,
@@ -1672,8 +1682,10 @@ std::vector<HeadMenuEntry> Screen::shownHeadMenu(std::vector<detail::HeadMenuMod
             .items = shownHeadMenu(model.items),
             .separator = false,
             .description = item.description.evaluate(),
+            .heading = item.heading,
         });
     }
+    dropHeading();
     if (!shown.empty() && shown.back().separator) {
         shown.pop_back();
     }

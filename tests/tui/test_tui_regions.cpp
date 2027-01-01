@@ -4,10 +4,12 @@
 // field state, commit, chords, nested menus and several roots.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <core/tui/InputEvent.hpp>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
 #include <core/tui/Screen.hpp>
+#include <functional>
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <string>

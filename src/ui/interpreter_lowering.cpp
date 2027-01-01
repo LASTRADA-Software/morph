@@ -440,6 +440,7 @@ MenuItem ScreenCore::menuItemOf(DocNode const& part, LowerCtx const& ctx) {
     item.label = bindProp<std::string>(ctx, part.prop("label"), std::string{}, stringOf);
     item.description = bindProp<std::string>(ctx, part.prop("description"), std::string{}, stringOf);
     item.visible = bindProp<bool>(ctx, part.prop("visible"), true, boolOf);
+    item.heading = part.flag("heading");
     if (Commands const* const commands = part.event("onClick")) {
         item.onSelect = [this, ctx, commands] { runEvent(commands, ctx, Value{}); };
     }

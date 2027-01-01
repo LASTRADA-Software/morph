@@ -945,6 +945,11 @@ struct MenuItem {
     /// @brief Whether the entry is shown; a hidden entry is not sent at all, and a separator a hidden entry leaves
     ///        at the start or end of its level, or next to another separator, is not sent either.
     Prop<bool> visible = true;
+    /// @brief Whether the entry is the heading of the entries after it, up to the next heading, separator or the end
+    /// of
+    ///        its level: muted text that is never chosen and shows its label only. Set once. A heading without a shown
+    ///        entry after it is not sent.
+    bool heading = false;
 };
 
 /// @brief A menu of commands: a bar of top-level entries, or one button that opens them.

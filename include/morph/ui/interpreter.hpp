@@ -3492,7 +3492,7 @@ struct HeadAction {
 /// @brief An entry of a screen head's own menu, as its handle answers it: a menu entry with the id
 ///        `ScreenHead::choose` takes.
 struct HeadMenuEntry {
-    /// @brief The entry's id, what `ScreenHead::choose` takes; empty for a separator or a submenu.
+    /// @brief The entry's id, what `ScreenHead::choose` takes; empty for a separator, a heading or a submenu.
     std::string id;
     /// @brief The caption.
     std::string label;
@@ -3510,6 +3510,8 @@ struct HeadMenuEntry {
     bool separator = false;
     /// @brief A muted line of help with the entry; empty for none.
     std::string description;
+    /// @brief Whether it is the heading of the entries after it: its label only, never chosen.
+    bool heading = false;
 
     /// @brief Memberwise equality, submenus included.
     /// @return Whether every member matches.

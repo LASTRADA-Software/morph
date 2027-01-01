@@ -211,7 +211,8 @@ expression of one),
   only when not the default.
 - **`menu`** takes `MenuItem{id, label, icon, keys, checked, enabled, onClick, items, separator, description,
   visible}` entries, each key written only when given (`id` names an entry of a screen head's own menu, `Scope::menu`;
-  a `menu` node's entries give none); `menuSeparator()` is an entry with `separator`, which writes nothing else.
+  a `menu` node's entries give none); `menuSeparator()` is an entry with `separator`, which writes nothing else;
+  `menuHeading(label, visible)` is one with `heading`, which writes its `label` and `visible` only.
   `menuButton(MenuButtonOptions{label, icon, emphasis}, items)` writes a `style: button` menu; an icon-only one names
   itself with `.a11y(...)`.
 - **`banner`** also takes `BannerOptions{actionStyle (BannerActionStyle: Ghost, Button, Link), actionStretch}`; `actionRun(text)` is the run of its `spans` that is a `Link` action's text, at its place in the sentence.

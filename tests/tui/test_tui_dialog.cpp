@@ -36,6 +36,7 @@ using morph::tui::detail::ScrollImpl;
 using morph::tui::detail::SliderImpl;
 using morph::tui::detail::StackImpl;
 using morph::tui::detail::TextImpl;
+using morph::tui::detail::TextInputImpl;
 using morph::tui::detail::WidgetBase;
 using morph::tui::testing::Harness;
 using morph::tui::testing::ResizableOutput;

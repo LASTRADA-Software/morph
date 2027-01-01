@@ -325,12 +325,14 @@ TEST_CASE("ui document rules: a head tool takes its own kind's keys and a positi
 }
 
 // Mutation: let a submenu take an id (it loads).
-TEST_CASE("ui document rules: a head menu's submenu and separator take no id", "[ui][document]") {
+TEST_CASE("ui document rules: a head menu's submenu, separator and heading take no id", "[ui][document]") {
     CHECK(refusal(document(R"({"kind": "spacer"})", R"("menu": [{"id": "export", "label": "Export",
         "items": [{"id": "csv", "label": "CSV"}]}],)")) ==
           "/menu/0/id: a submenu is opened, not chosen, and takes no `id`");
     CHECK(refusal(document(R"({"kind": "spacer"})", R"("menu": [{"id": "line", "separator": true}],)")) ==
           "/menu/0/id: a separator is a line between entries and takes no other key");
+    CHECK(refusal(document(R"({"kind": "spacer"})", R"("menu": [{"id": "part", "heading": true, "label": "Part"}],)"))
+              .starts_with("/menu/0"));
 }
 
 // Mutation: skip the literal spans check (a number for spans loads).

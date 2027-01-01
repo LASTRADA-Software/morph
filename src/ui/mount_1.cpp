@@ -1126,9 +1126,22 @@ std::vector<MenuEntry> Mounter::shownLevel(std::vector<MenuItem> const& items, M
         sourcePath.push_back(source);
         sources.insert_or_assign(std::move(shownPath), std::move(sourcePath));
     };
+    auto const dropLast = [&] {
+        MenuPath last = where.shown;
+        last.push_back(entries.size() - 1);
+        sources.erase(last);
+        entries.pop_back();
+    };
+    // A heading with no entry after it names nothing.
+    auto const dropHeading = [&] {
+        if (!entries.empty() && entries.back().heading) {
+            dropLast();
+        }
+    };
     for (std::size_t source = 0; source < items.size(); ++source) {
         MenuItem const& item = items.at(source);
         if (item.separator) {
+            dropHeading();
             if (!entries.empty() && !entries.back().separator) {
                 entries.push_back(MenuEntry{.separator = true, .place = source});
                 record(source);
@@ -1137,6 +1150,9 @@ std::vector<MenuEntry> Mounter::shownLevel(std::vector<MenuItem> const& items, M
         }
         if (!item.visible.evaluate()) {
             continue;
+        }
+        if (item.heading) {
+            dropHeading();
         }
         MenuLevelAt child = where;
         child.shown.push_back(entries.size());
@@ -1148,14 +1164,13 @@ std::vector<MenuEntry> Mounter::shownLevel(std::vector<MenuItem> const& items, M
                                     .enabled = item.enabled.evaluate(),
                                     .items = shownLevel(item.items, child, sources),
                                     .description = item.description.evaluate(),
+                                    .heading = item.heading,
                                     .place = source});
         record(source);
     }
+    dropHeading();
     if (!entries.empty() && entries.back().separator) {
-        MenuPath last = where.shown;
-        last.push_back(entries.size() - 1);
-        sources.erase(last);
-        entries.pop_back();
+        dropLast();
     }
     return entries;
 }
@@ -1187,7 +1202,7 @@ MenuItem const* Mounter::itemAt(std::vector<MenuItem> const& items, std::map<Men
         item = &level->at(index);
         level = &item->items;
     }
-    return item == nullptr || item->separator ? nullptr : item;
+    return item == nullptr || item->separator || item->heading ? nullptr : item;
 }
 
 void Mounter::applyField(reactive::Scope& scope, FieldWidget& widget, FieldState const& field) {

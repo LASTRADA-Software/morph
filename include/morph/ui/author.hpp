@@ -2846,7 +2846,18 @@ struct MenuItem {
     AnyHandle description;
     /// @brief Whether the entry is shown, a condition; absent shows it.
     AnyHandle visible;
+    /// @brief Whether the item is the heading of the entries after it, its `label`; a heading writes no other key but
+    ///        `visible`.
+    bool heading = false;
 };
+
+/// @brief The heading of the menu entries after it, up to the next heading or separator.
+/// @param label   The text.
+/// @param visible When it is shown, a condition; absent shows it.
+/// @return The item.
+[[nodiscard]] inline MenuItem menuHeading(AnyHandle label, AnyHandle visible = {}) {
+    return MenuItem{.label = std::move(label), .visible = std::move(visible), .heading = true};
+}
 
 /// @brief A line between menu entries.
 /// @return The item.
@@ -2869,6 +2880,12 @@ namespace detail {
             detail::put(json, key, value.json());
         }
     };
+    if (item.heading) {
+        detail::put(json, "heading", true);
+        put("label", item.label);
+        put("visible", item.visible);
+        return json;
+    }
     if (!item.id.empty()) {
         detail::put(json, "id", item.id);
     }
