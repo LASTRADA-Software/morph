@@ -193,6 +193,7 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_push_cache.cpp
     test_ui_query_hold.cpp
     test_ui_document_depth.cpp
+    test_ui_document_size.cpp
     test_push_agent.cpp
     test_mcp_transport.cpp
     test_chat_settle.cpp

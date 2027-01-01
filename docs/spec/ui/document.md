@@ -843,7 +843,10 @@ where the session, the client environment, queries, mutations or the message cat
 `message()` prints `document <id> at <path>: <reason>`. A refusal from inside an expression points
 at the expression node. Text that is not JSON (`loadDocumentText`), text that ends inside
 an object or array included, is refused at the root, and so is text nested deeper than 80
-objects and arrays (`kMaxJsonDepth`), which is checked before the JSON parser runs.
+objects and arrays (`kMaxJsonDepth`), which is checked before the JSON parser runs. The bound is what every recursive
+pass over a document is measured to hold on a 1 MB stack. `documentSize(text)` (`document_size.hpp`) measures a
+document without loading it: its bytes, its nesting with the two deepest places, and its largest expression with its
+path. It answers for a refused document too, so an application can test how far its screens are from the bounds.
 
 ## Warnings
 

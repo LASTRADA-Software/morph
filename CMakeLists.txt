@@ -504,6 +504,7 @@ endif()
 add_library(morph ${_morph_library_type}
     src/ui/process_state.cpp
     src/ui/document.cpp
+    src/ui/document_size.cpp
     src/ui/expression.cpp
     src/ui/interpreter.cpp
     src/ui/interpreter_elements.cpp
@@ -745,6 +746,7 @@ target_sources(morph
         include/morph/ui/message.hpp
         include/morph/ui/expression.hpp
         include/morph/ui/document.hpp
+        include/morph/ui/document_size.hpp
         include/morph/ui/interpreter.hpp
         include/morph/ui/confirming_dispatcher.hpp
         include/morph/ui/queueing_dispatcher.hpp
