@@ -24,6 +24,14 @@ API surface).
   prop of type `file` gets the fetched picture with its state, one of type `data` is
   JSON with decimals as plain numbers, and a component whose node has a `sizing`
   fills it; before, only the column around it did.
+- **Several entries in a row read once.** While runs that declare
+  `changesInstance` on one instance are on their way, their replies only mark
+  the instance's queries, which are read after the last answer, or
+  `SessionOptions::queryHold` (600 ms) after the first run. Each reply used to
+  read them all. A query is `pending` from the mark until the newest value is
+  there, as before. A single run, a `refetch`, and the rows a reply carries are
+  not held back. A screen that counts on a read after each of several replies
+  says `refetch` in its `onSuccess`.
 - **`ProcedureContext::acquire` returns references** to handles the context keeps,
   as a `std::tuple<Acquired<Models>&...>`. `auto [a, b] = ...` and `std::get` work
   as before; a handle that is to outlive the context must be copied.

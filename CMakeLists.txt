@@ -735,6 +735,7 @@ target_sources(morph
         include/morph/ui/table_dialogs.hpp
         include/morph/ui/table_filter_menu.hpp
         include/morph/ui/measure.hpp
+        include/morph/ui/refetch_hold.hpp
         include/morph/ui/table_rows.hpp
         include/morph/ui/form_rows.hpp
         include/morph/ui/grid.hpp

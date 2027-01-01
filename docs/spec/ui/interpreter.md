@@ -261,11 +261,47 @@ canonical body is the body's JSON with record fields in name order.
       keeps the watch by copying the holder in its `then` handler. The handler hears each `changes` event that
       names the record, after the entries are marked, and a whole-type change on reconnect and on `resync`. A
       holder that outlives its session releases nothing.
+- **Several runs in a row read once.** A run of an action that declares `changesInstance` holds back the reads of the
+  instance it goes to. While any run holds, a mark of an entry read through that instance fetches nothing; when the
+  last one ends, each entry marked meanwhile is fetched once, through a mounted query that uses it. A single run reads
+  as its reply comes, before its `onSuccess`.
+    - **From accepted to answered.** A run holds from when it is accepted, not from when it is sent: a `serial` run in
+      its queue, an automatic form's edit that waits for the save in flight, a table row's edit behind an earlier one
+      of its row, and the elements still to come of an `each` over an `exclusive` mutation all hold. A failure and a
+      refusal end a run's hold as a success does. An edit taken back before it was sent holds no longer.
+    - **The wait is bounded.** A hold lasts at most `SessionOptions::queryHold` (600 ms) from its first run, however
+      many join, so a mark never waits longer than that and a user who never pauses sees results follow. When the
+      bound passes, no run holds any more, those still on their way included; the next run accepted begins a new hold.
+      Without a scheduler nothing could end a hold, so nothing is held, and zero turns holding off.
+    - **Why 600 ms, and not the tables' 2 s.** The code is the tables', `ui::RefetchHold`, but the two bounds cost
+      different things when they pass early. A table's
+      ([Rows an action changed](../table/table.md#rows-an-action-changed)) lets a changed row leave the view and come back; a query's only reads once more than needed. A query's is also
+      how far results lag behind somebody who keeps typing, so it is the shorter one: above the time an answer usually
+      takes, below where a result seems not to follow. An application on a slow connection may raise it.
+    - **The mark is kept, whatever caused it:** the run's own reply, another action's `changes R`, or a server event,
+      which can come before the reply. Only the fetch waits. An entry never counts as fresh for having waited.
+    - **The query is `pending` from the mark until the newest value is there,** as it is without a hold. So a page that
+      shows its draft until its run is answered and the query is no longer pending never takes the value from before
+      the run, also when a fetch sent earlier settles with it meanwhile. A form that follows such a query by its
+      `prefill`, once loaded, does not take that value either, with or without a hold: its next save would write it
+      back. It takes the newer one; when the fetch for that fails, the form keeps what it has until a later one answers.
+      An entry that is only owed a fetch has none in
+      flight: `refreshEvery`, a `refetch` and a query that mounts do not take it for one and fetch at once. An entry no
+      query reads when its hold ends is pending no longer, and stays stale.
+    - **Never held:** the reply's own rows (`updates R`), which are merged at once; `refetch`, `refreshEvery` and a query
+      that mounts or moves to another key, which fetch at once and settle what their entry was owed; an entry of
+      another instance; and the fetch that follows one which settled over a merged or optimistic write, since the
+      write would be gone from view until the last run ended.
+    - **A reconnect, a `resync` and a backend switch end every hold** and read at once, so an answer lost with the
+      connection leaves nothing marked. `Session::clear` ends them too, with nothing left to read.
+    - **A run that declares only `changes R` or `updates R` holds nothing.** Its marks reach entries of every instance
+      and screen, which have no part in the edits under way.
 - **Invalidation** (`refetch`, a backend switch) marks the entry stale and
   refetches it.
 - **A mark during a fetch is kept.** `Session::markStale` marks an entry stale. While the entry's fetch is
   in flight, it also sets `refetchAfter`. That fetch may have read before the change, so when it settles
-  the entry keeps its new value, stays stale, and fetches once more through a mounted query that uses it.
+  the entry keeps its new value, stays stale, and fetches once more through a mounted query that uses it (at once, or
+  when the runs holding its instance's reads have ended).
   A success never clears a mark that arrived during the fetch, and neither does a failure: a failed fetch
   with `refetchAfter` set fetches once more as a successful one does, since the change or the reconnect
   that marked it may be what cures the failure. An entry no query uses when its fetch settles stays

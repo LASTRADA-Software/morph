@@ -6,6 +6,7 @@
 
 #include "edit_lanes.hpp"
 #include "interpreter_grid_detail.hpp"
+#include "query_holds.hpp"
 #include "shown_failure.hpp"
 
 namespace morph::ui::detail {
@@ -858,7 +859,7 @@ struct EditMaker {
 class RowEditRun : public std::enable_shared_from_this<RowEditRun> {
 public:
     RowEditRun(Session& session, EditTarget target, std::string modelType, std::string table, RowEditCalls calls,
-               EditMaker maker, table::RowId const& row, EditLanes::Settled settled)
+               EditMaker maker, table::RowId const& row, std::shared_ptr<QueryHold> hold, EditLanes::Settled settled)
         : _session{&session},
           _lanes{session.editLanes()},
           _target{std::move(target)},
@@ -869,6 +870,7 @@ public:
           _maker{std::move(maker)},
           _sentRow{row},
           _row{row},
+          _hold{std::move(hold)},
           _settled{std::move(settled)} {}
 
     void send() {
@@ -1036,6 +1038,8 @@ private:
         if (!_lanes.expired()) {
             _settled(_row);
         }
+        // Last: the table and the lane have sent the row's next edit by now, which holds in its turn.
+        endHold(_hold);
     }
 
     void tellTable() {
@@ -1068,6 +1072,7 @@ private:
     EditMaker _maker;
     table::RowId _sentRow;
     table::RowId _row;
+    std::shared_ptr<QueryHold> _hold;  // the cache's reads of the instance, until every call settled
     EditLanes::Settled _settled;
     std::size_t _remaining = 0;
     std::vector<std::string> _saved;  // the columns whose call was not refused
@@ -1075,14 +1080,21 @@ private:
     std::uint64_t _held = 0;  // what holds the refetches until every call settled; 0 for nothing
 };
 
-// Puts a row commit in its row's lane.
+// Puts a row commit in its row's lane. It holds the instance's reads back from now on, also while it waits there.
 void addRowEdit(ScreenCore const& core, ModelTable const& model, table::RowId const& row, RowEditCalls calls,
                 EditTarget const& target, EditMaker maker) {
+    std::shared_ptr<QueryHold> hold;
+    for (RowEditCall const& call : calls.calls) {
+        if (hold == nullptr) {
+            hold = core.session.holdQueries(model.modelType, target.token, call.action);
+        }
+    }
     core.session.editLanes()->add(
         EditLanes::Lane{model.modelType + "." + model.id, target.token, row},
         [&session = core.session, target, modelType = model.modelType, table = model.id, calls = std::move(calls),
-         maker = std::move(maker)](table::RowId const& now, EditLanes::Settled settled) {
-            std::make_shared<RowEditRun>(session, target, modelType, table, calls, maker, now, std::move(settled))
+         maker = std::move(maker), hold = std::move(hold)](table::RowId const& now, EditLanes::Settled settled) {
+            std::make_shared<RowEditRun>(session, target, modelType, table, calls, maker, now, hold,
+                                         std::move(settled))
                 ->send();
         });
 }

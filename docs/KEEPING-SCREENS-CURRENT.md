@@ -231,6 +231,9 @@ follow the application's prefix, as `Bookmarks_Bookmark` and `Lims_Sample` do. U
       refetches the entries holding those keys, as on every other client.
     - `changes<R>` and `changesInstance`: the entries holding the record, or read through the instance, are marked
       stale. A mounted query on a stale entry refetches.
+    - While several runs that declare `changesInstance` on one instance are on their way, as when a user fills in field
+      after field, their replies only mark, and the mounted queries refetch once after the last answer, or 600 ms
+      (`SessionOptions::queryHold`) after the first run.
     - This covers mutations and the submits of forms, collections and wizards alike.
 2. **On the server,** a successful execute derives its changes from the declared effects and the result. It sends
    them to every connection watching a changed record, the caller's included, after re-checking that each watcher

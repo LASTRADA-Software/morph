@@ -3017,7 +3017,8 @@ passes the filter.
   effect on the table is in flight, the window holds back the refetches the table's change events cause, for at
   most `SessionOptions::retainHold` (2 s), and sends one when the action settles or the hold runs out, with the
   retained rows added. Within the hold a row never leaves the view and comes back; past it, other users'
-  changes are not held up by a long action.
+  changes are not held up by a long action. The queries of an instance wait for its runs by the same rule
+  ([Queries and the cache](../ui/interpreter.md#queries-and-the-cache)).
 - A retained row that does not match draws muted, with a tooltip saying it no longer matches the filter, and
   the status line counts them: "3 rows shown that no longer match. Show only matching rows".
 - Retained rows are not stored with the table's state. A view selection names them, so it resolves to the rows

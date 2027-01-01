@@ -8,6 +8,7 @@
 
 #include "edit_lanes.hpp"
 #include "interpreter_detail.hpp"
+#include "query_holds.hpp"
 #include "shown_failure.hpp"
 
 namespace morph::ui {
@@ -1103,6 +1104,9 @@ Value Session::client(ExprKind form, std::string_view name) const {
 
 void Session::clear() {
     ++_clearings;
+    if (_queryHolds != nullptr) {
+        _queryHolds->drop();
+    }
     _runtime->batch([this] {
         for (auto const& [key, entry] : _entries) {
             static_cast<void>(key);
@@ -1130,7 +1134,7 @@ void Session::clear() {
 void Session::prefetch(std::shared_ptr<ModelChannel> const& channel, std::string const& token,
                        std::string const& typeId, std::string const& action, Value const& body) {
     auto const entry = acquire(token, typeId, action, false, body);
-    if (!entry->pending.peek() && (!entry->hasValue.peek() || entry->stale)) {
+    if (!entry->inFlight && (!entry->hasValue.peek() || entry->stale)) {
         fetch(entry, channel);
     }
     release(entry);
@@ -1200,12 +1204,14 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
     // The watch goes out before the read, on the same connection, so a change committed after the read is
     // seen as an event.
     flushWatches();
+    entry->owed = false;
     std::uint64_t const generation = ++entry->generation;
     if (channel == nullptr) {
         std::string const why = "the model alias has no instance";
         settleFailure(*entry, detail::shownInternalFailure(why, formattingNow()), why, "error");
         return;
     }
+    entry->inFlight = true;
     entry->pending.set(true);
     std::weak_ptr<detail::CacheEntry> const weak = entry;
     // The channel lives until the read settles: closed with whoever asked, one not bound yet drops the call it holds.
@@ -1237,6 +1243,7 @@ void Session::fetch(std::shared_ptr<detail::CacheEntry> const& entry, std::share
                 // query still mounted on it, or when one mounts.
                 if (channelClosed(error)) {
                     _runtime->batch([&] {
+                        held->inFlight = false;
                         held->pending.set(false);
                         held->stale = true;
                         held->refetchAfter = false;
@@ -1294,8 +1301,15 @@ std::chrono::milliseconds Session::now() const {
 
 void Session::markStale(detail::CacheEntry& entry) {
     entry.stale = true;
-    if (entry.pending.peek()) {
+    if (entry.inFlight) {
         entry.refetchAfter = true;
+    }
+}
+
+void Session::markPatched(detail::CacheEntry& entry) {
+    if (entry.inFlight) {
+        markStale(entry);
+        entry.patchedInFlight = true;
     }
 }
 
@@ -1331,13 +1345,12 @@ void Session::settleReply(detail::CacheEntry& entry, std::string const& reply) {
         entry.errorDetail.clear();
         entry.errorKind.set({});
         entry.refusal.set(Value{});
+        entry.inFlight = false;
         entry.pending.set(false);
         entry.fetchedAt = now();
         entry.stale = entry.refetchAfter;
-        if (entry.refetchAfter) {
-            entry.refetchAfter = false;
-            refetchMounted(entry);
-        }
+        entry.outdated = entry.refetchAfter;
+        refetchAfterFetch(entry);
     });
 }
 
@@ -1349,15 +1362,13 @@ void Session::settleFailure(detail::CacheEntry& entry, std::string text, std::st
         entry.error.set(std::move(text));
         entry.errorKind.set(std::move(kind));
         entry.refusal.set(std::move(refusal));
+        entry.inFlight = false;
         entry.pending.set(false);
         // A change marked while the fetch was in flight is owed a fetch whatever this one answered: the failure may
         // be the very thing the change, or the reconnect that marked it, has since cured.
         // A fetch that failed brought nothing newer, so a value already out of date stays so.
         entry.stale = entry.stale || entry.refetchAfter;
-        if (entry.refetchAfter) {
-            entry.refetchAfter = false;
-            refetchMounted(entry);
-        }
+        refetchAfterFetch(entry);
     });
 }
 
@@ -1973,6 +1984,10 @@ void ScreenCore::logList(Commands const& commands) {
 }  // namespace detail
 
 void Session::backendChanged(std::string const& backend) {
+    // What runs on the backend before were to change is read from this one at once.
+    if (_queryHolds != nullptr) {
+        _queryHolds->drop();
+    }
     _runtime->batch([this, &backend] {
         std::vector<detail::ScreenCore*> const screens = _screens;
         for (detail::ScreenCore* const screen : screens) {
@@ -1992,6 +2007,7 @@ void Session::backendChanged(std::string const& backend) {
         for (detail::QueryRuntime* const query : mounted) {
             query->refetchCurrent();
         }
+        refetchAllOwed();
     });
     // A table's rows are in no cache entry: it reads them again as it does after a reconnect.
     tellWatchers();
@@ -2006,6 +2022,144 @@ void Session::refetchMounted(detail::CacheEntry const& entry) {
         }
     }
 }
+
+// NOLINTNEXTLINE(misc-no-recursion): as `refetchMounted`
+void Session::refetchUnlessHeld(detail::CacheEntry& entry) {
+    // A fetch in flight asks again when it settles.
+    if (!entry.inFlight && _queryHolds != nullptr && _queryHolds->active(entry.typeId, entry.instanceToken)) {
+        entry.owed = true;
+        // Only the fetch waits: a document that drops a draft once nothing is pending must not take this value.
+        entry.pending.set(true);
+        return;
+    }
+    refetchMounted(entry);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): as `refetchMounted`
+void Session::refetchAfterFetch(detail::CacheEntry& entry) {
+    bool const patched = std::exchange(entry.patchedInFlight, false);
+    if (!std::exchange(entry.refetchAfter, false)) {
+        return;
+    }
+    if (patched) {
+        refetchMounted(entry);
+    } else {
+        refetchUnlessHeld(entry);
+    }
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a model type and an instance's token, as an entry names them.
+void Session::refetchOwed(std::string const& typeId, std::string const& instanceToken) {
+    // Taken first: a refetch may make an entry, or drop one.
+    std::vector<std::shared_ptr<detail::CacheEntry>> owed;
+    for (auto const& [key, entry] : _entries) {
+        static_cast<void>(key);
+        if (entry->owed && entry->typeId == typeId && entry->instanceToken == instanceToken) {
+            entry->owed = false;
+            owed.push_back(entry);
+        }
+    }
+    refetchThese(owed);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): as `refetchMounted`
+void Session::refetchAllOwed() {
+    std::vector<std::shared_ptr<detail::CacheEntry>> owed;
+    for (auto const& [key, entry] : _entries) {
+        static_cast<void>(key);
+        if (std::exchange(entry->owed, false)) {
+            owed.push_back(entry);
+        }
+    }
+    refetchThese(owed);
+}
+
+// NOLINTNEXTLINE(misc-no-recursion): as `refetchMounted`
+void Session::refetchThese(std::vector<std::shared_ptr<detail::CacheEntry>> const& owed) {
+    if (owed.empty()) {
+        return;
+    }
+    // A hold can end inside an effect, which must not follow what the fetches read.
+    _runtime->untracked([&] {
+        _runtime->batch([&] {
+            for (auto const& entry : owed) {
+                refetchMounted(*entry);
+                if (!entry->inFlight && !entry->owed) {
+                    entry->pending.set(false);
+                }
+            }
+        });
+    });
+}
+
+detail::QueryHolds& Session::queryHolds() {
+    if (_queryHolds == nullptr) {
+        _queryHolds = std::make_shared<detail::QueryHolds>(*this);
+    }
+    return *_queryHolds;
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a model type, a token and an action, as every caller names them.
+std::shared_ptr<detail::QueryHold> Session::holdQueries(std::string const& typeId, std::string const& instanceToken,
+                                                        std::string_view actionId) {
+    if (_options.scheduler == nullptr || _options.queryHold.count() <= 0 || !_options.catalog.action ||
+        instanceToken.empty()) {
+        return nullptr;
+    }
+    std::optional<ActionInfo> const info = _options.catalog.action(actionId);
+    if (!info || !info->effects || std::ranges::none_of(*info->effects, [](ActionEffect const& effect) {
+            return effect.kind == "changesInstance";
+        })) {
+        return nullptr;
+    }
+    return queryHolds().join({typeId, instanceToken});
+}
+
+namespace detail {
+
+std::shared_ptr<QueryHold> QueryHolds::join(Instance instance) {
+    std::erase_if(_holds, [](auto const& held) { return !held.second.active(); });
+    std::uint64_t const run = ++_runs;
+    SessionOptions const& options = _session->options();
+    _holds[instance].hold(*options.scheduler, options.queryHold, run,
+                          [this, instance] { _session->refetchOwed(instance.first, instance.second); });
+    return std::make_shared<QueryHold>(weak_from_this(), _session->_runtime->core(), std::move(instance), run);
+}
+
+void QueryHolds::end(Instance const& instance, std::uint64_t run) {
+    auto const found = _holds.find(instance);
+    if (found == _holds.end() || !found->second.release(run)) {
+        return;
+    }
+    _holds.erase(found);
+    _session->refetchOwed(instance.first, instance.second);
+}
+
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a model type and an instance's token, as an entry names them.
+bool QueryHolds::active(std::string const& typeId, std::string const& token) const {
+    auto const found = _holds.find(Instance{typeId, token});
+    return found != _holds.end() && found->second.active();
+}
+
+void QueryHold::end() {
+    if (auto const holds = std::exchange(_holds, {}).lock()) {
+        holds->end(_instance, _run);
+    }
+}
+
+QueryHold::~QueryHold() {
+    // A call nobody answers is given up where its promise dies, which may be another thread, or after the session: the
+    // bound ends such a run's hold.
+    if (_holds.expired() || !_runtime->onOwner()) {
+        return;
+    }
+    try {
+        end();
+    } catch (...) {  // NOLINT(bugprone-empty-catch): a destructor has no one to report a failed read to.
+    }
+}
+
+}  // namespace detail
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a model type and an action id, as every caller names them.
 void Session::applyReplyEffects(std::string const& typeId, std::string const& actionId, Value const& reply,
@@ -2062,9 +2216,9 @@ void Session::applyRecordEffect(ActionEffect const& effect, std::string const& r
         }
         if (auto patched = detail::patchHeldRows(entry->confirmed, held->paths, *held->keyField, rows)) {
             confirm(*entry, *patched);
-        }
-        // A fetch in flight may have read before the write, and would settle over the patch.
-        if (entry->pending.peek()) {
+            markPatched(*entry);
+        } else if (entry->inFlight) {
+            // The fetch may have read before the write, and may bring a row the value lacks.
             markStale(*entry);
         }
     }
@@ -2074,8 +2228,8 @@ void Session::markAndRefetch(detail::Marks const& marks) {
     for (detail::CacheEntry* const entry : marks.entries) {
         markStale(*entry);
     }
-    for (detail::CacheEntry const* const entry : marks.entries) {
-        refetchMounted(*entry);
+    for (detail::CacheEntry* const entry : marks.entries) {
+        refetchUnlessHeld(*entry);
     }
 }
 
@@ -2336,6 +2490,10 @@ wire::WatchBody Session::watchSet() const {
 }
 
 void Session::markAllStale() {
+    // An answer lost with the connection must hold nothing back.
+    if (_queryHolds != nullptr) {
+        _queryHolds->drop();
+    }
     _runtime->batch([this] {
         detail::Marks marks;
         for (auto const& [key, entry] : _entries) {
@@ -2345,6 +2503,7 @@ void Session::markAllStale() {
             }
         }
         markAndRefetch(marks);
+        refetchAllOwed();
     });
 }
 
@@ -2555,7 +2714,7 @@ void Session::markRecordChange(effects::RecordChange const& change, detail::Mark
         // told apart. An opaque entry's rows cannot be found by key, and while an open member is
         // set a row the entry does not hold may come to belong to it. The reply an entry waits for
         // was read before the change or after it, and may hold a row the shown one lacks.
-        if (!change.keys || !held->keyField || !entry->hasValue.peek() || entry->pending.peek() || held->opaque ||
+        if (!change.keys || !held->keyField || !entry->hasValue.peek() || entry->inFlight || held->opaque ||
             detail::anyMemberSet(entry->confirmed, held->open)) {
             marks.add(*entry);
             continue;
@@ -3022,7 +3181,7 @@ void QueryRuntime::start() {
                 return;
             }
             auto const current = _entry.peek();
-            if (!current || _waiting.peek() || current->pending.peek()) {
+            if (!current || _waiting.peek() || current->inFlight) {
                 return;
             }
             _scope->core.runtime().batch([&] { _scope->core.session.fetch(current, channel()); });
@@ -3061,7 +3220,7 @@ void QueryRuntime::switchTo(Target const& target) {
     }
     bool const young = fresh->fetchedAt.has_value() &&
                        session.now() - *fresh->fetchedAt < std::chrono::milliseconds{_decl->staleTime};
-    if (!fresh->pending.peek() && (!fresh->hasValue.peek() || fresh->stale || !young)) {
+    if (!fresh->inFlight && (!fresh->hasValue.peek() || fresh->stale || !young)) {
         session.fetch(fresh, channel());
     }
 }
@@ -3078,7 +3237,7 @@ void QueryRuntime::refetch() {
             switched = true;
         }
         auto const current = _entry.peek();
-        if (current && !(switched && current->pending.peek())) {
+        if (current && !(switched && current->inFlight)) {
             _scope->core.session.fetch(current, channel());
         }
     });
@@ -3106,7 +3265,7 @@ void QueryRuntime::refetchCurrent() {
             switchTo(target);
             return;
         }
-        if (auto const current = _entry.peek(); current && !current->pending.peek()) {
+        if (auto const current = _entry.peek(); current && !current->inFlight) {
             _scope->core.session.fetch(current, channel());
         }
     });
@@ -3139,6 +3298,12 @@ bool QueryRuntime::pending() const {
     }
     auto const& current = _entry.get();
     return current && current->pending.get();
+}
+
+bool QueryRuntime::outdated() const {
+    auto const& current = _entry.get();
+    // `pending` is read for the reader to run again: a mark raises it, and an answer ends it.
+    return current && (static_cast<void>(current->pending.get()), current->outdated);
 }
 
 Value QueryRuntime::error() const {
@@ -3286,6 +3451,7 @@ void MutationRuntime::run(Value body, std::shared_ptr<Bindings const> bindings, 
     }
     _inFlight.set(_inFlight.peek() + 1);
     _core->addPending(1);
+    run->hold = _core->session.holdQueries(_typeId, run->target.token, _decl->action);
     if (_decl->concurrency == Concurrency::Serial) {
         // The key reads the run's body, so a run keys the same whichever command started it.
         Bindings withBody = *run->bindings;
@@ -3436,10 +3602,7 @@ void MutationRuntime::settleLayers(Session& session, Run& run, bool confirmed) {
             }
             std::erase_if(entry->layers, own);
             session.confirm(*entry, value);
-            // A read under way may have been made before the write, and its reply would take the write back.
-            if (entry->pending.peek()) {
-                Session::markStale(*entry);
-            }
+            Session::markPatched(*entry);
         } else {
             std::erase_if(entry->layers, own);
             session.showLayers(*entry);
@@ -3494,6 +3657,7 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
                 // The write reached the server, whoever reads the record next.
                 session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->target.token);
             }
+            endHold(run->hold);
             return;
         }
         _inFlight.set(_inFlight.peek() - 1);
@@ -3516,6 +3680,7 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             _lastSucceeded = true;
             if (!applied) {
                 session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Discarded, run->target.token);
+                endHold(run->hold);
                 return;
             }
             _result.set(*reply);
@@ -3524,12 +3689,15 @@ void MutationRuntime::settle(std::shared_ptr<Run> const& run, std::optional<Valu
             _errorKind.set(Value{});
             _refusal.set(Value{});
             session.actionSucceeded(_typeId, _decl->action, *reply, ReplyUse::Applied, run->target.token);
+            // Before the commands, which see the reads under way.
+            endHold(run->hold);
             guarded("onSuccess", [&] { core.runList(_decl->onSuccess, commandCtx(*run->bindings), {}); });
             if (!secret.empty()) {
                 _result.set(delivered);
             }
             return;
         }
+        endHold(run->hold);
         std::string const kind = session.classify(error);
         _lastSucceeded = false;
         if (applied) {
@@ -3585,6 +3753,7 @@ void MutationRuntime::settleGone(Session& session, Run const& run, Value const& 
         // whether a newer run of the mutation was answered first is not known any more.
         session.actionSucceeded(run.typeId, run.action, reply, ReplyUse::Discarded, run.target.token);
     }
+    endHold(run.hold);
     std::string const code = succeeded || error == nullptr ? std::string{} : refusalCodeOf(error);
     for (RunObserver* const observer : session.runObservers()) {
         observer->settled(RunSettled{.run = run.sessionRun,

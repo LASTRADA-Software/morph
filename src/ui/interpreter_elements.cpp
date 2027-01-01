@@ -5,6 +5,7 @@
 #include <morph/util/json_write.hpp>
 
 #include "interpreter_grid_detail.hpp"
+#include "query_holds.hpp"
 #include "table_values.hpp"
 
 namespace morph::ui::detail {
@@ -1758,8 +1759,10 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         std::size_t left = 0;
         bool ok = true;
         Done done;
+        std::shared_ptr<QueryHold> hold;
     };
-    auto const state = std::make_shared<Each>(Each{.left = items.size(), .ok = true, .done = std::move(done)});
+    auto const state =
+        std::make_shared<Each>(Each{.left = items.size(), .ok = true, .done = std::move(done), .hold = nullptr});
     std::vector<Value> bodies;
     std::vector<std::shared_ptr<Bindings const>> bound;
     for (Value const& item : items) {
@@ -1786,11 +1789,14 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         }
         return;
     }
-    // An exclusive mutation refuses a run while another is in flight, so its elements go one after another.
+    // An exclusive mutation refuses a run while another is in flight, so its elements go one after another. Those
+    // still to come hold the instance's reads back, as runs that wait in a queue do.
+    state->hold = session.holdQueries(mutation.typeId(), target.token, mutation.decl().action);
     auto const step = std::make_shared<std::function<void(std::size_t)>>();
     *step = [&mutation, bodies, bound, state, target,
              weakStep = std::weak_ptr<std::function<void(std::size_t)>>{step}](std::size_t index) {
         if (index == bodies.size()) {
+            endHold(state->hold);
             state->done(state->ok);
             return;
         }
@@ -1799,6 +1805,7 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
             bodies.at(index), bound.at(index),
             [self, state, index](bool succeeded, Value const&) {
                 if (!succeeded) {
+                    endHold(state->hold);
                     state->done(false);
                     return;
                 }

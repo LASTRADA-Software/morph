@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "interpreter_grid_detail.hpp"
+#include "query_holds.hpp"
 #include "shown_failure.hpp"
 
 namespace morph::ui::detail {
@@ -276,7 +277,7 @@ void ScreenCore::wireForm(ElementState& element) {
     }
     forms::Submitter submit = aliasSubmits(alias->model);
     forms::FormSessionOptions options = engineOptions();
-    options.target = [this, model = alias->model] { return aliasTarget(model); };
+    options.target = [this, model = alias->model, action] { return aliasTarget(model, {}, action); };
     if (definition) {
         std::string head = canonicalJson(Value{std::string{node.name("into")}}) + R"(:{"definition":)" +
                            canonicalJson(Value{definition->id}) + R"(,"version":)" +
@@ -292,8 +293,8 @@ void ScreenCore::wireForm(ElementState& element) {
         };
         submit = wrap(std::move(submit), members);
         // What `with` gives is the record's as much as the alias's instance is.
-        options.target = [this, model = alias->model, wrap, members] {
-            forms::SubmitTarget target = aliasTarget(model);
+        options.target = [this, model = alias->model, wrap, members, action] {
+            forms::SubmitTarget target = aliasTarget(model, {}, action);
             Value given = members();
             target.id += '\n' + canonicalJson(given);
             target.submit = wrap(std::move(target.submit), [given = std::move(given)] { return given; });
@@ -355,8 +356,10 @@ void ScreenCore::wireForm(ElementState& element) {
             Value const value = evalIn(scope, nullptr, prefill);
             Value const current = key ? evalIn(scope, nullptr, key) : Value{};
             bool carried = false;
+            bool outdated = false;
             for (QueryRuntime const* const query : followed->queries.queries) {
                 carried = query->carried() || carried;
+                outdated = query->outdated() || outdated;
             }
             runtime().untracked([&] {
                 bool const another = key && !(current == followed->key);
@@ -366,6 +369,11 @@ void ScreenCore::wireForm(ElementState& element) {
                         form->reset();
                         followed->loaded = false;
                     }
+                    return;
+                }
+                if (followed->loaded && !another && outdated) {
+                    // From before a run that is answered, perhaps this form's own: taken, the next save would write it
+                    // back. The newer value follows.
                     return;
                 }
                 if (followed->loaded && !another && value == followed->value) {
@@ -908,15 +916,19 @@ forms::Submitter ScreenCore::aliasSubmits(ModelAlias* alias, std::string read) {
     };
 }
 
-// The alias's submissions, all to the instance it names at this call.
-forms::SubmitTarget ScreenCore::aliasTarget(ModelAlias* alias, std::string read) {
+// The alias's submissions, all to the instance it names at this call. One taken for an edit of the action @p waiting
+// that is sent later holds the instance's reads back from now on, as the edit's own run does once it is sent.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the query not to tell of, then the action that waits.
+forms::SubmitTarget ScreenCore::aliasTarget(ModelAlias* alias, std::string read, std::string const& waiting) {
     std::string token = runtime().untracked([&] { return alias->token->get(); });
     forms::SubmitTarget target;
     target.id = token;
     // The token is the one the call goes through, which a `changesInstance` reply marks whatever the alias names by
     // then.
+    std::shared_ptr<QueryHold> held =
+        waiting.empty() ? nullptr : session.holdQueries(alias->decl->type, token, waiting);
     target.submit = [this, typeId = alias->decl->type, channel = channelOf(*alias, *this), token = std::move(token),
-                     read = std::move(read), clearings = session.clearings()](
+                     read = std::move(read), held = std::move(held), clearings = session.clearings()](
                         std::string_view actionId, std::string const& body) -> async::Completion<std::string> {
         auto const refused = [this](char const* why) {
             auto [failed, promise] = async::Completion<std::string>::makeSettleable(&runtime().owner());
@@ -930,18 +942,26 @@ forms::SubmitTarget ScreenCore::aliasTarget(ModelAlias* alias, std::string read)
         if (clearings != session.clearings()) {
             return refused("another person signed in before the edit was sent");
         }
+        std::shared_ptr<QueryHold> hold = held;
+        if (hold == nullptr && actionId != read) {
+            hold = session.holdQueries(typeId, token, actionId);
+        }
         async::Completion<std::string> completion = channel->execute(std::string{actionId}, body, CallOptions{});
         if (actionId != read) {
             // A reply after the screen closed still marks what the write staled: the session outlives the screen.
-            completion.then([live = &session, held = std::weak_ptr{session.callsInFlight()}, typeId,
-                             action = std::string{actionId}, token](std::string const& reply) {
-                if (held.expired()) {
+            completion.then([live = &session, alive = std::weak_ptr{session.callsInFlight()}, typeId,
+                             action = std::string{actionId}, token, hold](std::string const& reply) {
+                if (alive.expired()) {
                     return;
                 }
                 auto json = parseJson(reply);
                 auto value = json ? valueFromJson(*json) : std::unexpected(json.error());
                 live->actionSucceeded(typeId, action, value ? *value : Value{}, ReplyUse::Applied, token);
+                endHold(hold);
             });
+            if (hold != nullptr) {
+                completion.onError([hold](std::exception_ptr const&) { hold->end(); });
+            }
         }
         return completion;
     };
