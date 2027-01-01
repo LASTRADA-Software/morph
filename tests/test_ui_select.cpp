@@ -354,3 +354,15 @@ TEST_CASE("select: a mount refuses a search or several choices outside a dropdow
                     std::logic_error);
     CHECK_NOTHROW(mount({.multiple = true, .search = ui::SelectSearch::Client}));
 }
+
+// Mutation: drop the search or the several choices without a word -> a user chooses from a list nobody can narrow.
+TEST_CASE("select: a backend without a search line or several choices refuses them", "[ui][select]") {
+    Harness h;
+    auto const made = h.backend.createSelect(nullptr, ui::SelectStyle::Dropdown);
+    // The interface's own defaults, which a backend that overrides neither keeps.
+    CHECK_THROWS_AS(made->SelectWidget::setSearch(ui::SelectSearch::Client), std::logic_error);
+    CHECK_THROWS_AS(made->SelectWidget::setSearch(ui::SelectSearch::Server), std::logic_error);
+    CHECK_THROWS_AS(made->SelectWidget::setMultiple(true), std::logic_error);
+    CHECK_NOTHROW(made->SelectWidget::setSearch(ui::SelectSearch::None));
+    CHECK_NOTHROW(made->SelectWidget::setMultiple(false));
+}
