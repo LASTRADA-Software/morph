@@ -81,6 +81,22 @@ ColumnLayout {
     Keys.onPressed: event => {
         if (contentColumn.owner.takeOwnChord(event))
             event.accepted = true
+        else if (event.key === Qt.Key_Escape)
+            contentColumn.giveUpInside()
+    }
+    // The popup closes on the Escape it gets next: a field inside that was being edited commits nothing by it.
+    function giveUpInside() {
+        for (let at = contentColumn.Window.activeFocusItem; at; at = at.parent) {
+            if (contentColumn.gaveUp(at))
+                return
+        }
+    }
+    // Has `item` give up its edit when it is a field. The parameter is untyped because only a field has `giveUpEdit`.
+    function gaveUp(item: var): bool {
+        if (typeof item.giveUpEdit !== "function")
+            return false
+        item.giveUpEdit()
+        return true
     }
 
     // Closes the popup as Escape would.

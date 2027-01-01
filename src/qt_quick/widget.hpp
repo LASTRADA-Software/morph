@@ -277,6 +277,9 @@ void FieldItemWidget<Interface>::setErrors(std::vector<std::string> const& error
     this->write("errors", toStringList(errors));
 }
 
+/// Has the field @p focused is in be edited again after an Escape gave its edit up; the user acts on.
+void keepFocusedEdit(QQuickItem* focused);
+
 /// Writes what a container reports when its content does not fit its width as a warning of the `morph.layout`
 /// category: where it is, how much it needs and has, and the child that is wider than it, when one is. @p payload is
 /// the map the container's QML fires: `where`, `need`, `have`, `child` and `table`.

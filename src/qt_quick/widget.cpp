@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <morph/ui/detail/chord.hpp>
 #include <utility>
 
 #include "qt_quick/keys.hpp"
@@ -26,7 +27,7 @@ namespace morph::qt_quick::detail {
 namespace {
 
 // Has the field @p focused is in report what was typed in it, when it is inside @p ancestor: a chord that saves then
-// saves it. Escape is how an edit is given up, so its chord does not come here.
+// saves it. Escape is how an edit is given up: `giveUpFocusedEdit`.
 void commitFocusedEdit(QQuickItem const& ancestor, QQuickItem* focused) {
     for (QQuickItem* at = focused; at != nullptr && at != &ancestor; at = at->parentItem()) {
         if (at->metaObject()->indexOfMethod("commitEdit()") >= 0) {
@@ -38,9 +39,29 @@ void commitFocusedEdit(QQuickItem const& ancestor, QQuickItem* focused) {
     }
 }
 
+// Has the field @p focused is in report nothing by what the Escape being handled runs, also when that hides it or
+// takes the focus on a later turn.
+void giveUpFocusedEdit(QQuickItem* focused) {
+    for (QQuickItem* at = focused; at != nullptr; at = at->parentItem()) {
+        if (at->metaObject()->indexOfMethod("giveUpEdit()") >= 0) {
+            QMetaObject::invokeMethod(at, "giveUpEdit", Qt::DirectConnection);
+            return;
+        }
+    }
+}
+
 Q_LOGGING_CATEGORY(lcLayout, "morph.layout")
 
 }  // namespace
+
+void keepFocusedEdit(QQuickItem* focused) {
+    for (QQuickItem* at = focused; at != nullptr; at = at->parentItem()) {
+        if (at->metaObject()->indexOfMethod("keepEdit()") >= 0) {
+            QMetaObject::invokeMethod(at, "keepEdit", Qt::DirectConnection);
+            return;
+        }
+    }
+}
 
 void reportOverflow(QVariant const& payload) {
     QVariantMap const map = payload.toMap();
@@ -374,8 +395,13 @@ void ItemBase::takeChords(std::vector<std::string> const& chords, std::function<
         std::string const chord = *found;  // NOLINT(performance-unnecessary-copy-initialization)
         auto const handler = onChord;
         QPointer<QQuickItem> const alive{_item.data()};
-        if (chord != "Escape" && _item != nullptr && _item->window() != nullptr) {
-            commitFocusedEdit(*_item, _item->window()->activeFocusItem());
+        if (QQuickItem* const focused =
+                _item != nullptr && _item->window() != nullptr ? _item->window()->activeFocusItem() : nullptr) {
+            if (ui::detail::isEscapeChord(chord)) {
+                giveUpFocusedEdit(focused);
+            } else {
+                commitFocusedEdit(*_item, focused);
+            }
         }
         if (handler && alive) {
             handler(chord);

@@ -193,6 +193,25 @@ TEST_CASE("tui dialog: Esc anywhere inside calls onDismiss", "[tui][dialog]") {
     CHECK(dismissed == 1);
 }
 
+// Mutation: count the box as open until the focus has left it (the field being edited commits as it loses the focus).
+TEST_CASE("tui dialog: Esc closes over a field without committing it", "[tui][dialog]") {
+    Harness harness{30, 10};
+    Scene const scene{harness, {"OK"}};
+    auto const field = harness.make<TextInputImpl>(scene.body.get(), ui::TextInputMode::SingleLine);
+    std::vector<std::string> commits;
+    field->setOnCommit([&](std::string text) { commits.push_back(std::move(text)); });
+    int dismissed = 0;
+    scene.dialog->setOnDismiss([&] { ++dismissed; });
+    scene.dialog->setOpen(true);
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    static_cast<void>(harness.type("ab"));
+    static_cast<void>(harness.key(KeyCode::Escape));
+    static_cast<void>(harness.draw());
+    CHECK(dismissed == 1);
+    CHECK(commits.empty());
+}
+
 TEST_CASE("tui dialog: Tab stays inside the open dialog", "[tui][dialog]") {
     Harness harness{30, 10};
     Scene scene{harness, {"OK", "Cancel"}};

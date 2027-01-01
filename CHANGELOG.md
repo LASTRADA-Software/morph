@@ -26,6 +26,10 @@ API surface).
   fills it; before, only the column around it did.
 - **A document may nest 80 levels**, where 64 was the bound (`kMaxJsonDepth`). A
   client or server of an earlier version refuses a document deeper than 64.
+- **Esc commits nothing.** A chord declared as `Esc`, as documents and the
+  `cancel` of a dialog or drawer do, no longer commits the focused field before
+  its handler runs; only `Escape` was left out before. Nor does a field commit
+  that the handler, or Esc closing a dialog, hides or takes the focus from.
 - **Several entries in a row read once.** While runs that declare
   `changesInstance` on one instance are on their way, their replies only mark
   the instance's queries, which are read after the last answer, or

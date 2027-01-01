@@ -261,9 +261,15 @@ void Backend::refreshWidthClass() {
     }
 }
 
-void Backend::focusNext() { detail::moveFocus(_impl->context, detail::Direction::Forward); }
+void Backend::focusNext() {
+    _impl->context.userActs();
+    detail::moveFocus(_impl->context, detail::Direction::Forward);
+}
 
-void Backend::focusPrev() { detail::moveFocus(_impl->context, detail::Direction::Backward); }
+void Backend::focusPrev() {
+    _impl->context.userActs();
+    detail::moveFocus(_impl->context, detail::Direction::Backward);
+}
 
 // Also when the focus is on an open dialog's frame: a dialog that held nothing focusable when it opened (a Switch
 // inside it showing no case, say) could focus nothing but its frame, and focusable content has arrived since.

@@ -231,6 +231,15 @@ inline constexpr std::array kNamedKeys = {
     return *chord;
 }
 
+/// @brief Whether @p text is the plain Escape key, however it is spelled: what gives up an edit instead of committing
+/// it.
+/// @param text The chord as written.
+/// @return True for `Esc` and `Escape` without a modifier.
+[[nodiscard]] constexpr bool isEscapeChord(std::string_view text) noexcept {
+    std::expected<Chord, ChordError> const parsed = parseChord(text);
+    return parsed && parsed->key == ChordKey::Escape && parsed->modifiers == 0;
+}
+
 /// @brief Why a document may not declare a chord.
 enum class DocumentChordError : std::uint8_t {
     /// @brief A part before the key is not one modifier, once.

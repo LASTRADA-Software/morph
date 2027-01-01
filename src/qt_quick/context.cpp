@@ -175,7 +175,9 @@ Context::Context(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
         QMetaObject::invokeMethod(_holder.data(), [this] { readHeight(); }, Qt::QueuedConnection);
     });
     heightChanged(_holder->property("heightUnits").toDouble());
-    _pointer = std::make_unique<PointerWatch>(*_holder, [this] { surfaceChanged(); });
+    _pointer = std::make_unique<PointerWatch>(
+        *_holder, [this] { surfaceChanged(); },
+        [](QQuickWindow& window) { keepFocusedEdit(window.activeFocusItem()); });
     contexts().push_back(this);
 }
 

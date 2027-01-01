@@ -45,7 +45,7 @@ MorphField {
 
     // Reports the typed text once.
     function commitEdit() {
-        if (!root.edited)
+        if (!root.edited || root.givenUp)
             return
         root.edited = false
         root.fire("edit", field.text)
@@ -109,7 +109,10 @@ MorphField {
                 Accessible.role: root.accessibleRole
                 Accessible.name: root.accessibleName
                 Accessible.description: root.accessibleDescription
-                onTextEdited: root.edited = true
+                onTextEdited: {
+                    root.edited = true
+                    root.givenUp = false
+                }
                 onEditingFinished: root.commitEdit()
             }
         }

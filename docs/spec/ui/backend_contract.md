@@ -109,6 +109,14 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 
   The mount gives `setOnSubmit` an empty handler for a text input without `onSubmit`, and a backend reads an empty
   handler as "this field does not submit".
+- **A chord commits what is typed, Escape gives it up.** When a chord an ancestor declares runs, the focused field first
+  commits what was typed and not yet reported, so a chord that saves saves it. The plain Escape key, declared as `Esc`
+  or `Escape`, commits nothing; nor does a field that its handler, or the dialog or drawer Escape closes, hides or takes
+  the focus from. What the key sets reaches the widgets on a later turn, so the edit stays given up until the user's
+  next key or press. The text stays as it is, and a field that still has the focus then, or gets it back, goes on being
+  edited.
+  What was typed has reached `onChange` at each key all the same: what Escape leaves out is the commit, and with it the
+  value of a field that reports only when it commits.
 - **Read-only.** A field made read-only by `setReadOnly(true)` shows its value, takes focus and lets its text be
   selected, and reports no edit, submit or commit; `setReadOnly(false)` makes it editable again. What was typed and not
   yet reported (a date, a colour) is reported as the field becomes read-only, so it never shows a value it has not. It

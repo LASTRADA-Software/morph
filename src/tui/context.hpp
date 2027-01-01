@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace morph::tui::detail {
@@ -47,6 +48,10 @@ struct Context {
     /// Widgets that code is waiting on — code running a handler (see `focusWidget`), an open dialog that will hand
     /// the focus back — each through a pointer `forget` sets to null when that widget is destroyed.
     std::vector<WidgetBase**> watches;
+    /// The field whose edit Esc gave up, until the user's next key or press, or until the field gets the focus again:
+    /// it commits nothing when it is hidden or loses the focus meanwhile. What Esc changes reaches the widgets on a
+    /// later turn, when the key has long been handled. Null otherwise.
+    ::core::tui::Component const* givenUp = nullptr;
     /// While a dialog that is opening moves the focus inside, the widget the focus is leaving, or null: a dialog that
     /// the handler run by that leaving opens hands the focus back there too. Points into the opening call, where it
     /// is watched.
@@ -87,6 +92,11 @@ struct Context {
     /// The one drag gesture; last, so it is destroyed first and hides its overlays while the screen is still there.
     std::unique_ptr<DragController> drag;
 
+    /// Gives up the edit of the focused field: Esc was pressed.
+    void giveUpEdit() { givenUp = screen->focusedComponent(); }
+    /// The user pressed a key or a button: a field that is still there is being edited as before.
+    void userActs() noexcept { givenUp = nullptr; }
+
     /// Drops every kept measure: called by `WidgetBase::refresh`, and by whatever changes something a natural size
     /// reads without asking for a repaint.
     void sizesChanged() noexcept { ++sizeEpoch; }
@@ -106,6 +116,22 @@ struct Context {
     /// Whether an open spotlight's box stands where its target is no longer drawn: the frame just drawn moved or
     /// showed the target, so one more `fit` and draw puts the box beside it.
     [[nodiscard]] bool spotlightMisplaced() const;
+};
+
+/// Keeps the focused field from committing for as long as it lives: around a move to another container.
+class GivenUpEdit {
+public:
+    explicit GivenUpEdit(Context& context)
+        : _context{context}, _outer{std::exchange(context.givenUp, context.screen->focusedComponent())} {}
+    ~GivenUpEdit() { _context.givenUp = _outer; }
+    GivenUpEdit(GivenUpEdit const&) = delete;
+    GivenUpEdit& operator=(GivenUpEdit const&) = delete;
+    GivenUpEdit(GivenUpEdit&&) = delete;
+    GivenUpEdit& operator=(GivenUpEdit&&) = delete;
+
+private:
+    Context& _context;
+    ::core::tui::Component const* _outer;
 };
 
 }  // namespace morph::tui::detail

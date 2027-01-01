@@ -16,6 +16,7 @@
 #include <iterator>
 #include <limits>
 #include <memory>
+#include <morph/ui/detail/chord.hpp>
 #include <numeric>
 #include <ranges>
 #include <stdexcept>
@@ -139,7 +140,7 @@ void WidgetBase::setStructuralVisible(bool visible) {
 // A field out of reach reports nothing more, so what was typed is completed while it can still be reached.
 bool WidgetBase::completeEdit() {
     auto* const focused = _context->screen != nullptr ? _context->screen->focusedComponent() : nullptr;
-    if (_view == nullptr || focused == nullptr || !isWithin(focused, *_view)) {
+    if (_view == nullptr || focused == nullptr || focused == _context->givenUp || !isWithin(focused, *_view)) {
         return true;
     }
     auto* const field = dynamic_cast<::core::tui::InputField*>(focused);
@@ -511,8 +512,13 @@ EventResult WidgetBase::chord(::core::tui::KeyEvent const& key) {
         // NOLINTNEXTLINE(performance-unnecessary-copy-initialization): the handler may drop it
         std::string const pressed = *declared;
         // What is typed in the field the key came from is reported first, so a chord that saves saves it. Escape is
-        // how an edit is given up, so it reports nothing.
-        if (pressed != "Escape" && !_view->focused() && !completeEdit()) {
+        // how an edit is given up, so it reports nothing, nor does what its handler hides or takes the focus from.
+        if (ui::detail::isEscapeChord(pressed)) {
+            _context->giveUpEdit();
+            handler(pressed);
+            return EventResult::Handled;
+        }
+        if (!_view->focused() && !completeEdit()) {
             return EventResult::Handled;
         }
         handler(pressed);
@@ -662,6 +668,7 @@ EventResult WidgetBase::pointer(::core::tui::MouseEvent const& mouse) {
         return handled ? EventResult::Handled : EventResult::Ignored;
     }
     if (mouse.type == Type::Press) {
+        _context->userActs();
         return press(mouse);
     }
     if (mouse.type == Type::Release) {

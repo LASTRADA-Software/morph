@@ -543,6 +543,83 @@ TEST_CASE("qt_quick widgets: a setter writes the text without echoing it, and ke
     CHECK(changes == 0);
 }
 
+// Mutations: compare the chord's spelling with `Escape` (`Esc` commits before its handler); leave the field out of
+// what Esc gives up (hiding it, or moving the focus, commits); never end it (the field commits nothing any more).
+TEST_CASE("qt_quick widgets: Esc commits nothing that is typed, whatever its handler does to the field",
+          "[qt_quick]") {
+    std::string const spelled = GENERATE("Esc", "Escape");
+    ui::TextInputMode const mode = GENERATE(ui::TextInputMode::SingleLine, ui::TextInputMode::Multiline);
+    CAPTURE(spelled, static_cast<int>(mode));
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto input = scene.backend().createTextInput(column.get(), mode);
+    auto other = scene.backend().createButton(column.get());
+    std::vector<std::string> commits;
+    input->setOnCommit([&commits](std::string const& text) { commits.push_back(text); });
+    int pressed = 0;
+    std::function<void()> then = [] {};
+    column->setKeys({spelled, "F5"}, [&](std::string const& chord) {
+        ++pressed;
+        if (chord == spelled) {
+            then();
+        }
+    });
+    scene.settle();
+    input->focus();
+    scene.type(QStringLiteral("ab"));
+    SECTION("the field stays, and is committed by the next chord") {
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(pressed == 1);
+        CHECK(commits.empty());
+        scene.key(Qt::Key_F5);
+        CHECK(commits == std::vector<std::string>{"ab"});
+    }
+    SECTION("the handler hides the field") {
+        then = [&] { input->setVisible(false); };
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(pressed == 1);
+        CHECK(commits.empty());
+    }
+    SECTION("the handler hides what the field is in") {
+        then = [&] { column->setVisible(false); };
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(commits.empty());
+    }
+    SECTION("the handler moves the focus, and the field commits once it was back") {
+        then = [&] { other->focus(); };
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(commits.empty());
+        input->focus();
+        scene.settle();
+        other->focus();
+        scene.settle();
+        CHECK(commits == std::vector<std::string>{"ab"});
+    }
+}
+
+// Mutation (QML): let the popup close on Escape without the field inside giving up its edit.
+TEST_CASE("qt_quick widgets: Esc closes a dialog over a field without committing it", "[qt_quick]") {
+    Scene scene;
+    auto dialog = scene.backend().createDialog(nullptr);
+    auto input = scene.backend().createTextInput(dialog.get(), ui::TextInputMode::SingleLine);
+    std::vector<std::string> commits;
+    input->setOnCommit([&commits](std::string const& text) { commits.push_back(text); });
+    int dismissed = 0;
+    dialog->setOnDismiss([&dismissed] { ++dismissed; });
+    dialog->setOpen(true);
+    scene.settle();
+    input->focus();
+    scene.type(QStringLiteral("ab"));
+    scene.key(Qt::Key_Escape);
+    scene.settle();
+    CHECK(dismissed == 1);
+    CHECK(commits.empty());
+}
+
 TEST_CASE("qt_quick widgets: a password input masks, a multi-line input commits on focus leaving", "[qt_quick]") {
     Scene scene;
     auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);

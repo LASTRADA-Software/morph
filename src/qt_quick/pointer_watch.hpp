@@ -19,12 +19,15 @@
 namespace morph::qt_quick::detail {
 
 /// What the user points with in an item's window: `coarse` for a finger, `fine` for a mouse or a pen. The last press
-/// decides, and a change is told once everything is let go again, so that nothing moves under a finger or a held button.
+/// decides, and a change is told once everything is let go again, so that nothing moves under a finger or a held
+/// button. It also tells of each key and press before the window's items get it.
 class PointerWatch final : public QObject {
 public:
     /// @param item      The item whose window is watched, now and after it moves to another.
     /// @param onChanged Told of each change, on the next turn of the event loop.
-    PointerWatch(QQuickItem& item, std::function<void()> onChanged) : _onChanged{std::move(onChanged)} {
+    /// @param onAct     Called with the window for each key and each press the user makes in it, before it is handled.
+    PointerWatch(QQuickItem& item, std::function<void()> onChanged, std::function<void(QQuickWindow&)> onAct)
+        : _onChanged{std::move(onChanged)}, _onAct{std::move(onAct)} {
         follow(item.window());
         QObject::connect(&item, &QQuickItem::windowChanged, this, [this](QQuickWindow* window) { follow(window); });
     }
@@ -37,6 +40,11 @@ public:
             auto const& pointer =
                 static_cast<QPointerEvent const&>(*event);  // NOLINT(*-pro-type-static-cast-downcast): just asked
             see(pointer);
+            if (pointer.isBeginEvent()) {
+                act();
+            }
+        } else if (event->type() == QEvent::KeyPress) {
+            act();
         }
         return QObject::eventFilter(watched, event);
     }
@@ -82,6 +90,12 @@ private:
         }
     }
 
+    void act() const {
+        if (_window != nullptr) {
+            _onAct(*_window);
+        }
+    }
+
     void tell() {
         if (std::exchange(_coarse, _pressed) != _pressed) {
             _onChanged();
@@ -89,6 +103,7 @@ private:
     }
 
     std::function<void()> _onChanged;
+    std::function<void(QQuickWindow&)> _onAct;
     QPointer<QQuickWindow> _window;
     bool _coarse = touchOnly();
     // What the last press was made with.

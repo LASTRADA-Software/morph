@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <chrono>
 #include <core/net/PlatformLoop.hpp>
 #include <core/tui/InputEvent.hpp>
@@ -83,6 +84,77 @@ struct TuiClient {
 };
 
 }  // namespace
+
+// Mutations: end the give-up as the chord's handler returns, or as the dialog's dismissal does (what Esc set reaches
+// the field on a later turn, which commits it); never end it (the field that stays commits nothing when it is left).
+TEST_CASE("tui forms: what a document's Esc hides or closes commits nothing", "[tui][forms][chords]") {
+    TuiClient client;
+    auto const mounted = [&client](std::string_view view) {
+        auto screen = client.interpreter.mount(ui::testing::loadOrFail(R"({"vocab": "ui/1", "id": "esc", "state": {
+                  "open": {"type": "bool", "init": true}, "commits": {"type": "int", "init": 0}}, "view": )" +
+                                                                           std::string{view} + "}",
+                                                                       ui::testing::corpusCatalog()),
+                                               {}, client.backend);
+        REQUIRE(screen.has_value());
+        client.settle();
+        client.backend.focusFirst();
+        client.type("ab");
+        return std::move(*screen);
+    };
+    std::string const field = R"({"kind": "textInput", "label": "f", "visible": {"ref": "open"},
+        "onCommit": [{"set": "commits", "value": {"fn": "add", "args": [{"ref": "commits"}, 1]}}]})";
+    std::string const count =
+        R"({"kind": "text", "text": {"fn": "format", "args": ["commits {0}", {"ref": "commits"}]}})";
+    SECTION("a chord hides the field") {
+        auto const screen = mounted(R"({"kind": "column", "keys": {"Esc": [{"set": "open", "value": false}]},
+                                        "children": [)" +
+                                    field + "," + count + "]}");
+        client.key(KeyCode::Escape);
+        CHECK(client.shows("commits 0"));
+    }
+    SECTION("a dialog closes over the field") {
+        auto const screen = mounted(R"({"kind": "column", "children": [)" + count +
+                                    R"(, {"kind": "dialog", "id": "d", "title": "D", "open": {"ref": "open"},
+                                          "onDismiss": [{"set": "open", "value": false}], "children": [)" +
+                                    field + "]}]}");
+        client.key(KeyCode::Escape);
+        CHECK(client.shows("commits 0"));
+    }
+    SECTION("a field that stays commits when it is left") {
+        auto const screen = mounted(R"({"kind": "column", "keys": {"Esc": [{"set": "commits", "value": 0}]},
+                                        "children": [)" +
+                                    field + R"(, {"kind": "button", "label": "b", "onClick": []},)" + count + "]}");
+        client.key(KeyCode::Escape);
+        CHECK(client.shows("commits 0"));
+        client.backend.focusNext();
+        client.settle();
+        CHECK(client.shows("commits 1"));
+    }
+    SECTION("what is typed or pasted after it commits when another field is clicked") {
+        auto const screen =
+            mounted(R"({"kind": "column", "keys": {"Esc": [{"set": "commits", "value": 0}]},
+                                        "children": [)" +
+                    count + "," + field + R"(, {"kind": "button", "label": "other", "onClick": []}]})");
+        client.key(KeyCode::Escape);
+        if (GENERATE(false, true)) {
+            static_cast<void>(client.screen.dispatchEvent(core::tui::PasteEvent{.text = "c"}));
+            client.settle();
+        } else {
+            client.type("c");
+        }
+        CHECK(client.shows("abc"));
+        auto const rows = rowsOf(client.screen);
+        auto const row = std::ranges::find_if(rows, [](std::string const& each) { return each.contains("other"); });
+        REQUIRE(row != rows.end());
+        static_cast<void>(
+            client.screen.dispatchEvent(core::tui::MouseEvent{.type = core::tui::MouseEvent::Type::Press,
+                                                              .button = 0,
+                                                              .x = static_cast<int>(row->find("other")) + 1,
+                                                              .y = static_cast<int>(row - rows.begin()) + 1}));
+        client.settle();
+        CHECK(client.shows("commits 1"));
+    }
+}
 
 TEST_CASE("tui forms: a form document draws on the terminal and submits what is typed", "[tui][forms]") {
     TuiClient client;

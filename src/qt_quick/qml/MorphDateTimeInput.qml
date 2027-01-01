@@ -48,7 +48,7 @@ MorphField {
 
     // Reports the typed text once; C++ says whether it refused it (`refusal`).
     function commitEdit() {
-        if (!root.edited)
+        if (!root.edited || root.givenUp)
             return
         root.edited = false
         root.fire("edit", field.text)
@@ -147,6 +147,7 @@ MorphField {
         Accessible.description: root.accessibleDescription
         onTextEdited: {
             root.edited = true
+            root.givenUp = false
             root.refusal = ""
         }
         onEditingFinished: root.commitEdit()

@@ -16,7 +16,7 @@ MorphField {
     property bool edited: false
     // Reports what was typed as committed, once: the focus leaves, or a chord an ancestor declares is about to run.
     function commitEdit() {
-        if (!root.edited)
+        if (!root.edited || root.givenUp)
             return
         root.edited = false
         root.fire("commit", area.text)
@@ -127,6 +127,7 @@ MorphField {
                 if (root.assigning || root.readOnly)
                     return
                 root.edited = true
+                root.givenUp = false
                 root.fire("change", text)
             }
             onActiveFocusChanged: {
