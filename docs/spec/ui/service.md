@@ -174,7 +174,7 @@ For each registered entry, in registration order:
 | `permitted`, model, action, view and wizard facts | 16384 each (`kMaxCatalogFacts`) | the client's parser |
 | Vocabularies; host components, commands, values | 256 each (`kMaxListItems`) | both parsers; the registry |
 | A name: id, kind, vocabulary, host name, application id or version | 256 bytes (`kMaxNameBytes`) | both parsers; the registry |
-| JSON depth | 64 (`kMaxJsonDepth`) | every parse, before the parser runs |
+| JSON depth | 80 (`kMaxJsonDepth`) | every parse, before the parser runs |
 | A `ui-texts` reply: its body; its texts; a key | 1 MiB (`kMaxTextsBytes`); 16384 (`kMaxTextEntries`); 1 to 256 bytes | the server (`fieldTextsFor`); the client's parser |
 | The locale a `ui-texts` request names | 35 bytes (`kMaxLocaleBytes`), BCP 47-shaped (`isLocaleTag`) | the server; the client's parser, for the reply's |
 

@@ -24,6 +24,8 @@ API surface).
   prop of type `file` gets the fetched picture with its state, one of type `data` is
   JSON with decimals as plain numbers, and a component whose node has a `sizing`
   fills it; before, only the column around it did.
+- **A document may nest 80 levels**, where 64 was the bound (`kMaxJsonDepth`). A
+  client or server of an earlier version refuses a document deeper than 64.
 - **Several entries in a row read once.** While runs that declare
   `changesInstance` on one instance are on their way, their replies only mark
   the instance's queries, which are read after the last answer, or

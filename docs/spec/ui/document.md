@@ -783,7 +783,7 @@ where the session, the client environment, queries, mutations or the message cat
 `ui::Refusal` is the document id, a JSON Pointer (RFC 6901) into the document, and the reason;
 `message()` prints `document <id> at <path>: <reason>`. A refusal from inside an expression points
 at the expression node. Text that is not JSON (`loadDocumentText`), text that ends inside
-an object or array included, is refused at the root, and so is text nested deeper than 64
+an object or array included, is refused at the root, and so is text nested deeper than 80
 objects and arrays (`kMaxJsonDepth`), which is checked before the JSON parser runs.
 
 ## Warnings
@@ -840,7 +840,7 @@ registration reads an action's own description through it ([author.md](author.md
   nests deeper than `kMaxJsonDepth`, which every recursive pass over it relies on: before an `add`, a `replace`, a
   `copy` or a `move` runs, the depth of the value it puts (measured without recursion) plus the tokens of its `path`
   is checked, and an operation past the bound is refused as `op N (name path): the document would nest deeper than
-  64 levels`. A patch that doubles a value into itself is refused at the copy that would pass the bound, not after.
+  80 levels`. A patch that doubles a value into itself is refused at the copy that would pass the bound, not after.
   The operations follow RFC 6902 exactly: `test` compares numbers by their value, whatever kind each was read as
   (`1`, `1.0` and `1e0` are equal, and so are `0` and `-0`; an integer and a double are compared exactly, never
   through a double), objects by their members in any order and arrays element by element; a `move` whose `from`

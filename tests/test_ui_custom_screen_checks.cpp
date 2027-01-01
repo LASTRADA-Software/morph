@@ -65,7 +65,9 @@ TEST_CASE("checks: 1, the bounds", "[ui][custom-screens][checks]") {
     REQUIRE(large);
     CHECK(large->reason.contains("longer than 64 bytes"));
     // An unknown base: only the bounds, which run before the base, can answer with this wording.
-    auto const deep = f.check(std::string(65, '[') + std::string(65, ']'), "lims.nothing");
+    auto const deep =
+        f.check(std::string(morph::ui::kMaxJsonDepth + 1, '[') + std::string(morph::ui::kMaxJsonDepth + 1, ']'),
+                "lims.nothing");
     REQUIRE(deep);
     CHECK(deep->reason.contains("a custom screen nests deeper"));
 }

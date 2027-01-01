@@ -802,10 +802,11 @@ inline std::expected<Value, std::string> valueFromJson(Json const& json) {
 
 /// @brief The deepest a document's JSON may nest, counting each object and array as one level.
 ///
-/// Documents written by hand or by the builders nest a dozen levels or so. The bound is checked before the JSON
-/// parser runs, because the parser and every later pass over the tree descend recursively, and a hostile document
-/// nested a few hundred levels deep overflows a 1 MB thread stack before anything else can refuse it.
-inline constexpr std::size_t kMaxJsonDepth = 64;
+/// A node and its list of children are two levels, and so is each step of an expression: a large data-entry page
+/// nests about sixty. The bound is checked before the JSON parser runs, because the parser and every later pass over
+/// the tree descend recursively, and a hostile document nested a few hundred levels deep overflows a 1 MB thread
+/// stack before anything else can refuse it.
+inline constexpr std::size_t kMaxJsonDepth = 80;
 
 namespace detail {
 

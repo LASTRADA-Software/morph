@@ -7,6 +7,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <morph/ui/bundle.hpp>
+#include <morph/ui/document.hpp>
 #include <string>
 #include <string_view>
 
@@ -120,9 +121,9 @@ TEST_CASE("parseManifest refuses what it cannot trust", "[ui-service][bundle]") 
         REQUIRE(refusal(morph::ui::parseManifest("{")).starts_with("the manifest: not JSON"));
     }
     SECTION("JSON nested deeper than the bound") {
-        std::string const deep = repeat("[", 70) + repeat("]", 70);
+        std::string const deep = repeat("[", morph::ui::kMaxJsonDepth) + repeat("]", morph::ui::kMaxJsonDepth);
         REQUIRE(refusal(morph::ui::parseManifest(R"({"files":[],"x":)" + deep + "}"))
-                    .starts_with("the manifest: the JSON nests deeper than 64"));
+                    .starts_with("the manifest: the JSON nests deeper than 80"));
     }
     SECTION("JSON that is not an object, or a file that is not one") {
         REQUIRE(refusal(morph::ui::parseManifest("[]")).starts_with("the manifest: "));

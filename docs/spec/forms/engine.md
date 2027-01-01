@@ -64,7 +64,7 @@ rather than rounding, and refusing what does not fit `Rational`.
 ## The field model
 
 `FormModel::fromSchema(actionType, schemaJson) -> std::expected<FormModel, SchemaError>` parses the text with
-`ui::parseJson` (integers keep every digit; nesting deeper than 64 levels is refused), resolves `$ref` and
+`ui::parseJson` (integers keep every digit; nesting deeper than 80 levels is refused), resolves `$ref` and
 nullable `anyOf`/`oneOf`, and produces one `FieldSpec` per property in `x-order` (a stable sort, so key order in
 the text does not matter).
 

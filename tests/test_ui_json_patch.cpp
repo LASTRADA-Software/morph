@@ -376,7 +376,7 @@ TEST_CASE("a_patch_cannot_nest_the_document_past_kMaxJsonDepth", "[ui][json_patc
         Json const past = nestedArrays(morph::ui::kMaxJsonDepth);
         auto const refused = morph::ui::applyJsonPatch(document, oneOperation(op, "/d", &past));
         REQUIRE_FALSE(refused.has_value());
-        CHECK(refused.error() == "op 0 (" + std::string{op} + " /d): the document would nest deeper than 64 levels");
+        CHECK(refused.error() == "op 0 (" + std::string{op} + " /d): the document would nest deeper than 80 levels");
     }
     Json::object_t holding{{"v", nestedArrays(morph::ui::kMaxJsonDepth - 1)}, {"o", json("{}")}};
     Json const source(std::move(holding));
@@ -387,7 +387,7 @@ TEST_CASE("a_patch_cannot_nest_the_document_past_kMaxJsonDepth", "[ui][json_patc
         CHECK(depthOf(*put) == morph::ui::kMaxJsonDepth);
         auto const refused = morph::ui::applyJsonPatch(source, oneOperation(op, "/o/w", nullptr, "/v"));
         REQUIRE_FALSE(refused.has_value());
-        CHECK(refused.error() == "op 0 (" + std::string{op} + " /o/w): the document would nest deeper than 64 levels");
+        CHECK(refused.error() == "op 0 (" + std::string{op} + " /o/w): the document would nest deeper than 80 levels");
     }
     // The doubling: a 60-deep array, then copies of it into its own innermost array.
     Json::object_t seeded{{"d", nestedArrays(60)}};
@@ -406,7 +406,7 @@ TEST_CASE("a_patch_cannot_nest_the_document_past_kMaxJsonDepth", "[ui][json_patc
         FAIL("the doubled document is " << depthOf(*doubled) << " deep");
     }
     CHECK(doubled.error().starts_with("op 0 (copy /d/0/"));
-    CHECK(doubled.error().ends_with("): the document would nest deeper than 64 levels"));
+    CHECK(doubled.error().ends_with("): the document would nest deeper than 80 levels"));
 }
 
 // RFC 6902 4.6: a `test` compares numbers by value, whatever kind the reader gave each, both ways and inside arrays
