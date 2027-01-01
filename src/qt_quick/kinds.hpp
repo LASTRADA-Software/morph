@@ -17,6 +17,8 @@
 #include <memory>
 #include <morph/qt_quick/backend.hpp>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/image_regions.hpp>
+#include <morph/ui/select_list.hpp>
 #include <morph/ui/tree.hpp>
 #include <optional>
 #include <span>
@@ -107,18 +109,35 @@ public:
     void setSelected(std::optional<ui::Key> const& key) override;
     void setOnSelect(std::function<void(ui::Key)> onSelect) override;
     void setOnOpen(ui::Action onOpen) override;
+    void setSearch(ui::SelectSearch search) override;
+    void setOnSearch(std::function<void(std::string)> onSearch) override;
+    void setChosenLabels(std::vector<std::string> const& labels) override;
+    void setMultiple(bool multiple) override;
+    void setChosen(std::vector<ui::Key> const& keys) override;
+    void setOnChosen(std::function<void(std::vector<ui::Key>)> onChosen) override;
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] std::string shownText() const override;
     /// The index of the option the select marks, or -1.
     [[nodiscard]] int marked() const;
     /// The options.
-    [[nodiscard]] std::vector<ui::SelectOption> const& options() const noexcept { return _options; }
+    [[nodiscard]] std::vector<ui::SelectOption> const& options() const noexcept { return _list.options(); }
+    /// What the picker lists, when the select needs one.
+    [[nodiscard]] ui::SelectList const& list() const noexcept { return _list; }
 
 private:
     void markRequested() const;
+    /// Makes the picker once the select needs it, and gives it what `_list` lists.
+    void showList();
+    /// Gives the picker the highlight and what is chosen.
+    void showChosen();
+    /// The user chose the option of a row. It ends in a handler that may destroy this select.
+    void pick(int row);
 
-    std::vector<ui::SelectOption> _options;
-    std::optional<ui::Key> _requested;
+    ui::SelectStyle _style;
+    ui::SelectList _list;
+    std::function<void(ui::Key)> _onSelect;
+    std::function<void(std::vector<ui::Key>)> _onChosen;
+    std::function<void(std::string)> _onSearch;
 };
 
 class DateTimeImpl final : public FieldItemWidget<ui::DateTimeInputWidget> {
@@ -366,16 +385,27 @@ public:
     void setRegions(std::vector<ui::ImageRegion> const& regions) override;
     void setSelectedRegion(std::string_view regionId) override;
     void setOnRegion(std::function<void(std::string)> onRegion) override;
+    void setOnRegionHover(std::function<void(std::optional<std::string>)> onRegionHover) override;
     void setOnClick(ui::Action onClick) override;
     [[nodiscard]] std::string shownText() const override;
 
 private:
     /// A press at a point of the picture, in its pixels: the region it falls in, else the click.
     void pressed(QVariant const& point);
+    /// Goes to the region at @p index and reports it; the handlers may destroy this widget.
+    void pressRegion(std::size_t index);
+    /// Where the picture is drawn in the item changed: which regions are drawn, and what the pointer is over.
+    void drawnAs(QVariant const& drawing);
+    /// Shows which region is current and which is under the pointer, and reports what came near through
+    /// `onRegionHover`; the handler may destroy this widget.
+    void showCursor();
 
-    std::vector<ui::ImageRegion> _regions;
+    ui::ImageRegionCursor _cursor;
     std::function<void(std::string)> _onRegion;
+    std::function<void(std::optional<std::string>)> _onRegionHover;
     ui::Action _onClick;
+    // Expires with the widget, which a handler may destroy between two reports.
+    std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 
 class StepsImpl final : public ItemWidget<ui::StepsWidget> {
@@ -415,11 +445,20 @@ public:
 
 class CustomImpl final : public ItemWidget<CustomWidget> {
 public:
-    CustomImpl(Context& context, Context::Made made, ui::ContainerWidget* parent);
+    /// @param made      What the widget shows: the component's own item, or a `MorphCustom` that holds it.
+    /// @param component The component's item, which the props are written to.
+    CustomImpl(Context& context, Context::Made made, QQuickItem& component, ui::ContainerWidget* parent);
     void setTextProp(std::string_view name, std::string_view value) override;
     void setBoolProp(std::string_view name, bool value) override;
     void setNumberProp(std::string_view name, double value) override;
+    void setFileProp(std::string_view name, ui::ImageSource const& file) override;
     void setOnEvent(std::function<void(std::string event, std::string payload)> onEvent) override;
+
+private:
+    /// Writes @p value to the component's property @p name, which the component declares.
+    void give(std::string_view name, QVariant const& value) const;
+
+    QPointer<QQuickItem> _component;
 };
 
 // ── Containers ────────────────────────────────────────────────────────────

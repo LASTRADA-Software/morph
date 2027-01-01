@@ -378,7 +378,7 @@ TEST_CASE("action guard: a Task handler's entry records the server's received bo
                 "T_GuardAsyncAccount", "T_GuardTransfer", *holder, spaced, executor, core::async::StopToken{},
                 [&](std::string const&, std::exception_ptr const& error) { outcome.set_value(error); });
         });
-        REQUIRE(settled.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(settled.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         CHECK(settled.get() == nullptr);
         strands->close();
     }
@@ -522,7 +522,7 @@ TEST_CASE("action guard: a Task handler's refusal is journaled", "[guard][corout
                 core::async::StopToken{},
                 [&](std::string const&, std::exception_ptr const& error) { outcome.set_value(error); });
         });
-        REQUIRE(settled.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(settled.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         CHECK(settled.get() != nullptr);
         strands->close();
     }

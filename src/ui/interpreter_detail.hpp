@@ -346,7 +346,8 @@ inline constexpr std::string_view kStepStateReason =
 /// @return The state.
 [[nodiscard]] StepState stepStateOf(std::string_view name, bool* unknown = nullptr);
 
-/// @brief The options of a select, from a list of scalars or of records with a key and a `label`.
+/// @brief The options of a select, from a list of scalars or of records with a key, a `label`, and maybe a `group` and
+///        a `detail`.
 /// @param options The list.
 /// @param format  The formatting facts.
 /// @return The options.
@@ -358,6 +359,19 @@ inline constexpr std::string_view kStepStateReason =
 /// @param key     The key picked.
 /// @return The first option's value whose key is @p key; the key's own value when no option has it.
 [[nodiscard]] Value optionValue(Value const& options, Key const& key);
+
+/// @brief The keys a select with `multiple` has chosen.
+/// @param selected The list of their values; a value that is no list is a list of it, and null is none.
+/// @return The keys in order, each once.
+[[nodiscard]] std::vector<Key> chosenKeys(Value const& selected);
+
+/// @brief The values of several chosen keys: a key that was chosen before keeps its value, since the options may no
+///        longer have it, and another has its option's.
+/// @param options  The options, as `selectOptions` reads them.
+/// @param selected The list chosen before.
+/// @param keys     The keys chosen now, in order.
+/// @return The list of values.
+[[nodiscard]] Value chosenValues(Value const& options, std::vector<Key> const& keys, Value const& selected);
 
 /// @brief What a percent sizes, as a refusal or a report says it.
 inline constexpr std::string_view kPercentPlaces =

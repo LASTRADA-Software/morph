@@ -28,6 +28,7 @@
 #include <utility>
 #include <vector>
 
+#include "test_support.hpp"
 #include "ui_custom_screens_support.hpp"
 
 namespace {
@@ -644,7 +645,7 @@ TEST_CASE("custom screens: a client that finds no custom screens model is told i
     auto reply = replied.get_future();
     server->handle(morph::wire::encode(morph::wire::makeRegister(std::string{morph::ui::kCustomScreensModel})),
                    [&replied](std::string text) { replied.set_value(std::move(text)); });
-    REQUIRE(reply.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+    REQUIRE(reply.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
     Envelope const answer = morph::wire::decode(reply.get());
     CHECK(answer.kind == "err");
     CHECK(answer.message == "unknown model type: morph.customScreens");
@@ -717,7 +718,7 @@ TEST_CASE("custom screens: the handle answers what the actions answer", "[ui][cu
         std::promise<std::optional<morph::ui::Refusal>> ok;
         morph::async::spawn(s.pool, askCheck(s.screens.get(), alice, baseScreen("lims.base"), &ok));
         auto accepted = ok.get_future();
-        REQUIRE(accepted.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(accepted.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         CHECK_FALSE(accepted.get().has_value());
 
         std::promise<std::optional<morph::ui::Refusal>> no;
@@ -725,7 +726,7 @@ TEST_CASE("custom screens: the handle answers what the actions answer", "[ui][cu
             s.pool, askCheck(s.screens.get(), alice,
                              replaced(baseScreen("lims.base"), R"({"host":"print"})", R"({"signOut":true})"), &no));
         auto refused = no.get_future();
-        REQUIRE(refused.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(refused.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         auto const refusal = refused.get();
         REQUIRE(refusal.has_value());
         CHECK(refusal->reason.contains("signOut"));
@@ -734,7 +735,7 @@ TEST_CASE("custom screens: the handle answers what the actions answer", "[ui][cu
         std::promise<std::optional<morph::ui::Refusal>> none;
         morph::async::spawn(s.pool, askCheck(s.screens.get(), asPerson(""), baseScreen("lims.base"), &none));
         auto answer = none.get_future();
-        REQUIRE(answer.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         auto const refusal = answer.get();
         REQUIRE(refusal.has_value());
         CHECK(refusal->reason.contains("signed-in person"));
@@ -743,7 +744,7 @@ TEST_CASE("custom screens: the handle answers what the actions answer", "[ui][cu
         std::promise<std::expected<morph::ui::CustomScreenFound, morph::ui::CustomScreenRefusal>> found;
         morph::async::spawn(s.pool, askGet(s.screens.get(), alice, id, &found));
         auto answer = found.get_future();
-        REQUIRE(answer.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(answer.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         auto const screen = answer.get();
         REQUIRE(screen);
         CHECK(screen->summary.id == id);
@@ -752,7 +753,7 @@ TEST_CASE("custom screens: the handle answers what the actions answer", "[ui][cu
         std::promise<std::expected<morph::ui::CustomScreenFound, morph::ui::CustomScreenRefusal>> bobs;
         morph::async::spawn(s.pool, askGet(s.screens.get(), asPerson("bob"), id, &bobs));
         auto refused = bobs.get_future();
-        REQUIRE(refused.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+        REQUIRE(refused.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         auto const refusal = refused.get();
         REQUIRE_FALSE(refusal);
         CHECK(refusal.error().reason.contains("no such custom screen"));

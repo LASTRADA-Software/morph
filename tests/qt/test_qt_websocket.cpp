@@ -3667,18 +3667,21 @@ class RawWsPeer {
 public:
     enum class Transport : std::uint8_t { Plain, Tls };
 
-    RawWsPeer(quint16 port, Transport transport) {
+    /// The receive buffer a peer asks the kernel for. A small one makes the server's frames pile up in the server.
+    static constexpr int kSmallReceiveBuffer = 4096;
+
+    RawWsPeer(quint16 port, Transport transport, int receiveBuffer = kSmallReceiveBuffer) {
         if (transport == Transport::Tls) {
             auto ssl = std::make_unique<QSslSocket>();
             ssl->setPeerVerifyMode(QSslSocket::VerifyNone);
-            ssl->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, 4096);
+            ssl->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, receiveBuffer);
             ssl->connectToHostEncrypted(QStringLiteral("127.0.0.1"), port);
             auto* raw = ssl.get();
             pumpUntil([raw] { return raw->isEncrypted(); }, 300);
             _socket = std::move(ssl);
         } else {
             _socket = std::make_unique<QTcpSocket>();
-            _socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, 4096);
+            _socket->setSocketOption(QAbstractSocket::ReceiveBufferSizeSocketOption, receiveBuffer);
             _socket->connectToHost(QHostAddress::LocalHost, port);
             auto* raw = _socket.get();
             pumpUntil([raw] { return raw->state() == QAbstractSocket::ConnectedState; }, 100);
@@ -3706,9 +3709,10 @@ public:
     void resume() { _socket->setReadBufferSize(0); }
 
     /// Reads and drops at most @p bytes, as a peer on a slow link takes them in.
-    void readSome(qint64 bytes) {
+    /// @return How many bytes there were to read.
+    qint64 readSome(qint64 bytes) {
         _socket->setReadBufferSize(bytes);
-        static_cast<void>(_socket->read(bytes));
+        return _socket->read(bytes).size();
     }
 
     /// Sends one masked ping of the largest size a control frame has.
@@ -4571,18 +4575,29 @@ TEST_CASE("QtWebSocketServer: sendTimeout spares a peer that reads slowly", "[qt
     ensureApp();
     morph::exec::ThreadPoolExecutor serverPool{2};
     auto server = std::make_shared<morph::backend::RemoteServer>(serverPool);
-    auto const wsServer = makePushServer(*server, RawWsPeer::Transport::Plain, std::chrono::milliseconds{400});
+    constexpr auto kSendTimeout = std::chrono::milliseconds{1000};
+    auto const wsServer = makePushServer(*server, RawWsPeer::Transport::Plain, kSendTimeout);
     auto const cid = nextQtConnectionId(*server);
-    RawWsPeer peer{wsServer->port(), RawWsPeer::Transport::Plain};
+    // A kernel may tell the sender of room in the window only once it has grown by a good part of the buffer, and one
+    // of 4 KiB then lets the sender go on so rarely that the server hears of no progress for longer than its timeout.
+    RawWsPeer peer{wsServer->port(), RawWsPeer::Transport::Plain, 64 << 10};
     peer.stall();
     std::chrono::steady_clock::time_point lastPost;
     REQUIRE(postUntilStalled(*server, cid, *wsServer, lastPost) > 0);
-    auto const until = std::chrono::steady_clock::now() + std::chrono::milliseconds{1500};
-    while (std::chrono::steady_clock::now() < until && peer.connected()) {
-        peer.readSome(qint64{256} << 10);
+    // Reads at a steady pace, whatever a turn of the loop takes, for well over the timeout.
+    constexpr qint64 kBytesPerMillisecond = 3200;
+    auto const started = std::chrono::steady_clock::now();
+    qint64 taken = 0;
+    for (auto now = started; now - started < 5 * kSendTimeout / 2 && peer.connected();
+         now = std::chrono::steady_clock::now()) {
+        auto const due = std::chrono::duration_cast<std::chrono::milliseconds>(now - started).count();
+        if (taken < due * kBytesPerMillisecond) {
+            taken += peer.readSome((due * kBytesPerMillisecond) - taken);
+        }
         QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
-        std::this_thread::sleep_for(std::chrono::milliseconds{20});
+        std::this_thread::sleep_for(std::chrono::milliseconds{2});
     }
+    CHECK(taken > 0);
     CHECK_FALSE(wsServer->findChildren<QTcpSocket*>().isEmpty());
 }
 

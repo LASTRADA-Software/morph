@@ -322,7 +322,9 @@
             "limit": "exact",
             "count": "int",
             "scale": "number",
-            "live": "bool"
+            "live": "bool",
+            "points": "data",
+            "photo": "file"
          },
          "events": {
             "pointSelected": "key"

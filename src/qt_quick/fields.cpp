@@ -322,25 +322,158 @@ bool CheckboxImpl::checked() const {
 SelectImpl::SelectImpl(Context& context, ui::ContainerWidget* parent, ui::SelectStyle style)
     : FieldItemWidget{context, QStringLiteral("MorphSelect"), parent,
                       QVariantMap{{QStringLiteral("radio"), style == ui::SelectStyle::Radio},
-                                  {QStringLiteral("segmented"), style == ui::SelectStyle::Segmented}}} {
+                                  {QStringLiteral("segmented"), style == ui::SelectStyle::Segmented}}},
+      _style{style} {
     if (style == ui::SelectStyle::Dropdown) {
         exposeShownOption(part("control"));
     }
+    relay().on(QStringLiteral("select"), [this](QVariant const& payload) {
+        int const index = payload.toInt();
+        if (index < 0 || static_cast<std::size_t>(index) >= options().size()) {
+            return;
+        }
+        ui::Key key = options().at(static_cast<std::size_t>(index)).key;
+        _list.setChosen({key});
+        auto const handler = _onSelect;
+        if (handler) {
+            handler(std::move(key));
+        }
+    });
+    relay().on(QStringLiteral("opening"), [this](QVariant const&) {
+        bool const searched = _list.open() && _list.search() == ui::SelectSearch::Server;
+        showList();
+        auto const handler = _onSearch;
+        if (searched && handler) {
+            handler({});
+        }
+    });
+    relay().on(QStringLiteral("search"), [this](QVariant const& payload) {
+        if (!_list.setSearched(toUtf8(payload.toString()))) {
+            return;
+        }
+        showList();
+        auto const handler = _onSearch;
+        if (_list.search() == ui::SelectSearch::Server && handler) {
+            handler(_list.searched());
+        }
+    });
+    relay().on(QStringLiteral("move"), [this](QVariant const& payload) {
+        QVariantList const move = payload.toList();
+        int const kind = move.value(0).toInt();
+        if (kind >= 0 && kind <= static_cast<int>(ui::SelectMove::Last)) {
+            _list.move(static_cast<ui::SelectMove>(kind),
+                       static_cast<std::size_t>(std::max(1, move.value(1).toInt())));
+            showChosen();
+        }
+    });
+    relay().on(QStringLiteral("jump"), [this](QVariant const& payload) {
+        _list.jump(toUtf8(payload.toString()));
+        showChosen();
+    });
+    relay().on(QStringLiteral("pick"), [this](QVariant const& payload) { pick(payload.toInt()); });
+}
+
+void SelectImpl::pick(int row) {
+    if (row < 0 || !_list.choose(static_cast<std::size_t>(row))) {
+        return;
+    }
+    showChosen();
+    if (_list.multiple()) {
+        auto const handler = _onChosen;
+        if (handler) {
+            handler(_list.chosen());
+        }
+        return;
+    }
+    ui::Key key = _list.chosen().front();
+    auto const handler = _onSelect;
+    // Closed first, which gives the field the focus: what the handler focuses then keeps it.
+    call("closeList");
+    if (handler) {
+        handler(std::move(key));
+    }
+}
+
+void SelectImpl::showList() {
+    if (_style != ui::SelectStyle::Dropdown || (!_list.rich() && !read("rich").toBool())) {
+        return;
+    }
+    // The text in runs, those the search matches strong; none when it matches nothing.
+    auto const runsOf = [](std::string const& text, std::vector<ui::TextMatch> const& matches) {
+        QVariantList runs;
+        auto const add = [&](std::size_t from, std::size_t size, bool strong) {
+            if (size > 0) {
+                runs.append(QVariantMap{{QStringLiteral("text"), toQString(text.substr(from, size)).toHtmlEscaped()},
+                                        {QStringLiteral("strong"), strong},
+                                        {QStringLiteral("mono"), false},
+                                        {QStringLiteral("action"), false},
+                                        {QStringLiteral("tone"), 0}});
+            }
+        };
+        std::size_t done = 0;
+        for (ui::TextMatch const& match : matches) {
+            add(done, match.begin - done, false);
+            add(match.begin, match.size, true);
+            done = match.begin + match.size;
+        }
+        if (!matches.empty()) {
+            add(done, text.size() - done, false);
+        }
+        return runs;
+    };
+    QVariantList rows;
+    rows.reserve(static_cast<qsizetype>(_list.rows().size()));
+    for (std::size_t index = 0; index < _list.rows().size(); ++index) {
+        ui::SelectRow const& row = _list.rows().at(index);
+        ui::SelectOption const& option = options().at(row.option);
+        rows.append(QVariantMap{{QStringLiteral("heading"), row.heading},
+                                {QStringLiteral("label"), toQString(row.heading ? option.group : option.label)},
+                                {QStringLiteral("labelRuns"), runsOf(option.label, row.labelMatches)},
+                                {QStringLiteral("detail"), row.heading ? QString{} : toQString(option.detail)},
+                                {QStringLiteral("detailRuns"), runsOf(option.detail, row.detailMatches)},
+                                {QStringLiteral("count"), static_cast<int>(row.count)},
+                                {QStringLiteral("spoken"), toQString(_list.spoken(index))}});
+    }
+    write("rows", rows);
+    write("listed", static_cast<int>(_list.listed()));
+    write("searched", _list.search() != ui::SelectSearch::None);
+    write("multiple", _list.multiple());
+    write("rich", true);
+    showChosen();
+}
+
+void SelectImpl::showChosen() {
+    if (!read("rich").toBool()) {
+        return;
+    }
+    QVariantList places;
+    places.reserve(static_cast<qsizetype>(_list.rows().size()));
+    for (ui::SelectRow const& row : _list.rows()) {
+        places.append(row.heading ? 0 : static_cast<int>(_list.placeOf(options().at(row.option).key)));
+    }
+    write("places", places);
+    write("highlightedRow", _list.highlighted() ? static_cast<int>(*_list.highlighted()) : -1);
+    write("shown", toQString(_list.shownText()));
 }
 
 void SelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
-    if (options == _options) {
+    if (options == _list.options()) {
         return;
     }
     // An open list's highlight stays on the option it is on, wherever that is in the new ones.
     std::optional<ui::Key> highlighted;
-    if (read("listOpen").toBool()) {
+    bool const rich = read("rich").toBool();
+    if (!rich && read("listOpen").toBool()) {
         int const place = read("highlightedOption").toInt();
-        if (place >= 0 && static_cast<std::size_t>(place) < _options.size()) {
-            highlighted = _options.at(static_cast<std::size_t>(place)).key;
+        if (place >= 0 && static_cast<std::size_t>(place) < _list.options().size()) {
+            highlighted = _list.options().at(static_cast<std::size_t>(place)).key;
         }
     }
-    _options = options;
+    _list.setOptions(options);
+    showList();
+    if (rich) {
+        return;
+    }
     QStringList labels;
     labels.reserve(static_cast<qsizetype>(options.size()));
     for (ui::SelectOption const& option : options) {
@@ -351,24 +484,49 @@ void SelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
     call("mark", -1);
     markRequested();
     if (highlighted) {
-        auto const found = std::ranges::find(_options, *highlighted, &ui::SelectOption::key);
-        if (found != _options.end()) {
-            call("highlight", static_cast<int>(std::distance(_options.begin(), found)));
+        auto const found = std::ranges::find(_list.options(), *highlighted, &ui::SelectOption::key);
+        if (found != _list.options().end()) {
+            call("highlight", static_cast<int>(std::distance(_list.options().begin(), found)));
         }
     }
 }
 
 void SelectImpl::setSelected(std::optional<ui::Key> const& key) {
-    _requested = key;
+    _list.setChosen(key ? std::vector{*key} : std::vector<ui::Key>{});
     markRequested();
+    showChosen();
 }
+
+void SelectImpl::setSearch(ui::SelectSearch search) {
+    _list.setSearch(search);
+    showList();
+}
+
+void SelectImpl::setOnSearch(std::function<void(std::string)> onSearch) { _onSearch = std::move(onSearch); }
+
+void SelectImpl::setChosenLabels(std::vector<std::string> const& labels) {
+    _list.setChosenLabels(labels);
+    showChosen();
+}
+
+void SelectImpl::setMultiple(bool multiple) {
+    _list.setMultiple(multiple);
+    showList();
+}
+
+void SelectImpl::setChosen(std::vector<ui::Key> const& keys) {
+    _list.setChosen(keys);
+    showChosen();
+}
+
+void SelectImpl::setOnChosen(std::function<void(std::vector<ui::Key>)> onChosen) { _onChosen = std::move(onChosen); }
 
 void SelectImpl::markRequested() const {
     int index = -1;
-    if (_requested) {
-        auto const found = std::ranges::find(_options, *_requested, &ui::SelectOption::key);
-        if (found != _options.end()) {
-            index = static_cast<int>(std::distance(_options.begin(), found));
+    if (!_list.chosen().empty()) {
+        auto const found = std::ranges::find(_list.options(), _list.chosen().front(), &ui::SelectOption::key);
+        if (found != _list.options().end()) {
+            index = static_cast<int>(std::distance(_list.options().begin(), found));
         }
     }
     if (marked() != index) {
@@ -376,19 +534,7 @@ void SelectImpl::markRequested() const {
     }
 }
 
-void SelectImpl::setOnSelect(std::function<void(ui::Key)> onSelect) {
-    relay().on(QStringLiteral("select"), [this, onSelect = std::move(onSelect)](QVariant const& payload) {
-        int const index = payload.toInt();
-        if (index < 0 || static_cast<std::size_t>(index) >= _options.size()) {
-            return;
-        }
-        ui::Key key = _options.at(static_cast<std::size_t>(index)).key;
-        _requested = key;
-        if (onSelect) {
-            onSelect(std::move(key));
-        }
-    });
-}
+void SelectImpl::setOnSelect(std::function<void(ui::Key)> onSelect) { _onSelect = std::move(onSelect); }
 
 void SelectImpl::setOnOpen(ui::Action onOpen) {
     relay().on(QStringLiteral("open"), [onOpen = std::move(onOpen)](QVariant const&) {
@@ -401,11 +547,14 @@ void SelectImpl::setOnOpen(ui::Action onOpen) {
 int SelectImpl::marked() const { return read("marked").toInt(); }
 
 std::string SelectImpl::shownText() const {
+    if (read("rich").toBool()) {
+        return _list.shownText();
+    }
     int const index = marked();
-    if (index < 0 || static_cast<std::size_t>(index) >= _options.size()) {
+    if (index < 0 || static_cast<std::size_t>(index) >= options().size()) {
         return {};
     }
-    return _options.at(static_cast<std::size_t>(index)).label;
+    return options().at(static_cast<std::size_t>(index)).label;
 }
 
 // ── DateTimeInput ─────────────────────────────────────────────────────────

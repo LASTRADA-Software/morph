@@ -6,7 +6,9 @@
 #include <core/tui/Rect.hpp>
 #include <cstddef>
 #include <functional>
+#include <memory>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/image_regions.hpp>
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <string>
@@ -139,8 +141,9 @@ private:
 /// Image: a terminal draws no pixels, so it draws `[image: alt]` (muted `[loading: alt]` while the picture is on its
 /// way, `[image failed: alt (reason)]` when it is not coming), then, once the picture is ready, its regions as a list
 /// of buttons, one a row: `[label]`, with `*` before the selected one and `>` before the one the cursor is on. Up and
-/// Down move the cursor; Enter or Space, or a click on a row, reports its region, and on the first row, or with no
-/// regions, reports `onClick`. It takes the focus when it has a handler.
+/// Down move the cursor a row, Left and Right do the same, Home and End go to the first and the last region; Enter or
+/// Space, or a click on a row, reports its region, and on the first row, or with no regions, reports `onClick`. It
+/// takes the focus when it has a handler.
 class ImageImpl final : public TuiWidget<ui::ImageWidget> {
 public:
     explicit ImageImpl(Context& context) : TuiWidget{context} { adopt(makeView(*this)); }
@@ -153,15 +156,20 @@ public:
     void setRegions(std::vector<ui::ImageRegion> const& regions) override;
     void setSelectedRegion(std::string_view regionId) override;
     void setOnRegion(std::function<void(std::string)> onRegion) override { _onRegion = std::move(onRegion); }
+    void setOnRegionHover(std::function<void(std::optional<std::string>)> onRegionHover) override {
+        _onRegionHover = std::move(onRegionHover);
+    }
     void setOnClick(ui::Action onClick) override { _onClick = std::move(onClick); }
     [[nodiscard]] bool wantsFocus() const override {
-        return static_cast<bool>(_onRegion) || static_cast<bool>(_onClick);
+        return static_cast<bool>(_onRegion) || static_cast<bool>(_onRegionHover) || static_cast<bool>(_onClick);
     }
+    void focusMoved(bool focused) override;
     [[nodiscard]] std::string probeText() const override { return _alt; }
     void paint(::core::tui::Canvas& canvas) override;
     /// The row of the region the cursor is on.
     [[nodiscard]] std::optional<int> focusRow() const override {
-        return _regions.empty() ? std::nullopt : std::optional{static_cast<int>(_cursor) + 1};
+        std::optional<std::size_t> const current = _cursor.current();
+        return current ? std::optional{static_cast<int>(*current) + 1} : std::nullopt;
     }
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
@@ -173,20 +181,25 @@ protected:
 private:
     /// The first row: what stands for the picture.
     [[nodiscard]] std::string headline() const;
-    /// The row of region @p index.
-    [[nodiscard]] std::string regionRow(std::size_t index) const;
+    /// The row of region @p index, marked when the cursor is on it (@p under).
+    [[nodiscard]] std::string regionRow(std::size_t index, bool under) const;
     /// Whether the regions are drawn: the picture is ready.
     [[nodiscard]] bool regionsShown() const noexcept { return _source.state == ui::ImageSource::State::Ready; }
-    /// Reports the region at @p index through `onRegion`; the handler may destroy this widget.
-    void report(std::size_t index);
+    /// Goes to the region at @p index, as a click on its row does, and reports it through `onRegion`; the handler may
+    /// destroy this widget.
+    void press(std::size_t index);
+    /// Reports the region the cursor came to or left through `onRegionHover`; the handler may destroy this widget.
+    void tellNear();
 
     ui::ImageSource _source;
     std::string _alt;
-    std::vector<ui::ImageRegion> _regions;
     std::string _selected;
-    std::size_t _cursor = 0;
+    ui::ImageRegionCursor _cursor;
     std::function<void(std::string)> _onRegion;
+    std::function<void(std::optional<std::string>)> _onRegionHover;
     ui::Action _onClick;
+    // Expires with the widget, which a handler may destroy between two reports.
+    std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
 };
 
 /// Progress: a bar of `#` over `.` and the percentage, or `<=>` for an indeterminate one, then the label.

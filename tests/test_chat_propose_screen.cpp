@@ -244,7 +244,7 @@ struct Rig {
                                        .savedAt = {},
                                        .savedBy = person},
                       &stored));
-        REQUIRE(stored.get_future().wait_for(5s) == std::future_status::ready);
+        REQUIRE(stored.get_future().wait_for(morph::testing::scaledBudget(5s)) == std::future_status::ready);
         return id;
     }
 

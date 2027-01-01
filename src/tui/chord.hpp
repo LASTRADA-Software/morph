@@ -3,6 +3,7 @@
 #pragma once
 #include <core/tui/InputEvent.hpp>
 #include <optional>
+#include <string>
 #include <string_view>
 
 namespace morph::tui::detail {
@@ -32,5 +33,16 @@ namespace morph::tui::detail {
 /// @param chord The chord as written.
 /// @return The event, or none for a chord that does not parse.
 [[nodiscard]] std::optional<::core::tui::KeyEvent> chordKey(std::string_view chord) noexcept;
+
+/// The character a key types. A terminal may report a letter key as the small letter and Shift or Caps Lock beside it:
+/// either of them alone, not both, makes it the capital.
+/// @param key The key pressed.
+/// @return The character; 0 for a key that types none.
+[[nodiscard]] char32_t typedCodepoint(::core::tui::KeyEvent const& key) noexcept;
+
+/// A codepoint as UTF-8.
+/// @param codepoint The codepoint.
+/// @return Its bytes.
+[[nodiscard]] std::string utf8Of(char32_t codepoint);
 
 }  // namespace morph::tui::detail

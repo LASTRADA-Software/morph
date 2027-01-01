@@ -1344,10 +1344,31 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Select const& spec, Container
     SelectWidget& widget = scope.adopt(_backend->createSelect(parent, spec.style));
     applyCommon(scope, widget, spec.common);
     applyField(scope, widget, spec.field);
+    if (spec.style != SelectStyle::Dropdown && (spec.multiple || spec.search != SelectSearch::None)) {
+        throw std::logic_error{"morph::ui: only a dropdown select is searched or chooses several options"};
+    }
+    if (spec.search != SelectSearch::None) {
+        widget.setSearch(spec.search);
+    }
+    if (spec.multiple) {
+        widget.setMultiple(true);
+    }
     bind(scope, spec.options, [&widget](std::vector<SelectOption> const& options) { widget.setOptions(options); });
-    widget.setOnSelect(inputEvent(
-        spec.onSelect,
-        controlled(scope, spec.selected, [&widget](std::optional<Key> const& key) { widget.setSelected(key); })));
+    if (spec.multiple) {
+        widget.setOnChosen(inputEvent(
+            spec.onChosen,
+            controlled(scope, spec.chosen, [&widget](std::vector<Key> const& keys) { widget.setChosen(keys); })));
+    } else {
+        widget.setOnSelect(inputEvent(
+            spec.onSelect,
+            controlled(scope, spec.selected, [&widget](std::optional<Key> const& key) { widget.setSelected(key); })));
+    }
+    if (spec.search == SelectSearch::Server) {
+        // After the selection: the labels are given for the chosen keys.
+        bind(scope, spec.chosenLabels,
+             [&widget](std::vector<std::string> const& labels) { widget.setChosenLabels(labels); });
+        widget.setOnSearch(event(spec.onSearch));
+    }
     widget.setOnOpen(event(spec.onOpen));
     applyCaption(scope, widget, spec.label, spec.showLabel);
     return widget;

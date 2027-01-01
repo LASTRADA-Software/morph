@@ -321,6 +321,9 @@ TEST_CASE("interpreter: a custom component's int or exact prop is plain decimal 
     CHECK(componentText(Value{std::int64_t{7}}, "int", format) == "7");
     CHECK(componentText(Value{"x"}, "exact", format) == "x");
     CHECK(componentText(Value{"x"}, "json", format) == R"("x")");
+    CHECK(componentText(quantity, "data", format) == R"({"value":1.5,"unit":"mg"})");
+    CHECK(componentText(Value{ui::Decimal{.value = onePointFive()}}, "data", format) == "1.5");
+    CHECK(componentText(Value{}, "data", format) == "null");
 }
 
 // Mutation: make componentNumber read anything that is not an int as zero (a decimal or a quantity loses its value).
@@ -461,6 +464,8 @@ TEST_CASE("interpreter: a field component's change is its payload read as the va
     CHECK(changeWire("true", "bool")->is_boolean());
     CHECK(changeWire("null", "int")->is_null());
     CHECK(changeWire("[1,2]", "json")->is_array());
+    CHECK(changeWire("[1.5]", "data")->is_array());
+    CHECK(text("file:one", "file") == "file:one");
 
     CHECK(changeWire("{not", "json").error() == "it is not JSON");
     CHECK(changeWire("\"x\"", "int").error() == "it is not an int");

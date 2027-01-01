@@ -15,6 +15,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -193,6 +194,36 @@ public:
     /// @param menu The menu.
     /// @param path The entry's index at each level, from the top.
     virtual void chooseMenuEntry(Widget& menu, std::vector<std::size_t> const& path) = 0;
+
+    /// @brief Opens a dropdown select's list, as a user would. The default is `click`.
+    /// @param select The select.
+    virtual void openSelect(Widget& select) { click(select); }
+
+    /// @brief Makes the search line of a select's open list hold @p text, as a user typing would. The default does
+    ///        nothing, and the cases that search fail on it.
+    /// @param select The select, its list open.
+    /// @param text The text to end up with.
+    virtual void searchSelect(Widget& select, std::string_view text) {
+        static_cast<void>(select);
+        static_cast<void>(text);
+    }
+
+    /// @brief Chooses a row of a select's open list, as a user would. The default does nothing.
+    /// @param select The select, its list open.
+    /// @param row The row's index in `listedRows`.
+    virtual void chooseListed(Widget& select, std::size_t row) {
+        static_cast<void>(select);
+        static_cast<void>(row);
+    }
+
+    /// @brief The rows of a select's list, each as `SelectList::spoken` says it, a heading after `# `, and an option
+    ///        that is chosen followed by its place among the chosen ones in brackets. The default reads none.
+    /// @param select The select.
+    /// @return The rows, from the top.
+    [[nodiscard]] virtual std::vector<std::string> listedRows(Widget const& select) {
+        static_cast<void>(select);
+        return {};
+    }
 
     /// @brief Opens or closes a collapsible section with its own control, as a user would.
     /// @param section The section.
@@ -5810,6 +5841,224 @@ struct MinColumnGridSpec {
     return checks.result();
 }
 
+/// @brief A picture every toolkit decodes: 30 by 30 white pixels, as a PNG.
+/// @return It.
+[[nodiscard]] inline ImageSource whitePicture() {
+    static constexpr std::string_view kPng{
+        "\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x1e\0\0\0\x1e\x01\0\0\0\0\x13\x4b\x93\x0f\0\0\0\x11IDAT"
+        "\x78\xda\x63\xf8\xff\xff\xff\x1f\x86\xc1\x46\0\0\xed\x95\x77\x2f\xcd\x92\x56\x3c\0\0\0\0IEND\xae\x42\x60"
+        "\x82",
+        74};
+    return ImageSource{
+        .state = ImageSource::State::Ready, .bytes = imageBytes(std::string{kPng}), .mediaType = "image/png"};
+}
+
+/// @brief Case: the arrows, Home and End go through an image's regions, Enter reports the current one, a key at an end
+///        is the container's, the current region is kept by its id when the list changes, and what comes near is
+///        reported once.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> imageRegionKeys(ConformanceProbe& probe) {
+    auto const band = [](std::string name, double top) {
+        return ImageRegion{.id = std::move(name), .x = 0, .y = top, .width = 30, .height = 10};
+    };
+    reactive::Signal<std::vector<ImageRegion>> regions{
+        probe.runtime(), std::vector<ImageRegion>{band("a", 0), band("b", 10), band("c", 20)}};
+    std::vector<std::string> reported;
+    std::vector<std::string> near;
+    std::vector<std::string> left;
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::column(
+            {.children = {ui::image(
+                 {.source = whitePicture(),
+                  .alt = "sheet",
+                  .regions = [&regions] { return regions.get(); },
+                  .onRegion = [&reported](std::string const& name) { reported.push_back(name); },
+                  .onRegionHover =
+                      [&near](std::optional<std::string> const& name) { near.push_back(name.value_or("none")); }})},
+             .common = {.keys = {{.chord = "Up", .onPress = [&left] { left.emplace_back("Up"); }},
+                                 {.chord = "Down", .onPress = [&left] { left.emplace_back("Down"); }}}}})};
+    probe.settle();
+    Widget* const image = childOf(probe, &view.root(), 0);
+    if (image == nullptr) {
+        return "the image is not shown";
+    }
+    Checks checks;
+    // A toolkit may decode the picture on another thread, and no key does anything before it has.
+    for (int tries = 0; tries < 400 && reported.empty(); ++tries) {
+        probe.press(*image, "Enter");
+        probe.settle();
+        if (reported.empty()) {
+            std::this_thread::sleep_for(std::chrono::milliseconds{5});
+        }
+    }
+    auto const after = [&](std::initializer_list<std::string_view> chords) {
+        reported.clear();
+        for (std::string_view const chord : chords) {
+            probe.press(*image, chord);
+            probe.settle();
+        }
+        return reported.empty() ? std::string{"nothing"} : reported.back();
+    };
+    checks.text("Enter on a new image reports", "a", after({"Enter"}));
+    checks.text("Down and Enter report", "b", after({"Down", "Enter"}));
+    checks.text("End and Enter report", "c", after({"End", "Enter"}));
+    checks.that(left.empty(), "a key that moved through the regions reached the container too");
+    checks.text("Down at the last region leaves it on", "c", after({"Down", "Enter"}));
+    checks.that(left == std::vector<std::string>{"Down"}, "Down at the last region did not reach the container");
+    std::string heard;
+    for (std::string const& name : near) {
+        heard += name + " ";
+    }
+    checks.text("the regions onRegionHover told", "a b c ", heard);
+    regions.set({band("c", 0), band("d", 10)});
+    probe.settle();
+    checks.text("after the list changed, Enter reports", "c", after({"Enter"}));
+    checks.text("Down in the new list reports", "d", after({"Down", "Enter"}));
+    checks.text("Home and Enter report", "c", after({"Home", "Enter"}));
+    left.clear();
+    checks.text("Up at the first region leaves it on", "c", after({"Up", "Enter"}));
+    checks.that(left == std::vector<std::string>{"Up"}, "Up at the first region did not reach the container");
+    return checks.result();
+}
+
+/// @brief Case: a searched Select gathers its options by group, lists those whose label or detail has the text, and
+///        reports the key chosen from what it lists; a new opening starts without a text.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectSearchesItsOptions(ConformanceProbe& probe) {
+    using Rows = std::vector<std::string>;
+    auto const option = [](std::string const& key, std::string label, std::string group, std::string detail) {
+        return SelectOption{
+            .key = Key{key}, .label = std::move(label), .group = std::move(group), .detail = std::move(detail)};
+    };
+    std::vector<std::string> chosen;
+    reactive::Signal<std::optional<Key>> selected{probe.runtime(), std::nullopt};
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::select({.options = std::vector<SelectOption>{option("cpp", "C++", "Languages", "42 bookmarks"),
+                                                         option("qt", "Qt", "Libraries", ""),
+                                                         option("any", "Any tag", "", ""),
+                                                         option("rust", "Rust", "Languages", "7 BOOKS")},
+                    .selected = [&selected] { return selected.get(); },
+                    .onSelect =
+                        [&](Key const& key) {
+                            chosen.push_back(std::get<std::string>(key));
+                            selected.set(key);
+                        },
+                    .search = SelectSearch::Client})};
+    probe.settle();
+    Checks checks;
+    probe.openSelect(view.root());
+    probe.settle();
+    checks.that(probe.listedRows(view.root()) == Rows{"Any tag", "# Languages, 2", "C++, 42 bookmarks, Languages",
+                                                      "Rust, 7 BOOKS, Languages", "# Libraries, 1", "Qt, Libraries"},
+                "the open list does not show the options by group");
+    probe.searchSelect(view.root(), "book");
+    probe.settle();
+    checks.that(probe.listedRows(view.root()) ==
+                    Rows{"# Languages, 2", "C++, 42 bookmarks, Languages", "Rust, 7 BOOKS, Languages"},
+                "the list does not show the options whose detail has the text, whatever its case");
+    probe.searchSelect(view.root(), "zzz");
+    probe.settle();
+    checks.that(probe.listedRows(view.root()).empty(), "a text no option has still lists some");
+    probe.searchSelect(view.root(), "ru");
+    probe.settle();
+    probe.chooseListed(view.root(), 1);
+    probe.settle();
+    checks.that(chosen == std::vector<std::string>{"rust"}, "choosing the option found did not report its key");
+    checks.text("a Select shows the option found", "Rust", probe.textOf(view.root()));
+    probe.openSelect(view.root());
+    probe.settle();
+    checks.that(probe.listedRows(view.root()).size() == 6, "opened again, the list still keeps the last text");
+    return checks.result();
+}
+
+/// @brief Case: a Select whose server searches reports each text and filters nothing, keeps showing a chosen option
+///        the answer lacks, and keeps its text when an answer arrives.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectSearchesOnTheServer(ConformanceProbe& probe) {
+    using Rows = std::vector<std::string>;
+    using Options = std::vector<SelectOption>;
+    SelectOption const one{.key = Key{std::int64_t{1}}, .label = "One"};
+    SelectOption const two{.key = Key{std::int64_t{2}}, .label = "Two"};
+    reactive::Signal<Options> options{probe.runtime(), Options{one}};
+    reactive::Signal<std::optional<Key>> selected{probe.runtime(), std::optional<Key>{Key{std::int64_t{9}}}};
+    std::vector<std::string> searched;
+    Mounted const view{probe.runtime(), probe.backend(),
+                       ui::select({.options = [&options] { return options.get(); },
+                                   .selected = [&selected] { return selected.get(); },
+                                   .onSelect = [&selected](Key const& key) { selected.set(key); },
+                                   .search = SelectSearch::Server,
+                                   .onSearch = [&searched](std::string const& text) { searched.push_back(text); },
+                                   .chosenLabels = std::vector<std::string>{"Nine"}})};
+    probe.settle();
+    Checks checks;
+    checks.text("a Select shows the text given for a chosen key its options lack", "Nine", probe.textOf(view.root()));
+    probe.openSelect(view.root());
+    probe.settle();
+    checks.that(searched.empty(), "opening a list that was never searched reported a text");
+    probe.searchSelect(view.root(), "tw");
+    probe.settle();
+    checks.that(!searched.empty() && searched.back() == "tw", "the text typed was not reported");
+    checks.that(probe.listedRows(view.root()) == Rows{"One"},
+                "a list the server searches filtered its options itself");
+    options.set({two});
+    probe.settle();
+    checks.that(probe.listedRows(view.root()) == Rows{"Two"}, "the open list does not show the answer");
+    probe.chooseListed(view.root(), 0);
+    probe.settle();
+    options.set({one});
+    probe.settle();
+    checks.text("a Select shows the option chosen from an earlier answer", "Two", probe.textOf(view.root()));
+    searched.clear();
+    probe.openSelect(view.root());
+    probe.settle();
+    checks.that(searched == std::vector<std::string>{""}, "opening again did not report that the text is empty now");
+    return checks.result();
+}
+
+/// @brief Case: a Select of several options reports every chosen key in the order chosen, keeps its list open, and
+/// keeps
+///        a chosen key its options lack.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> selectChoosesSeveral(ConformanceProbe& probe) {
+    using Rows = std::vector<std::string>;
+    using Keys = std::vector<Key>;
+    auto const key = [](std::int64_t value) { return Key{value}; };
+    reactive::Signal<Keys> chosen{probe.runtime(), Keys{key(9)}};
+    Mounted const view{probe.runtime(), probe.backend(),
+                       ui::select({.options = std::vector<SelectOption>{{.key = key(1), .label = "One"},
+                                                                        {.key = key(2), .label = "Two"},
+                                                                        {.key = key(3), .label = "Three"}},
+                                   .multiple = true,
+                                   .chosen = [&chosen] { return chosen.get(); },
+                                   .onChosen = [&chosen](Keys const& keys) { chosen.set(keys); }})};
+    probe.settle();
+    Checks checks;
+    probe.openSelect(view.root());
+    probe.settle();
+    auto const choose = [&](std::size_t row) {
+        probe.chooseListed(view.root(), row);
+        probe.settle();
+    };
+    choose(2);
+    choose(0);
+    checks.that(chosen.peek() == Keys{key(9), key(3), key(1)}, "the keys chosen are not reported in the order chosen");
+    checks.that(probe.listedRows(view.root()) == Rows{"One [3]", "Two", "Three [2]"},
+                "the open list does not show each chosen option's place");
+    checks.text("a Select of several shows what is chosen", "Three, One", probe.textOf(view.root()));
+    choose(2);
+    checks.that(chosen.peek() == Keys{key(9), key(1)}, "choosing a chosen option did not take it out");
+    chosen.set({key(2)});
+    probe.settle();
+    checks.text("a Select of several shows what it is given", "Two", probe.textOf(view.root()));
+    return checks.result();
+}
+
 }  // namespace detail
 
 /// @brief The spotlight's cases, which every backend that runs guided tours passes. They are their own list, so a
@@ -5948,7 +6197,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 86> const cases{{
+    static std::array<ConformanceCase, 90> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -6079,6 +6328,12 @@ struct MinColumnGridSpec {
          .run = detail::rangeWithoutAnchorStartsAtCurrent},
         {.name = "a read-only check box, slider and segmented select take no change",
          .run = detail::readOnlyControlsTakeNoChange},
+        {.name = "an image is one stop whose keys go through its regions, and an end leaves the key to its container",
+         .run = detail::imageRegionKeys},
+        {.name = "a searched select lists the options that match, by group", .run = detail::selectSearchesItsOptions},
+        {.name = "a select the server searches reports the text and keeps what was chosen",
+         .run = detail::selectSearchesOnTheServer},
+        {.name = "a select of several options reports them in the order chosen", .run = detail::selectChoosesSeveral},
     }};
     return cases;
 }

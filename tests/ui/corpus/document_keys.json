@@ -109,6 +109,10 @@
         "options": [{"lit": [{"key": "c", "label": "C"}]}],
         "selected": ["a"],
         "style": ["radio"],
+        "multiple": [true],
+        "search": {"values": ["client", "server"]},
+        "selectedLabel": {"values": ["Gone"], "instead": {"kind": "select", "label": "Pick", "id": "x", "search": "server", "options": {"lit": [{"key": "a", "label": "A"}]}, "selected": "z"}},
+        "onSearch": {"with": {"search": "server"}},
         "label": ["x"],
         "onStale": {"in": "stale", "values": ["keep", "clear"], "instead": {"kind": "select", "label": "Pick", "options": {"ref": "o"}, "id": "x", "onChoose": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}}
       }
@@ -302,7 +306,8 @@
         "scale": {"values": [2], "with": {"fit": "width"}},
         "regions": [{"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}],
         "selectedRegion": {"values": ["r"], "with": {"regions": {"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}}},
-        "onRegion": {"with": {"regions": {"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}}}
+        "onRegion": {"with": {"regions": {"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}}},
+        "onRegionHover": {"with": {"regions": {"lit": [{"id": "r", "x": 0, "y": 0, "width": 1, "height": 1, "label": "R"}]}}}
       }
     },
     "banner": {

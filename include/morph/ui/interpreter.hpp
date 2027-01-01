@@ -3045,6 +3045,10 @@ private:
     /// errors, named and announced as a group.
     Node lowerGroup(DocNode const& node, LowerCtx const& ctx, ElementState* element, std::vector<Node> children);
     Node lowerCustom(DocNode const& node, LowerCtx const& ctx);
+    /// @brief One declared prop of a `custom` node's component, as its name and type: what the node gives it, else its
+    ///        type's empty value.
+    CustomProp customProp(DocNode const& node, LowerCtx const& ctx,
+                          std::pair<std::string const, std::string> const& declared);
     Node lowerChart(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// Everything a chart draws, read from its node in @p scope; the one tracked read of the chart's binding.
     ChartData chartData(DocNode const& node, RtScope const& scope, Bindings const* bindings);
@@ -3110,8 +3114,10 @@ private:
     /// A form field's control drawn by the host component its overlay names, with the built-in control as the
     /// fallback.
     Node fieldComponent(forms::FieldView const& view, DocNode const& overlay, LowerCtx const& ctx);
-    /// A custom node's prop of a declared type over @p read, converted as `lowerCustom` converts a document's.
-    CustomProp componentProp(std::string const& prop, std::string const& type, std::function<Value()> read);
+    /// A custom component's prop of a declared type over @p read, in the form the component takes it. A `file` is
+    /// fetched as an `image` fetches its reference, claimed by @p scope, and a failure is reported at @p path.
+    CustomProp componentProp(RtScope& scope, std::string const& prop, std::string const& type, std::string path,
+                             std::function<Value()> read);
     /// A field component's `change`: the payload read as the `value` prop's type and written as the user's edit, or
     /// reported when it does not decode, does not fit the field, or is over the inline cap for a base64 member.
     void changeField(forms::FieldState& state, forms::FieldSpec const& spec, std::string const& path,
@@ -3898,8 +3904,15 @@ namespace detail {
 /// @return The bytes, or why the value is neither.
 [[nodiscard]] MORPH_API std::expected<std::string, std::string> inlineBytes(Value const& value);
 
+/// @brief A value as the JSON text a custom component's `data` prop takes: `canonicalJson`, with every decimal at any
+///        depth a plain JSON number and every quantity `{"value": number, "unit": text}`. An integer keeps its digits.
+/// @param value The value.
+/// @return The JSON text.
+[[nodiscard]] MORPH_API std::string dataJson(Value const& value);
+
 /// @brief A value as a custom component's text prop (spec 5 §10): an `int` or `exact` as plain decimal text, so no
-///        id or amount loses precision; `json` as its JSON text; `string` as the formatted text.
+///        id or amount loses precision; `json` as its JSON text; `data` as `dataJson` writes it; `string` as the
+///        formatted text.
 /// @param value  The value.
 /// @param type   The prop type the component declares.
 /// @param format The formatting facts, for `string`.

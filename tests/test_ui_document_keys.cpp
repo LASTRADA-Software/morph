@@ -307,6 +307,7 @@ private:
         all.emplace_back([&b](int w) { b.submit(w, "12"); });
         all.emplace_back([&b](int w) { b.toggle(w); });
         all.emplace_back([&b](int w) { b.open(w); });
+        all.emplace_back([&b](int w) { b.search(w, "1"); });
         all.emplace_back([&b](int w) { b.chooseMenuEntry(w, {0}); });
         all.emplace_back([&b](int w) { b.chooseMenuEntry(w, {0, 0}); });
         all.emplace_back([&b](int w) { b.setDateTime(w, std::nullopt); });

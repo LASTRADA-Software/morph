@@ -96,10 +96,15 @@ void transfersOf(Commands const& commands, std::vector<std::string>& out) {
 }
 
 /// @brief What an input no expression binds holds before the user acts, and again after `reset`: a checkbox is
-///        unchecked, every other input holds no value.
-/// @param kind The node's kind.
+///        unchecked, a select with `multiple` has chosen nothing, and every other input holds no value.
+/// @param node The input.
 /// @return The draft.
-[[nodiscard]] Value uncontrolledDraft(std::string_view kind) { return kind == "checkbox" ? Value{false} : Value{}; }
+[[nodiscard]] Value uncontrolledDraft(DocNode const& node) {
+    if (node.kind == "select" && node.flag("multiple")) {
+        return Value{ValueList{}};
+    }
+    return node.kind == "checkbox" ? Value{false} : Value{};
+}
 
 }  // namespace
 
@@ -718,8 +723,8 @@ void ScreenCore::wireElement(ElementState& element) {
                     }
                 });
             });
-        } else if (kind == "checkbox") {
-            element.draft.set(uncontrolledDraft(kind));
+        } else {
+            element.draft.set(uncontrolledDraft(node));
         }
     }
     if (kind == "select") {
@@ -738,8 +743,19 @@ void ScreenCore::wireElement(ElementState& element) {
                     if (items == nullptr) {
                         return;
                     }
-                    bool const kept = std::ranges::any_of(
-                        *items, [&](Value const& option) { return optionKey(option) == selected; });
+                    auto const offered = [&](Value const& key) {
+                        return std::ranges::any_of(*items,
+                                                   [&](Value const& option) { return optionKey(option) == key; });
+                    };
+                    if (ValueList const* const chosen = selected.asList()) {
+                        ValueList left;
+                        std::ranges::copy_if(*chosen, std::back_inserter(left), offered);
+                        if (left.size() != chosen->size()) {
+                            element.draft.set(Value{std::move(left)});
+                        }
+                        return;
+                    }
+                    bool const kept = offered(selected);
                     if (!kept) {
                         // Not a write of its own: it is the user's when the change that took the option away was.
                         element.draft.set(Value{});
@@ -1242,6 +1258,19 @@ Value ScreenCore::elementValue(ElementState const& element, std::string_view nam
     if (name == "selectedOption") {
         Value const selected = elementValue(element, "selected");
         ValueList const* const options = element.rows == nullptr ? nullptr : element.rows->get().asList();
+        if (element.node->flag("multiple")) {
+            // The options of the chosen keys, in the order chosen; a key without one is left out.
+            ValueList chosen;
+            ValueList const* const keys = selected.asList();
+            for (std::size_t at = 0; options != nullptr && keys != nullptr && at < keys->size(); ++at) {
+                auto const option =
+                    std::ranges::find_if(*options, [&](Value const& each) { return optionKey(each) == keys->at(at); });
+                if (option != options->end()) {
+                    chosen.push_back(*option);
+                }
+            }
+            return Value{std::move(chosen)};
+        }
         if (options != nullptr && !selected.isNull()) {
             for (Value const& option : *options) {
                 if (optionKey(option) == selected) {
@@ -1858,7 +1887,7 @@ void ScreenCore::runReset(Command const& command, CommandCtx const& ctx, Done co
         resetStates(owner);
         for (auto const& element : owner.elements) {
             element->draft.set(element->bound != nullptr ? runtime().untracked([&] { return element->bound->get(); })
-                                                         : uncontrolledDraft(element->node->kind));
+                                                         : uncontrolledDraft(*element->node));
             element->committed.set(Value{});
             element->edited.set(false);
             element->unreadable.set(false);

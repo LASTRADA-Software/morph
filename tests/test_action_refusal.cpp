@@ -95,7 +95,7 @@ morph::wire::Envelope serverReply(morph::backend::RemoteServer& server, std::str
     auto future = replied.get_future();
     server.handle(morph::wire::encode(execute),
                   [&replied](std::string reply) { replied.set_value(std::move(reply)); });
-    REQUIRE(future.wait_for(std::chrono::seconds{30}) == std::future_status::ready);
+    REQUIRE(future.wait_for(morph::testing::scaledBudget(std::chrono::seconds{30})) == std::future_status::ready);
     return morph::wire::decode(future.get());
 }
 

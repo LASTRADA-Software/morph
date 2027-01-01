@@ -1454,14 +1454,17 @@ TEST_CASE("tui fields: an image draws its text alternative, then its regions onc
     CHECK(rows.at(1) == "  [Stamp]");
     CHECK(rows.at(2) == " *[b]");
 
-    // The cursor starts on the first region; Down moves it; Enter and Space report the region it is on.
+    // The cursor starts on the selected region; the arrows, Home and End move it; Enter and Space report the region it
+    // is on.
     harness.focus(*image);
-    CHECK(harness.draw().at(1) == "> [Stamp]");
+    CHECK(harness.draw().at(2) == ">*[b]");
     static_cast<void>(harness.key(KeyCode::Enter));
-    static_cast<void>(harness.key(KeyCode::Down));
-    static_cast<void>(harness.key(KeyCode::Enter));
-    CHECK(events == std::vector<std::string>{"region a", "region b"});
     static_cast<void>(harness.key(KeyCode::Up));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(events == std::vector<std::string>{"region b", "region a"});
+    static_cast<void>(harness.key(KeyCode::End));
+    CHECK(harness.draw().at(2) == ">*[b]");
+    static_cast<void>(harness.key(KeyCode::Home));
     CHECK(harness.draw().at(1) == "> [Stamp]");
 
     // A press on a region's row reports it; one on the first row hits none.

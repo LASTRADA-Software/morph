@@ -172,3 +172,134 @@ TEST_CASE("custom node: a backend that loads nothing shows the fallback with the
     CHECK_FALSE(h.backend.find("Custom", "component", "Picker").has_value());
     CHECK(h.text("fallback") == "Orders");
 }
+
+namespace {
+
+/// A host component with a file, drawn data and the same data as `json`, in a box of @p sizing.
+std::string plateMap(std::string const& sizing) {
+    return R"({
+  "vocab": "ui/1", "id": "plates",
+  "state": { "photo": { "init": "file:one" }, "limit": { "init": { "lit": { "num": 25, "den": 2, "dp": 2 } } } },
+  "components": { "PlateMap": {
+      "host": "PlateMap", "version": 1,
+      "props": { "photo": "file", "none": "file", "wells": "data", "exact": "json" },
+      "fallback": { "kind": "image", "file": { "ref": "props.photo" }, "alt": "Plate", "testId": "fallback" } } },
+  "view": { "kind": "column", "children": [
+    { "kind": "custom", "name": "PlateMap",)" +
+           sizing + R"(
+      "props": { "photo": { "ref": "photo" },
+                 "wells": { "obj": { "id": 9007199254740993, "limit": { "ref": "limit" },
+                            "rows": { "list": [ { "obj": { "x": { "ref": "limit" }, "name": "A1" } } ] } } },
+                 "exact": { "list": [ { "ref": "limit" } ] } } },
+    { "kind": "button", "testId": "other", "label": "Other",
+      "onClick": [ { "set": "photo", "value": "file:two" } ] },
+    { "kind": "button", "testId": "clear", "label": "Clear", "onClick": [ { "set": "photo", "value": null } ] } ] } })";
+}
+
+int plateOf(Harness const& h) {
+    std::optional<int> const plate = h.backend.find("Custom", "component", "PlateMap");
+    REQUIRE(plate.has_value());
+    return *plate;
+}
+
+}  // namespace
+
+// Mutations: hand the reference over as text (`prop.photo` is then `file:one`); keep the claim on the first reference
+// (the late answer to it is shown); leave a missing file prop out of the component's props.
+TEST_CASE("custom node: a file prop is fetched, and a component hears each state of it", "[ui][interpreter]") {
+    Harness h;
+    h.backend.loadsComponents({"PlateMap"});
+    auto const screen = h.mount(plateMap(""));
+    h.settle();
+    int const plate = plateOf(h);
+    CHECK(h.backend.prop(plate, "prop.photo") == "Loading");
+    CHECK(h.backend.prop(plate, "prop.none") == "Loading");
+    REQUIRE(h.host.fetches.size() == 1);
+    CHECK(h.host.fetches.front().first == "file:one");
+
+    // Another reference while the first still loads: the answer to the first is not shown.
+    h.backend.click(h.byTestId("Button", "other"));
+    h.settle();
+    REQUIRE(h.host.fetches.size() == 2);
+    CHECK(h.host.fetches.back().first == "file:two");
+    h.host.fetches.front().second(ui::InlineFile{.name = "p", .mediaType = "image/png", .bytes = "FIRST"});
+    h.settle();
+    CHECK(h.backend.prop(plate, "prop.photo") == "Loading");
+    h.host.fetches.back().second(ui::InlineFile{.name = "p", .mediaType = "image/png", .bytes = "TWO"});
+    h.settle();
+    CHECK(h.backend.prop(plate, "prop.photo") == "Ready:image/png:3");
+    CHECK(h.diagnostics.empty());
+
+    h.backend.click(h.byTestId("Button", "clear"));
+    h.settle();
+    CHECK(h.backend.prop(plate, "prop.photo") == "Loading");
+}
+
+// Mutation: drop the failure's reason, or report nothing.
+TEST_CASE("custom node: a file that cannot be fetched reaches the component with the reason", "[ui][interpreter]") {
+    Harness h;
+    h.backend.loadsComponents({"PlateMap"});
+    auto const screen = h.mount(plateMap(""));
+    h.settle();
+    REQUIRE(h.host.fetches.size() == 1);
+    h.host.fetches.front().second(std::unexpected(std::string{"gone"}));
+    h.settle();
+    CHECK(h.backend.prop(plateOf(h), "prop.photo") == "Failed:gone");
+    REQUIRE(h.diagnostics.size() == 1);
+    CHECK(h.diagnostics.front().path == "/view/children/0/props/photo");
+}
+
+// Mutation: fetch the component's files when the fallback is what is shown (two claims, still one fetch), or hand the
+// fallback something else than the reference.
+TEST_CASE("custom node: the fallback of a component with a file prop reads the reference", "[ui][interpreter]") {
+    Harness h;
+    auto const screen = h.mount(plateMap(""));
+    h.settle();
+    REQUIRE(h.host.fetches.size() == 1);
+    h.host.fetches.front().second(ui::InlineFile{.name = "p", .mediaType = "image/png", .bytes = "PNG"});
+    h.settle();
+    CHECK(h.backend.prop(h.byTestId("Image", "fallback"), "source") == "Ready:image/png:3");
+    CHECK(h.diagnostics.empty());
+}
+
+// Mutations: write `data` as `json` (the decimal stays an object); convert only the top level; send an integer
+// through a double (the id above 2^53 changes).
+TEST_CASE("custom node: a data prop has every decimal as a plain number, at any depth", "[ui][interpreter]") {
+    Harness h;
+    h.backend.loadsComponents({"PlateMap"});
+    auto const screen = h.mount(plateMap(""));
+    int const plate = plateOf(h);
+    CHECK(h.backend.prop(plate, "prop.wells") ==
+          R"({"id":9007199254740993,"limit":12.5,"rows":[{"name":"A1","x":12.5}]})");
+    CHECK(h.backend.prop(plate, "prop.exact") == R"([{"num":25,"den":2,"dp":2}])");
+}
+
+// Mutations: give the component no layout (it then keeps its natural size in the column that has the room); stretch it
+// on an axis the node leaves to its content.
+TEST_CASE("custom node: a component fills the axes its node's sizing gives room on", "[ui][interpreter]") {
+    struct Case {
+        char const* sizing;
+        char const* layout;
+    };
+    for (auto const& [sizing, layout] :
+         {Case{.sizing = R"("sizing": { "lit": { "width": { "stretch": 2 }, "height": { "stretch": 1 } } },)",
+               .layout = "stretch(1)/stretch(1)"},
+          Case{.sizing = R"("sizing": { "lit": { "width": { "fixed": 30 }, "height": "content" } },)",
+               .layout = "stretch(1)/content"},
+          Case{.sizing = R"("sizing": { "lit": { "width": "content", "height": { "fixed": 9 } } },)",
+               .layout = "content/stretch(1)"}}) {
+        CAPTURE(sizing);
+        Harness h;
+        h.backend.loadsComponents({"PlateMap"});
+        auto const screen = h.mount(plateMap(sizing));
+        int const plate = plateOf(h);
+        CHECK(h.backend.prop(plate, "layout") == layout);
+    }
+    for (char const* const unsized : {"", R"("a11y": { "name": "Plate map" },)"}) {
+        CAPTURE(unsized);
+        Harness h;
+        h.backend.loadsComponents({"PlateMap"});
+        auto const screen = h.mount(plateMap(unsized));
+        CHECK(h.backend.prop(plateOf(h), "layout") == h.backend.prop(h.byTestId("Button", "other"), "layout"));
+    }
+}

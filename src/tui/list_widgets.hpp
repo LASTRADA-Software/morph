@@ -9,6 +9,7 @@
 #include <functional>
 #include <memory>
 #include <morph/ui/backend.hpp>
+#include <morph/ui/select_list.hpp>
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <string>
@@ -62,6 +63,23 @@ public:
     [[nodiscard]] virtual bool overlayAnchored() const = 0;
     /// The open list is closing; it runs no handler.
     virtual void overlayClosed() = 0;
+    /// What the list is searched for, which it draws on a line of its own above the rows; nullopt for a list without
+    /// a search line. While there is one, Space is a character of the text and only Enter picks.
+    [[nodiscard]] virtual std::optional<std::string> overlaySearch() const { return std::nullopt; }
+    /// Text pasted into the open list. It may end in a handler that destroys the client.
+    virtual void overlayPaste(std::string_view text) { static_cast<void>(text); }
+    /// The wheel moved by one row; false lets the list move its highlight itself.
+    [[nodiscard]] virtual bool overlayWheel(bool down) {
+        static_cast<void>(down);
+        return false;
+    }
+    /// Draws the row at @p index in @p row, a canvas one line high; false lets the list draw its item.
+    [[nodiscard]] virtual bool overlayPaint(std::size_t index, bool highlighted, ::core::tui::Canvas& row) const {
+        static_cast<void>(index);
+        static_cast<void>(highlighted);
+        static_cast<void>(row);
+        return false;
+    }
 };
 
 /// The rows of a dropdown or a menu shown as an overlay list for @p owner: below an anchor (above it when there is
@@ -108,12 +126,14 @@ private:
         int rows = 0;                 ///< The rows it may take; none when there is no room.
     };
     [[nodiscard]] Placement placement(::core::tui::Rect anchor) const;
+    /// The lines above the rows: 1 while the list has a search line.
+    [[nodiscard]] int headRows() const { return _client->overlaySearch() ? 1 : 0; }
 
     WidgetBase* _owner;
     OverlayListClient* _client;
     std::unique_ptr<::core::tui::List> _list;  ///< A View, shown as an overlay while open.
     ::core::tui::Point _at{};                  ///< Where the open list is shown, in screen cells.
-    int _rows = 0;                             ///< How many rows the open list may take where it is shown.
+    int _rows = 0;                             ///< How many lines the open list may take where it is shown.
     std::size_t _top = 0;                      ///< The first row the open list shows, as of the last frame.
     bool _open = false;
     bool _closedByPress = false;
@@ -209,7 +229,13 @@ public:
     void setOnOpen(ui::Action onOpen) override;
     void setCaption(std::string_view label, bool shown) override { showCaption(label, shown); }
     [[nodiscard]] bool wantsFocus() const override { return true; }
-    /// The label of the marked option; empty when none is marked.
+    void setSearch(ui::SelectSearch search) override;
+    void setOnSearch(std::function<void(std::string)> onSearch) override;
+    void setChosenLabels(std::vector<std::string> const& labels) override;
+    void setMultiple(bool multiple) override;
+    void setChosen(std::vector<ui::Key> const& keys) override;
+    void setOnChosen(std::function<void(std::vector<ui::Key>)> onChosen) override;
+    /// What the field shows: the labels of the chosen options; empty when none is chosen.
     [[nodiscard]] std::string probeText() const override;
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;
@@ -217,6 +243,8 @@ public:
     [[nodiscard]] bool pressEnded() override { return _popup.takeClosedByPress(); }
     void closePopup() override { _popup.close(); }
     [[nodiscard]] ::core::tui::Component const* openPopup() const override { return _popup.openList(); }
+    /// What the select lists and has chosen.
+    [[nodiscard]] ui::SelectList const& list() const noexcept { return _list; }
     /// Whether the option list is open.
     [[nodiscard]] bool isOpen() const noexcept { return _popup.isOpen(); }
 
@@ -227,12 +255,18 @@ protected:
 private:
     /// Opens the list; whether it is open and has the focus afterwards. When it is not, this select may be gone.
     bool open();
-    void choose(std::size_t index);
-    /// Gives the list the options and highlights the marked one. Whether the user can open the list
-    /// where it stands.
+    /// Chooses the option of the list's row at @p row. With several to choose, the list stays open. It ends in a
+    /// handler that may destroy this select.
+    void choose(std::size_t row);
+    /// Whether the user can open the list where it stands.
     [[nodiscard]] bool canOpen() const;
-    /// Fills the list with the options, the highlight on the one with key @p highlighted when it is among them.
-    void fillPopup(std::optional<ui::Key> const& highlighted);
+    /// Gives the open or opening list the rows and the highlight of `_list`.
+    void fillPopup();
+    /// Searches for @p text and, for a server's search, reports it: that ends in a handler that may destroy this
+    /// select.
+    void searchFor(std::string text);
+    /// How many cells stand before every option's label for its mark: none in a plain list.
+    [[nodiscard]] int markWidth() const;
     /// The field's first row below its caption, which the list hangs from.
     [[nodiscard]] ::core::tui::Rect anchor() const;
     /// Whether the field was drawn in the last frame, on the screen.
@@ -242,17 +276,20 @@ private:
     /// As wide as the field, or as the widest option and the marker before it.
     [[nodiscard]] int overlayWidth() const override;
     [[nodiscard]] bool overlayAnchored() const override { return fieldDrawn(); }
-    /// Leaves every key to the list: a select has no submenus to step into or out of.
-    [[nodiscard]] std::optional<::core::tui::EventResult> overlayKey(::core::tui::KeyEvent const& /*key*/,
-                                                                     std::size_t /*highlighted*/) override {
-        return std::nullopt;
-    }
-    /// A select keeps nothing per open list.
+    /// A plain list keeps every key. One with headings moves past them, and one with a search line types into it.
+    [[nodiscard]] std::optional<::core::tui::EventResult> overlayKey(::core::tui::KeyEvent const& key,
+                                                                     std::size_t highlighted) override;
+    /// A select keeps nothing per open list: the next opening starts a new search.
     void overlayClosed() override {}
+    [[nodiscard]] std::optional<std::string> overlaySearch() const override;
+    void overlayPaste(std::string_view text) override;
+    [[nodiscard]] bool overlayWheel(bool down) override;
+    [[nodiscard]] bool overlayPaint(std::size_t index, bool highlighted, ::core::tui::Canvas& row) const override;
 
-    std::vector<ui::SelectOption> _options;
-    std::optional<ui::Key> _selected;
+    ui::SelectList _list;
     std::function<void(ui::Key)> _onSelect;
+    std::function<void(std::vector<ui::Key>)> _onChosen;
+    std::function<void(std::string)> _onSearch;
     ui::Action _onOpen;
     /// Last, so the list closes while the rest of the select still stands.
     OverlayList _popup;

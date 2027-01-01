@@ -10,7 +10,9 @@
 #include <core/tui/Theme.hpp>
 #include <functional>
 #include <map>
+#include <memory>
 #include <morph/ui/theme.hpp>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -305,24 +307,46 @@ void BadgeImpl::remove() {
     handler();
 }
 
-void ImageImpl::setSource(ui::ImageSource const& source) { assign(_source, source); }
+void ImageImpl::setSource(ui::ImageSource const& source) {
+    if (source == _source) {
+        return;
+    }
+    // The picture that goes takes what was near on it along, and the one that comes is told of anew.
+    _cursor.setReady(false);
+    assign(_source, source);
+    std::weak_ptr<bool> const alive{_alive};
+    tellNear();
+    if (!alive.expired()) {
+        _cursor.setReady(regionsShown());
+        tellNear();
+    }
+}
 
 void ImageImpl::setAlt(std::string_view alt) { assign(_alt, oneRow(alt)); }
 
 void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
-    // The cursor stays on its region, by id, while that is still there.
-    std::string const under = _cursor < _regions.size() ? _regions.at(_cursor).id : std::string{};
-    _regions = regions;
-    auto const kept = std::ranges::find(_regions, under, &ui::ImageRegion::id);
-    if (!under.empty() && kept != _regions.end()) {
-        _cursor = static_cast<std::size_t>(std::distance(_regions.begin(), kept));
-    } else {
-        _cursor = std::min(_cursor, _regions.empty() ? std::size_t{0} : _regions.size() - 1);
-    }
+    _cursor.setRegions(regions);
     refresh();
+    tellNear();
 }
 
-void ImageImpl::setSelectedRegion(std::string_view regionId) { assign(_selected, regionId); }
+void ImageImpl::setSelectedRegion(std::string_view regionId) {
+    assign(_selected, regionId);
+    _cursor.setSelected(regionId);
+    tellNear();
+}
+
+void ImageImpl::focusMoved(bool focused) {
+    _cursor.setFocused(focused);
+    tellNear();
+}
+
+void ImageImpl::tellNear() {
+    auto const change = _cursor.takeChange();
+    if (auto const handler = _onRegionHover; change && handler) {
+        handler(*change);
+    }
+}
 
 std::string ImageImpl::headline() const {
     switch (_source.state) {
@@ -338,10 +362,9 @@ std::string ImageImpl::headline() const {
     return _alt.empty() ? std::string{"[image]"} : "[image: " + _alt + "]";
 }
 
-std::string ImageImpl::regionRow(std::size_t index) const {
-    ui::ImageRegion const& region = _regions.at(index);
-    std::string const marks =
-        std::string{hasFocus() && index == _cursor ? '>' : ' '} + (region.id == _selected ? '*' : ' ');
+std::string ImageImpl::regionRow(std::size_t index, bool under) const {
+    ui::ImageRegion const& region = _cursor.regions().at(index);
+    std::string const marks = std::string{under ? '>' : ' '} + (region.id == _selected ? '*' : ' ');
     return marks + "[" + (region.label.empty() ? region.id : region.label) + "]";
 }
 
@@ -349,10 +372,10 @@ std::string ImageImpl::regionRow(std::size_t index) const {
     int width = displayWidth(headline());
     int rows = 1;
     if (regionsShown()) {
-        for (std::size_t index = 0; index < _regions.size(); ++index) {
-            width = std::max(width, displayWidth(regionRow(index)));
+        for (std::size_t index = 0; index < _cursor.regions().size(); ++index) {
+            width = std::max(width, displayWidth(regionRow(index, false)));
         }
-        rows += static_cast<int>(_regions.size());
+        rows += static_cast<int>(_cursor.regions().size());
     }
     return {.width = width, .height = rows};
 }
@@ -364,27 +387,43 @@ void ImageImpl::paint(::core::tui::Canvas& canvas) {
     if (!regionsShown()) {
         return;
     }
-    for (std::size_t index = 0; index < _regions.size(); ++index) {
+    std::optional<std::size_t> const current = hasFocus() ? _cursor.current() : std::nullopt;
+    for (std::size_t index = 0; index < _cursor.regions().size(); ++index) {
         ::core::tui::Style style = actionable() ? theme.buttonNormal : theme.buttonDisabled;
-        if (hasFocus() && index == _cursor) {
+        if (index == current) {
             style = theme.buttonFocused;
         }
-        canvas.putString(static_cast<int>(index) + 1, 0, regionRow(index), style);
+        canvas.putString(static_cast<int>(index) + 1, 0, regionRow(index, index == current), style);
     }
 }
 
+namespace {
+
+/// The step a plain key makes through an image's regions, which the terminal lists one a row: up a row is the region
+/// before, whatever its place in the picture.
+std::optional<ui::ImageRegionKey> regionKey(::core::tui::KeyEvent const& key) {
+    if (isPlainKey(key, KeyCode::Up) || isPlainKey(key, KeyCode::Left)) {
+        return ui::ImageRegionKey::Previous;
+    }
+    if (isPlainKey(key, KeyCode::Down) || isPlainKey(key, KeyCode::Right)) {
+        return ui::ImageRegionKey::Next;
+    }
+    if (isPlainKey(key, KeyCode::Home)) {
+        return ui::ImageRegionKey::First;
+    }
+    if (isPlainKey(key, KeyCode::End)) {
+        return ui::ImageRegionKey::Last;
+    }
+    return std::nullopt;
+}
+
+}  // namespace
+
 EventResult ImageImpl::key(::core::tui::KeyEvent const& key) {
-    if (regionsShown() && !_regions.empty()) {
-        if (isPlainKey(key, KeyCode::Up) && _cursor > 0) {
-            --_cursor;
-            refresh();
-            return EventResult::Handled;
-        }
-        if (isPlainKey(key, KeyCode::Down) && _cursor + 1 < _regions.size()) {
-            ++_cursor;
-            refresh();
-            return EventResult::Handled;
-        }
+    if (auto const named = regionKey(key); named && _cursor.step(*named)) {
+        refresh();
+        tellNear();
+        return EventResult::Handled;
     }
     if (isActivation(key) && wantsFocus()) {
         activate();
@@ -399,10 +438,8 @@ void ImageImpl::activate() {
     if (!actionable() || !regionsShown()) {
         return;
     }
-    if (!_regions.empty()) {
-        if (_onRegion) {
-            report(_cursor);
-        }
+    if (std::optional<std::size_t> const current = _cursor.current()) {
+        press(*current);
         return;
     }
     auto const handler = _onClick;
@@ -416,11 +453,8 @@ void ImageImpl::click(::core::tui::Point cell) {
     if (!actionable() || !regionsShown()) {
         return;
     }
-    if (cell.y >= 1 && static_cast<std::size_t>(cell.y) <= _regions.size()) {
-        _cursor = static_cast<std::size_t>(cell.y) - 1;
-        if (_onRegion) {
-            report(_cursor);
-        }
+    if (cell.y >= 1 && static_cast<std::size_t>(cell.y) <= _cursor.regions().size()) {
+        press(static_cast<std::size_t>(cell.y) - 1);
         return;
     }
     if (cell.y != 0 || cell.x >= displayWidth(headline())) {
@@ -432,10 +466,17 @@ void ImageImpl::click(::core::tui::Point cell) {
     }
 }
 
-void ImageImpl::report(std::size_t index) {
-    auto const handler = _onRegion;
-    if (handler) {
-        handler(_regions.at(index).id);
+void ImageImpl::press(std::size_t index) {
+    _cursor.setCurrent(index);
+    refresh();
+    std::weak_ptr<bool> const alive{_alive};
+    std::string const regionId = _cursor.regions().at(index).id;
+    tellNear();
+    if (alive.expired()) {
+        return;
+    }
+    if (auto const handler = _onRegion) {
+        handler(regionId);
     }
 }
 

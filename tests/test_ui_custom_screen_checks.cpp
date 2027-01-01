@@ -291,7 +291,9 @@ TEST_CASE("checks: every command-list key of the element table is classified", "
             for (morph::ui::detail::KeySpec const& key : spec->keys) {
                 bool const commands = key.shape == Shape::Commands || key.shape == Shape::CommandRecord;
                 INFO("`" << kind << "` `" << key.key << "`");
-                CHECK(commands == key.event.has_value());
+                // The pointer passing over a region is no press, so the base rule reads it as unattended.
+                bool const passing = kind == "image" && key.key == "onRegionHover";
+                CHECK((commands && !passing) == key.event.has_value());
                 commandKeys += commands ? 1 : 0;
             }
         }

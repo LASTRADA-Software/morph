@@ -531,7 +531,7 @@ struct Component {
     std::string host;
     /// @brief The host component's version.
     std::int64_t version = 0;
-    /// @brief The props and their prop types (`string`, `bool`, `int`, `exact`, `number`, `json`).
+    /// @brief The props and their prop types (`string`, `bool`, `int`, `exact`, `number`, `json`, `data`, `file`).
     std::map<std::string, std::string, std::less<>> props;
     /// @brief The events and their payload types.
     std::map<std::string, Type, std::less<>> events;

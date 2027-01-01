@@ -339,7 +339,8 @@ after that run.
 - **Inputs.** A text input, date-time input, slider or colour input whose `value` is bound (a checkbox's `checked`,
   a select's `selected`) is controlled: its draft follows the bound value while the user has not edited
   it, and keeps the user's edit until the bound value equals it. An input whose value is not bound keeps
-  its own `committed` value. A text input's values are text. A select's pick hands the document the picked
+  its own `committed` value. A text input's values are text. A select with `multiple` hands the document the list of
+  chosen values, where a value chosen before stays as it was written. A select's pick hands the document the picked
   option's own value (its `key`, `id` or `value`) as `selected` and `event`, whatever its kind: the view tree's key
   holds only an integer or a string, so a boolean or a decimal is found again among the options.
 - **Tables.** A table's `selection` is controlled as a select's `selected` is: any expression but a literal
@@ -936,10 +937,16 @@ keeps its operands' 0 places and still fills 0.29 of a bar.
 - **`custom`** lowers to `ui::custom` with every prop its component declares, a missing one as its type's empty
   value, and the component's host `version` as `minVersion`. `string` crosses as its formatted text, `int` and `exact` as
   plain decimal text (an exact value with its declared places, a quantity with its unit), `json` as its JSON text,
-  `bool` as a bool and `number` as a double. An event runs the node's `on.<event>` commands with its payload read as
+  `bool` as a bool and `number` as a double. `data` crosses as JSON text with every decimal, at any depth, a plain JSON
+  number and every quantity `{"value": number, "unit": text}`: it is for drawing, and `json` keeps the exact
+  `{num, den, dp}`. The conversion is the prop's alone; a reply with a fraction that is not exact is still refused.
+  `file` is a file reference: the interpreter fetches it as an `image` fetches its `file`, with the same sharing of a
+  reference, the same limits and the same diagnostics, only while a loaded component is given it, and the component gets
+  the `ImageSource`, `Loading` while the reference is `null`. An event runs the node's `on.<event>` commands with its payload read as
   the declared type: `i:<int>`, `s:<text>`, or JSON text. The fallback is lowered too, with `props` bound, for a
   backend that loads nothing. When the node gives a common key (`visible`, `sizing`, `tooltip`, `keys`, ...), a column
-  around the component carries it.
+  around the component carries it. On an axis the node's `sizing` gives room on (any but content), the component
+  stretches over the column, so it fills the box; on the other it keeps its natural size.
 - **A grid of a form.** A `table` with `form` and `field` lowers to `ui::makeFormGrid` over the form element's
   session and the named collection, made when the table is first lowered and kept in the table's element, so every
   mount of the table shows the same grid, its focus, its open editor, its layout, its sort and its filters. Its
@@ -1052,7 +1059,7 @@ covers cells only while the mount draws it, as a grid of a form's does ([view_tr
 - **A form field's component.** A top-level field whose overlay names a `component` is drawn by it: the
   form's view is given a `forms::Overrides::byField` per such field, whose render builds the `custom` node
   `lowerCustom` would, with the field's built-in control as the fallback. The form fills the props it knows:
-  `value` (the field's wire value, its JSON text for a `json` prop, `null` while blank or invalid), `errors`
+  `value` (the field's wire value, its JSON text for a `json` prop, that JSON as `dataJson` writes it for a `data` prop, `null` while blank or invalid), `errors`
   (the messages, as a JSON list), `readonly`, `required` and `label`; the overlay's `props` give the rest,
   evaluated in the form's scope. A `change` payload is read as the `value` prop's type and written with
   `FieldState::edit`, a user's edit; one that does not decode, or does not fit the field (an object field takes
@@ -1473,7 +1480,8 @@ subtree are left out; past 20,000 visible rows the rest are left out and reporte
   text or a list of 0 to 255, the source is `Failed` and the problem reported once.
 
 `alt`, `scale`, `regions` and `selectedRegion` are bound as any property is. `onRegion` runs its commands with `event`
-the region's `id`, and `onClick` with `event` `null`. An image is not an element: it has no element values and no
+the region's `id`, `onRegionHover` with the `id` of the region that came near or `null`, and `onClick` with `event`
+`null`. `onRegionHover` is no press, so a custom screen's commands under it are judged as unattended. An image is not an element: it has no element values and no
 state.
 
 ### Document pages and locale scopes

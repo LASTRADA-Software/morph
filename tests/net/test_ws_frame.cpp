@@ -6,6 +6,7 @@
 
 #include <array>
 #include <catch2/catch_test_macros.hpp>
+#include <csignal>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -690,7 +691,12 @@ TEST_CASE("encodeWsFrame: a forked child does not repeat its parent's mask keys"
             std::string const key = maskKeyOf(encodeWsFrame(WsOpcode::kText, "x", /*mask=*/true));
             written = written && ::write(fds[1], key.data(), key.size()) == static_cast<ssize_t>(key.size());
         }
-        ::_exit(written ? 0 : 1);
+        if (written) {
+            // Killed rather than exited: a leak checker would report what only the parent's other threads refer to, as
+            // the child has none of them, and turn a good run into a failing exit code.
+            static_cast<void>(::kill(::getpid(), SIGKILL));
+        }
+        ::_exit(1);
     }
     ::close(fds[1]);
     std::string childKeys;
@@ -702,7 +708,8 @@ TEST_CASE("encodeWsFrame: a forked child does not repeat its parent's mask keys"
     ::close(fds[0]);
     int status = 0;
     REQUIRE(::waitpid(child, &status, 0) == child);
-    REQUIRE(status == 0);
+    REQUIRE(WIFSIGNALED(status));
+    REQUIRE(WTERMSIG(status) == SIGKILL);
     REQUIRE(childKeys.size() == kKeys * 4);
 
     std::set<std::string> seen;

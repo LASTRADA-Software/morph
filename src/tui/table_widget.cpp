@@ -70,37 +70,6 @@ constexpr std::string_view kStatusGap = "  ";
 /// Whether @p key is the special key @p code, not a typed character whose codepoint has the same value.
 bool isKey(::core::tui::KeyEvent const& key, KeyCode code) noexcept { return key.codepoint == 0 && key.key == code; }
 
-/// A codepoint as UTF-8. The character a key types. A terminal may report a letter key as the small
-/// letter and Shift or Caps Lock beside it: either of them alone, not both, makes it the capital.
-char32_t typedCodepoint(::core::tui::KeyEvent const& key) {
-    bool const shift = (key.modifiers & ::core::tui::Modifier::Shift) != ::core::tui::Modifier::None;
-    bool const caps = (key.modifiers & ::core::tui::Modifier::CapsLock) != ::core::tui::Modifier::None;
-    if (shift != caps && key.codepoint >= U'a' && key.codepoint <= U'z') {
-        return key.codepoint - U'a' + U'A';
-    }
-    return key.codepoint;
-}
-
-std::string utf8Of(char32_t codepoint) {
-    std::string out;
-    if (codepoint < 0x80) {
-        out += static_cast<char>(codepoint);
-    } else if (codepoint < 0x800) {
-        out += static_cast<char>(0xC0 | (codepoint >> 6));
-        out += static_cast<char>(0x80 | (codepoint & 0x3F));
-    } else if (codepoint < 0x10000) {
-        out += static_cast<char>(0xE0 | (codepoint >> 12));
-        out += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (codepoint & 0x3F));
-    } else {
-        out += static_cast<char>(0xF0 | (codepoint >> 18));
-        out += static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F));
-        out += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
-        out += static_cast<char>(0x80 | (codepoint & 0x3F));
-    }
-    return out;
-}
-
 /// The lines a row takes: its natural height, and a line even when it has nothing to show.
 int rowHeight(WidgetBase const& row) { return std::max(1, row.naturalSize().height); }
 

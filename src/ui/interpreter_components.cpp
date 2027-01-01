@@ -445,9 +445,52 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
 
 [[nodiscard]] std::string stringOf(Value const& value, FormatContext const& format) { return textOf(value, format); }
 
+namespace {
+
+/// @brief A value in JSON form with every exact number a plain one.
+/// @param value The value.
+/// @return The JSON value.
+// NOLINTNEXTLINE(misc-no-recursion): a list or a record is written element by element, as deep as the value nests.
+[[nodiscard]] Json plainJson(Value const& value) {
+    Json out;
+    if (Decimal const* const decimal = value.asDecimal()) {
+        out.data = realOf(decimal->value);
+    } else if (Quantity const* const quantity = value.asQuantity()) {
+        Json::object_t object;
+        object.insert({"value", Json(realOf(quantity->value))});
+        object.insert({"unit", Json(quantity->unit)});
+        out.data = std::move(object);
+    } else if (ValueList const* const items = value.asList()) {
+        Json::array_t array;
+        array.reserve(items->size());
+        for (Value const& item : *items) {
+            array.push_back(plainJson(item));
+        }
+        out.data = std::move(array);
+    } else if (ValueRecord const* const fields = value.asRecord()) {
+        Json::object_t object;
+        for (auto const& [name, field] : *fields) {
+            object.insert({name, plainJson(field)});
+        }
+        out.data = std::move(object);
+    } else {
+        out = valueToJson(value);
+    }
+    return out;
+}
+
+}  // namespace
+
+[[nodiscard]] std::string dataJson(Value const& value) {
+    return ::morph::json::write(plainJson(value)).value_or(std::string{"null"});
+}
+
 [[nodiscard]] std::string componentText(Value const& value, std::string_view type, FormatContext const& format) {
     if (type == "json") {
         return canonicalJson(value);
+    }
+    if (type == "data") {
+        return dataJson(value);
     }
     if (type == "int" || type == "exact") {
         if (std::int64_t const* const whole = value.asInt()) {
@@ -780,7 +823,14 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
         for (Value const& option : *items) {
             Value const key = optionKey(option);
             Value const* const label = option.field("label");
-            out.push_back(SelectOption{.key = keyOf(key), .label = textOf(label != nullptr ? *label : key, format)});
+            auto const text = [&](std::string_view name) {
+                Value const* const member = option.field(name);
+                return member == nullptr || member->isNull() ? std::string{} : textOf(*member, format);
+            };
+            out.push_back(SelectOption{.key = keyOf(key),
+                                       .label = textOf(label != nullptr ? *label : key, format),
+                                       .group = text("group"),
+                                       .detail = text("detail")});
         }
     }
     return out;
@@ -795,6 +845,33 @@ void ScreenCore::runUpload(Command const& command, CommandCtx const& ctx, Value 
         }
     }
     return valueOfKey(key);
+}
+
+[[nodiscard]] std::vector<Key> chosenKeys(Value const& selected) {
+    std::vector<Key> keys;
+    if (ValueList const* const items = selected.asList()) {
+        for (Value const& item : *items) {
+            if (Key key = keyOf(item); !std::ranges::contains(keys, key)) {
+                keys.push_back(std::move(key));
+            }
+        }
+    } else if (!selected.isNull()) {
+        keys.push_back(keyOf(selected));
+    }
+    return keys;
+}
+
+[[nodiscard]] Value chosenValues(Value const& options, std::vector<Key> const& keys, Value const& selected) {
+    ValueList values;
+    values.reserve(keys.size());
+    for (Key const& key : keys) {
+        ValueList const* const before = selected.asList();
+        auto const held = before == nullptr
+                              ? ValueList::const_iterator{}
+                              : std::ranges::find_if(*before, [&](Value const& value) { return keyOf(value) == key; });
+        values.push_back(before != nullptr && held != before->end() ? *held : optionValue(options, key));
+    }
+    return Value{std::move(values)};
 }
 
 [[nodiscard]] LayoutHints layoutHintsOf(Node const& node) {

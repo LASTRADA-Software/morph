@@ -849,7 +849,8 @@ private:
         if constexpr (std::is_same_v<Spec, Badge>) {
             return static_cast<bool>(spec.onRemove);
         } else if constexpr (std::is_same_v<Spec, Image>) {
-            return static_cast<bool>(spec.onRegion) || static_cast<bool>(spec.onClick);
+            return static_cast<bool>(spec.onRegion) || static_cast<bool>(spec.onRegionHover) ||
+                   static_cast<bool>(spec.onClick);
         } else {
             return std::disjunction_v<
                 std::is_same<Spec, TextInput>, std::is_same<Spec, Button>, std::is_same<Spec, Checkbox>,

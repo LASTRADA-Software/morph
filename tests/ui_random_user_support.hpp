@@ -671,7 +671,20 @@ private:
                             : std::optional{time::Timestamp{time::DateTime{
                                   std::chrono::sys_time<std::chrono::milliseconds>{std::chrono::hours{hours}}}}});
         } else if (kind == "Image") {
-            backend.pressImage(widget, static_cast<double>(_dice.below(100)) / 100.0, 0.5);
+            double const across = static_cast<double>(_dice.below(100)) / 100.0;
+            switch (_dice.below(3)) {
+                case 0:
+                    backend.pressImage(widget, across, 0.5);
+                    break;
+                case 1:
+                    backend.hoverImage(widget, _dice.once(4) ? std::nullopt : std::optional{std::pair{across, 0.5}});
+                    break;
+                default: {
+                    static constexpr std::array<std::string_view, 8> kKeys{"Left", "Right", "Up",    "Down",
+                                                                           "Home", "End",   "Enter", "Space"};
+                    backend.pressImageKey(widget, kKeys.at(_dice.below(kKeys.size())));
+                }
+            }
         } else if (kind == "Splitter") {
             backend.resize(widget, {static_cast<int>(100 + _dice.below(200)), 200});
         } else if (kind == "DropZone") {
@@ -712,6 +725,10 @@ private:
         RecordingBackend& backend = _harness.backend;
         if (_dice.once(5)) {
             backend.open(widget);
+            return;
+        }
+        if (!backend.prop(widget, "search").empty() && _dice.once(3)) {
+            backend.search(widget, text());
             return;
         }
         // The options are listed as `<key>:<label>,…`; most choices are of one the select has.

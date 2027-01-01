@@ -29,6 +29,7 @@
 #include "control_shape.hpp"
 #include "input_emphasis.hpp"
 #include "page_layout.hpp"
+#include "select_search.hpp"
 #include "text_align.hpp"
 #include "value.hpp"
 
@@ -864,13 +865,20 @@ struct SelectOption {
     Key key;
     /// @brief The caption.
     std::string label;
+    /// @brief The heading a dropdown gathers it under; empty for none. The other styles draw no headings.
+    // NOLINTNEXTLINE(readability-redundant-member-init): a designated initializer may leave it out
+    std::string group{};
+    /// @brief Muted text a dropdown draws at the end of its row, such as a sample value, and searches as it does the
+    ///        label; empty for none. The other styles do not draw it.
+    // NOLINTNEXTLINE(readability-redundant-member-init): a designated initializer may leave it out
+    std::string detail{};
 
     /// @brief Memberwise equality.
-    /// @return Whether key and label match.
+    /// @return Whether all members match.
     bool operator==(SelectOption const&) const = default;
 };
 
-/// @brief A choice of one option.
+/// @brief A choice of one option, or with `multiple` of several.
 struct Select {
     /// @brief The options, in order.
     Prop<std::vector<SelectOption>> options;
@@ -878,6 +886,21 @@ struct Select {
     Prop<std::optional<Key>> selected;
     /// @brief Called with the key the user chose.
     std::function<void(Key)> onSelect;
+    /// @brief Whether several options can be chosen, with `chosen` and `onChosen` in place of `selected` and
+    ///        `onSelect`; only for a dropdown, and set once.
+    bool multiple = false;
+    /// @brief The chosen keys in the order chosen, with `multiple`. One outside `options` stays chosen and is not
+    ///        shown.
+    Prop<std::vector<Key>> chosen;
+    /// @brief Called, with `multiple`, with every chosen key after the user added one at the end or took one out.
+    std::function<void(std::vector<Key>)> onChosen;
+    /// @brief Whether the open list has a search line, and who filters; only for a dropdown, and set once.
+    SelectSearch search = SelectSearch::None;
+    /// @brief Called with the search text after each edit of it, with `SelectSearch::Server`.
+    std::function<void(std::string)> onSearch;
+    /// @brief The texts shown for chosen keys that the options of a `SelectSearch::Server` lack, in the order of
+    ///        `chosen`, or one for `selected`.
+    Prop<std::vector<std::string>> chosenLabels;
     /// @brief Called when the user opens the dropdown, whether or not it has options to show; a radio group is never
     ///        opened. A hint, such as retrying a fetch of the options that failed: a backend may not report it.
     Action onOpen;
@@ -2139,12 +2162,16 @@ struct Image {
     ImageFit fit = ImageFit::Contain;
     /// @brief Multiplies the size `Width` or `None` gives; 1 leaves it.
     Prop<double> scale{1.0};
-    /// @brief The clickable regions, in list order, which is also the focus order.
+    /// @brief The clickable regions, in list order, which is also the order Left and Right go through them.
     Prop<std::vector<ImageRegion>> regions;
     /// @brief The id of the region drawn highlighted; empty for none.
     Prop<std::string> selectedRegion;
     /// @brief Called with the id of the region the user pressed, or activated from the keyboard.
     std::function<void(std::string)> onRegion;
+    /// @brief Called with the id of the region the pointer or the keyboard came to, and with nothing once neither is
+    /// on
+    ///        one; on the owner's next turn. A hint, as every hover is: nothing may depend on it.
+    std::function<void(std::optional<std::string>)> onRegionHover;
     /// @brief Called for a press that hits no region.
     Action onClick;
     /// @brief Visibility, enablement, layout, drag-and-drop.
@@ -2628,9 +2655,9 @@ struct Page {
 struct CustomProp {
     /// @brief The prop's name, as the component declares it.
     std::string name;
-    /// @brief Its value: text for `string`, `int`, `exact` and `json`, which cross as text so that no value loses
-    ///        precision; a `bool`; or a `number`.
-    std::variant<Prop<std::string>, Prop<bool>, Prop<double>> value;
+    /// @brief Its value: text for `string`, `int`, `exact`, `json` and `data`; a `bool`; a `number`; or the state and
+    ///        bytes of a `file`.
+    std::variant<Prop<std::string>, Prop<bool>, Prop<double>, Prop<ImageSource>> value;
 };
 
 /// @brief A component the backend may load (spec 5 §10), with the built-in nodes shown when it does not.
@@ -2649,6 +2676,9 @@ struct Custom {
     std::vector<CustomProp> props;
     /// @brief The lowest version of a host component that will do.
     int minVersion = 0;
+    /// @brief The room a loaded component takes: it fills its box on an axis that is not content, and keeps its
+    ///        natural size on one that is. The fallback does not read it: its own `Common` lays it out.
+    LayoutHints layout{};
     /// @brief Called with an event a loaded component raises: its name and its payload as the backend reports it.
     std::function<void(std::string event, std::string payload)> onEvent;
 };

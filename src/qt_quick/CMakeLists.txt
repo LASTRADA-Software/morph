@@ -59,6 +59,7 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphTextArea.qml
         qml/MorphCheckbox.qml
         qml/MorphSelect.qml
+        qml/MorphSelectPicker.qml
         qml/MorphMenu.qml
         qml/MorphDashedOutline.qml
         qml/MorphPopupBackground.qml
@@ -104,6 +105,7 @@ qt_add_qml_module(morph_qt_quick_qml
         qml/MorphSplitter.qml
         qml/MorphSplitterHandle.qml
         qml/MorphCollapsible.qml
+        qml/MorphCustom.qml
         qml/MorphSectionHeader.qml
         qml/MorphDropZone.qml
         qml/MorphPage.qml

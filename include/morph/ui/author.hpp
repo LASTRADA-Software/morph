@@ -45,6 +45,7 @@
 #include "button_style.hpp"
 #include "control_shape.hpp"
 #include "input_emphasis.hpp"
+#include "select_search.hpp"
 #include "text_align.hpp"
 
 /// @file
@@ -2760,7 +2761,9 @@ enum class PropType : std::uint8_t {
     Int,     ///< An integer, as text.
     Exact,   ///< An exact decimal or quantity, as text.
     Number,  ///< A double, for charts.
-    Json,    ///< Structured data, exact values inside it as text.
+    Json,    ///< Structured data as JSON text, an exact value inside it as `{num, den, dp}`.
+    Data,    ///< Structured data as JSON text, an exact value inside it as a plain JSON number, for drawing.
+    File,    ///< A file reference, fetched as an `image` fetches its own: the component gets its state and its URL.
 };
 
 /// @brief A custom or host component (spec 5 §10).
@@ -3203,7 +3206,8 @@ public:
     /// @param options The component.
     /// @return The reference `custom` nodes name.
     ComponentRef component(std::string const& name, ComponentOptions const& options) {
-        static constexpr std::array<char const*, 6> kPropTypes = {"string", "bool", "int", "exact", "number", "json"};
+        static constexpr std::array<char const*, 8> kPropTypes = {"string", "bool", "int",  "exact",
+                                                                  "number", "json", "data", "file"};
         Json decl = Json::object_t{};
         if (!options.qml.empty()) {
             detail::put(decl, "qml", options.qml);
@@ -4052,9 +4056,11 @@ enum class OnStale : std::uint8_t {
 
 /// @brief Options of `select`.
 struct SelectOptions {
-    /// @brief The options: a list of `{key, label}` records.
+    /// @brief The options: a list of `{key, label}` records, each maybe with the heading it is gathered under,
+    /// `group`,
+    ///        and muted text at the end of its row, `detail`.
     AnyHandle options;
-    /// @brief The selected key.
+    /// @brief The selected key; with `multiple` the list of chosen keys, in the order chosen.
     AnyHandle selected;
     /// @brief The label: the accessible name.
     AnyHandle label;
@@ -4066,6 +4072,15 @@ struct SelectOptions {
     Commands onChoose;
     /// @brief Commands run on a change.
     Commands onChange;
+    /// @brief Whether several options can be chosen; `event` and `selected` are then lists. Only for a dropdown.
+    bool multiple = false;
+    /// @brief Whether the open list has a search line, and who filters. Only for a dropdown.
+    SelectSearch search = SelectSearch::None;
+    /// @brief The text shown for a chosen key the options lack, with `SelectSearch::Server`; with `multiple` a list of
+    ///        texts in the order of `selected`.
+    AnyHandle selectedLabel;
+    /// @brief Commands run after each edit of the search text, with `event` the text; for `SelectSearch::Server`.
+    Commands onSearch;
 };
 
 /// @brief A `select` node.
@@ -4076,7 +4091,15 @@ struct SelectOptions {
     node.put("options", options.options)
         .put("selected", options.selected)
         .put("label", options.label)
-        .put("style", options.style);
+        .put("style", options.style)
+        .put("selectedLabel", options.selectedLabel)
+        .put("onSearch", options.onSearch);
+    if (options.multiple) {
+        node.raw("multiple", true);
+    }
+    if (options.search != SelectSearch::None) {
+        node.text("search", options.search == SelectSearch::Client ? "client" : "server");
+    }
     if (options.onStale) {
         node.text("onStale", *options.onStale == OnStale::Clear ? "clear" : "keep");
     }
@@ -5298,6 +5321,9 @@ struct ImageOptions {
     AnyHandle selectedRegion;
     /// @brief Commands run when a region is pressed, with its id as `event`.
     Commands onRegion;
+    /// @brief Commands run when the pointer or the keyboard comes to a region, with its id as `event`, and with `null`
+    ///        once neither is on one.
+    Commands onRegionHover;
     /// @brief Commands run when a press hits no region.
     Commands onClick;
 };
@@ -5316,6 +5342,7 @@ struct ImageOptions {
         .put("regions", options.regions)
         .put("selectedRegion", options.selectedRegion)
         .put("onRegion", options.onRegion)
+        .put("onRegionHover", options.onRegionHover)
         .put("onClick", options.onClick)
         .done();
 }

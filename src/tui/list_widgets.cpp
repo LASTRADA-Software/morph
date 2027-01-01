@@ -3,6 +3,7 @@
 #include "tui/list_widgets.hpp"
 
 #include <algorithm>
+#include <array>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
 #include <core/tui/Screen.hpp>
@@ -16,6 +17,7 @@
 #include <utility>
 #include <variant>
 
+#include "tui/chord.hpp"
 #include "tui/drag.hpp"
 
 namespace morph::tui::detail {
@@ -289,8 +291,22 @@ public:
 
     void render(::core::tui::Canvas& canvas) override {
         blankCutCells(canvas.buffer(), canvas.area());
-        _host->_top = scrolledTop(*this, {.top = _host->_top, .rows = canvas.height()});
-        paintRows(*this, _host->_top, {.reachable = true, .focused = true}, canvas);
+        int const head = _host->headRows();
+        ::core::tui::Canvas rows = canvas.subcanvas(
+            {.x = 0, .y = head, .width = canvas.width(), .height = std::max(0, canvas.height() - head)});
+        _host->_top = scrolledTop(*this, {.top = _host->_top, .rows = rows.height()});
+        paintRows(*this, _host->_top, {.reachable = true, .focused = true}, rows);
+        for (int line = 0; line < rows.height(); ++line) {
+            std::size_t const index = _host->_top + static_cast<std::size_t>(line);
+            if (index >= size()) {
+                break;
+            }
+            ::core::tui::Canvas row = rows.subcanvas({.x = 0, .y = line, .width = rows.width(), .height = 1});
+            static_cast<void>(_host->_client->overlayPaint(index, index == selectedIndex(), row));
+        }
+        if (auto const searched = _host->_client->overlaySearch()) {
+            paintSearch(*searched, canvas);
+        }
     }
 
     [[nodiscard]] ::core::tui::Size preferredSize() const override {
@@ -312,8 +328,14 @@ public:
         if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
             return pointer(*mouse);
         }
+        if (auto const* paste = std::get_if<::core::tui::PasteEvent>(&event);
+            paste != nullptr && host->_client->overlaySearch()) {
+            host->_client->overlayPaste(paste->text);
+            return EventResult::Handled;
+        }
         if (auto const* key = std::get_if<::core::tui::KeyEvent>(&event)) {
-            if (isActivation(*key)) {
+            bool const typesSpace = typedCodepoint(*key) == U' ' && host->_client->overlaySearch().has_value();
+            if (isActivation(*key) && !typesSpace) {
                 host->_client->overlayPick(selectedIndex());
                 return EventResult::Handled;
             }
@@ -339,11 +361,29 @@ public:
     }
 
 private:
+    // The search line: `/ `, then the end of the text that fits, and the cursor after it.
+    static void paintSearch(std::string_view searched, ::core::tui::Canvas& canvas) {
+        auto const& theme = canvas.theme();
+        canvas.fill({.x = 0, .y = 0, .width = canvas.width(), .height = 1}, ' ', theme.inputFocused);
+        int const start = canvas.putString(0, 0, "/ ", theme.textMuted);
+        std::string_view shown = searched;
+        while (!shown.empty() && displayWidth(shown) > canvas.width() - start - 1) {
+            shown.remove_prefix(1);
+            while (!shown.empty() && (static_cast<unsigned char>(shown.front()) & 0xC0U) == 0x80U) {
+                shown.remove_prefix(1);
+            }
+        }
+        canvas.setCursor(0, start + canvas.putString(0, start, shown, theme.inputFocused));
+    }
+
     // A press here ends a gesture elsewhere whose release never arrived; the release of a left press that started
     // here picks the row under it.
     [[nodiscard]] EventResult pointer(::core::tui::MouseEvent const& mouse) {
         using Type = ::core::tui::MouseEvent::Type;
         if (mouse.type == Type::ScrollUp || mouse.type == Type::ScrollDown) {
+            if (_host->_client->overlayWheel(mouse.type == Type::ScrollDown)) {
+                return EventResult::Handled;
+            }
             if (mouse.type == Type::ScrollUp) {
                 selectPrevious();
             } else {
@@ -362,8 +402,9 @@ private:
         }
         auto const bounds = screenBounds();
         ::core::tui::Point const cell{.x = mouse.x - 1, .y = mouse.y - 1};
-        if (cell.x >= 0 && cell.y >= 0 && cell.x < bounds.width && cell.y < bounds.height) {
-            _host->_client->overlayPick(_host->_top + static_cast<std::size_t>(cell.y));
+        int const head = _host->headRows();
+        if (cell.x >= 0 && cell.y >= head && cell.x < bounds.width && cell.y < bounds.height) {
+            _host->_client->overlayPick(_host->_top + static_cast<std::size_t>(cell.y - head));
         }
         return EventResult::Handled;
     }
@@ -395,7 +436,7 @@ bool OverlayList::open(::core::tui::Rect anchor) {
     }
     _top = 0;
     auto const where = placement(anchor);
-    if (where.rows == 0) {
+    if (where.rows <= headRows()) {
         return false;
     }
     _rows = where.rows;
@@ -439,7 +480,7 @@ void OverlayList::place(::core::tui::Rect anchor, bool fromTop) {
     }
 }
 
-bool OverlayList::usable() const { return _owner->actionable() && _client->overlayAnchored() && _rows > 0; }
+bool OverlayList::usable() const { return _owner->actionable() && _client->overlayAnchored() && _rows > headRows(); }
 
 namespace {
 
@@ -455,7 +496,7 @@ int popupColumn(::core::tui::Rect control, ::core::tui::Rect viewport, int width
 
 OverlayList::Placement OverlayList::placement(::core::tui::Rect anchor) const {
     auto const viewport = _owner->context().screen->viewportArea();
-    int const count = static_cast<int>(_list->items().size());
+    int const count = static_cast<int>(_list->items().size()) + headRows();
     int const below = std::max(0, viewport.y + viewport.height - (anchor.y + anchor.height));
     int const above = std::max(0, anchor.y - viewport.y);
     int const width = _client->overlayWidth();
@@ -564,25 +605,58 @@ void SegmentedSelectImpl::choose(std::size_t index) {
 }
 
 void DropdownSelectImpl::setOptions(std::vector<ui::SelectOption> const& options) {
-    // The open list's highlight stays on its option, wherever the new options have it.
-    std::size_t const highlight = _popup.rows().selectedIndex();
-    std::optional<ui::Key> const highlighted =
-        _popup.isOpen() && highlight < _options.size() ? std::optional{_options.at(highlight).key} : std::nullopt;
-    _options = options;
-    if (_popup.isOpen() && _options.empty()) {
+    if (_popup.isOpen()) {
+        // The open list's highlight stays on its option, wherever the new options have it.
+        _list.highlight(_popup.rows().selectedIndex());
+    }
+    _list.setOptions(options);
+    if (_popup.isOpen() && options.empty() && !overlaySearch()) {
         _popup.close();
     } else if (_popup.isOpen()) {
-        fillPopup(highlighted);
+        fillPopup();
     }
     refresh();
 }
 
 void DropdownSelectImpl::setSelected(std::optional<ui::Key> const& selected) {
-    _selected = selected;
-    if (auto const index = indexOf(_options, _selected); index && _popup.isOpen()) {
-        _popup.rows().setSelectedIndex(*index);
+    _list.setChosen(selected ? std::vector{*selected} : std::vector<ui::Key>{});
+    if (_popup.isOpen() && selected) {
+        auto const& rows = _list.rows();
+        auto const row = std::ranges::find_if(rows, [&](ui::SelectRow const& each) {
+            return !each.heading && _list.options().at(each.option).key == *selected;
+        });
+        if (row != rows.end()) {
+            _list.highlight(static_cast<std::size_t>(std::distance(rows.begin(), row)));
+            fillPopup();
+        }
     }
     refresh();
+}
+
+void DropdownSelectImpl::setSearch(ui::SelectSearch search) {
+    _list.setSearch(search);
+    refresh();
+}
+
+void DropdownSelectImpl::setOnSearch(std::function<void(std::string)> onSearch) { _onSearch = std::move(onSearch); }
+
+void DropdownSelectImpl::setChosenLabels(std::vector<std::string> const& labels) {
+    _list.setChosenLabels(labels);
+    refresh();
+}
+
+void DropdownSelectImpl::setMultiple(bool multiple) {
+    _list.setMultiple(multiple);
+    refresh();
+}
+
+void DropdownSelectImpl::setChosen(std::vector<ui::Key> const& keys) {
+    _list.setChosen(keys);
+    refresh();
+}
+
+void DropdownSelectImpl::setOnChosen(std::function<void(std::vector<ui::Key>)> onChosen) {
+    _onChosen = std::move(onChosen);
 }
 
 void DropdownSelectImpl::setOnSelect(std::function<void(ui::Key)> onSelect) { _onSelect = std::move(onSelect); }
@@ -590,10 +664,12 @@ void DropdownSelectImpl::setOnSelect(std::function<void(ui::Key)> onSelect) { _o
 void DropdownSelectImpl::setOnOpen(ui::Action onOpen) { _onOpen = std::move(onOpen); }
 
 ::core::tui::Size DropdownSelectImpl::controlSize() const {
-    return withCaption({.width = widestLabel(_options) + 4 + marksWidth(), .height = 1});
+    // Several chosen options, and one a server's answer lacks, can be wider than any option.
+    int const shown = std::max(widestLabel(_list.options()), displayWidth(_list.shownText()));
+    return withCaption({.width = shown + 4 + marksWidth(), .height = 1});
 }
 
-std::string DropdownSelectImpl::probeText() const { return labelOf(_options, _selected); }
+std::string DropdownSelectImpl::probeText() const { return _list.shownText(); }
 
 // The list follows the field when it moves (a scroll, a resized terminal): the field is drawn before the overlays.
 void DropdownSelectImpl::paintControl(::core::tui::Canvas& canvas) {
@@ -603,7 +679,7 @@ void DropdownSelectImpl::paintControl(::core::tui::Canvas& canvas) {
         style = hasFocus() || _popup.isOpen() ? &theme.buttonFocused : &theme.buttonNormal;
     }
     auto control = paintCaption(canvas);
-    control.putString(0, 0, "[" + labelOf(_options, _selected) + " ▾]", *style);
+    control.putString(0, 0, "[" + _list.shownText() + " ▾]", *style);
     paintMarks(control);
     if (_popup.isOpen()) {
         _popup.place(anchor());
@@ -635,7 +711,9 @@ bool DropdownSelectImpl::open() {
     if (!canOpen()) {
         return false;
     }
-    if (_options.empty()) {
+    // The server's options answer the last text searched for, and a new opening starts from none.
+    bool const searchedBefore = _list.open() && _list.search() == ui::SelectSearch::Server;
+    if (_list.options().empty() && !overlaySearch()) {
         // Nothing to show; the user still asked, and the handler may fetch what to show next time.
         ui::Action const onOpen = _onOpen;
         if (onOpen) {
@@ -643,23 +721,43 @@ bool DropdownSelectImpl::open() {
         }
         return false;
     }
-    fillPopup(_selected);
-    ui::Action const onOpen = _onOpen;
+    fillPopup();
+    auto const handlers = [onOpen = _onOpen, onSearch = searchedBefore ? _onSearch : nullptr] {
+        // Called from copies, since either may end in the select's destruction.
+        if (onSearch) {
+            onSearch(std::string{});
+        }
+        if (onOpen) {
+            onOpen();
+        }
+    };
     bool const focused = _popup.open(anchor());
-    if (focused && onOpen) {
-        onOpen();
+    if (focused) {
+        handlers();
     }
     return focused;
 }
 
 // Optimistic, like the other choosers: the field shows the choice at once.
-void DropdownSelectImpl::choose(std::size_t index) {
-    if (index >= _options.size() || !actionable() || readOnly()) {
+void DropdownSelectImpl::choose(std::size_t row) {
+    if (!actionable() || readOnly()) {
         _popup.close();
         return;
     }
-    auto picked = _options.at(index).key;
-    _selected = picked;
+    if (!_list.choose(row)) {
+        // A heading, or a list without an option to choose.
+        return;
+    }
+    if (_list.multiple()) {
+        fillPopup();
+        refresh();
+        auto const handler = _onChosen;
+        if (handler) {
+            handler(_list.chosen());
+        }
+        return;
+    }
+    ui::Key picked = _list.chosen().front();
     _popup.close();
     auto const handler = _onSelect;
     if (handler) {
@@ -667,16 +765,169 @@ void DropdownSelectImpl::choose(std::size_t index) {
     }
 }
 
-void DropdownSelectImpl::fillPopup(std::optional<ui::Key> const& highlighted) {
+void DropdownSelectImpl::fillPopup() {
     std::vector<::core::tui::ListItem> rows;
-    rows.reserve(_options.size());
-    for (auto const& option : _options) {
-        rows.push_back(::core::tui::ListItem{.label = option.label});
+    rows.reserve(std::max<std::size_t>(_list.rows().size(), 1));
+    for (auto const& row : _list.rows()) {
+        auto const& option = _list.options().at(row.option);
+        rows.push_back(
+            ::core::tui::ListItem{.label = row.heading ? option.group : option.label, .enabled = !row.heading});
     }
-    replaceRows(_popup.rows(), std::move(rows));
-    if (auto const index = indexOf(_options, highlighted)) {
-        _popup.rows().setSelectedIndex(*index);
+    if (rows.empty()) {
+        // Only a list with a search line opens without an option.
+        rows.push_back(
+            ::core::tui::ListItem{.label = _list.searched().empty() ? "No entries" : "No matches", .enabled = false});
     }
+    _popup.rows().setItems(std::move(rows));
+    if (auto const row = _list.highlighted()) {
+        _popup.rows().setSelectedIndex(*row);
+    }
+}
+
+void DropdownSelectImpl::searchFor(std::string text) {
+    if (!_list.setSearched(std::move(text))) {
+        return;
+    }
+    fillPopup();
+    _popup.place(anchor(), true);
+    refresh();
+    auto const handler = _list.search() == ui::SelectSearch::Server ? _onSearch : nullptr;
+    if (handler) {
+        handler(_list.searched());
+    }
+}
+
+int DropdownSelectImpl::markWidth() const {
+    if (_list.multiple()) {
+        // `[1] `, as wide for every option as for the last one chosen.
+        return static_cast<int>(std::to_string(_list.chosen().size()).size()) + 3;
+    }
+    return _list.rich() ? 2 : 0;
+}
+
+std::optional<EventResult> DropdownSelectImpl::overlayKey(::core::tui::KeyEvent const& key, std::size_t highlighted) {
+    if (!_list.rich()) {
+        return std::nullopt;
+    }
+    static constexpr std::array<std::pair<KeyCode, ui::SelectMove>, 6> kMoves = {
+        {{KeyCode::Up, ui::SelectMove::Up},
+         {KeyCode::Down, ui::SelectMove::Down},
+         {KeyCode::PageUp, ui::SelectMove::PageUp},
+         {KeyCode::PageDown, ui::SelectMove::PageDown},
+         {KeyCode::Home, ui::SelectMove::First},
+         {KeyCode::End, ui::SelectMove::Last}}};
+    auto const* const move =
+        std::ranges::find_if(kMoves, [&key](auto const& entry) { return isKey(key, entry.first); });
+    if (move != kMoves.end() && isPlain(key)) {
+        _list.highlight(highlighted);
+        int const shown = _popup.rows().screenBounds().height - (overlaySearch() ? 1 : 0);
+        _list.move(move->second, static_cast<std::size_t>(std::max(shown, 1)));
+        if (auto const row = _list.highlighted()) {
+            _popup.rows().setSelectedIndex(*row);
+        }
+        refresh();
+        return EventResult::Handled;
+    }
+    auto const searched = overlaySearch();
+    if (!searched) {
+        return std::nullopt;
+    }
+    if (isKey(key, KeyCode::Backspace) && isPlain(key)) {
+        std::string text = *searched;
+        // One code point: its continuation bytes, then its first.
+        while (!text.empty() && (static_cast<unsigned char>(text.back()) & 0xC0U) == 0x80U) {
+            text.pop_back();
+        }
+        if (!text.empty()) {
+            text.pop_back();
+        }
+        searchFor(std::move(text));
+        return EventResult::Handled;
+    }
+    if (matchesChord("Ctrl+U", key)) {
+        searchFor({});
+        return EventResult::Handled;
+    }
+    using ::core::tui::Modifier;
+    bool const chord = (key.modifiers & (Modifier::Ctrl | Modifier::Alt | Modifier::Super)) != Modifier::None;
+    char32_t const typed = typedCodepoint(key);
+    if (!chord && typed >= U' ' && typed != U'\x7f') {
+        searchFor(*searched + utf8Of(typed));
+    }
+    // The search line has the keyboard: a key it has no use for does nothing.
+    return EventResult::Handled;
+}
+
+std::optional<std::string> DropdownSelectImpl::overlaySearch() const {
+    return _list.search() == ui::SelectSearch::None ? std::nullopt : std::optional{_list.searched()};
+}
+
+// A search is one line: what is pasted ends at its first line break.
+void DropdownSelectImpl::overlayPaste(std::string_view text) {
+    searchFor(_list.searched() + std::string{text.substr(0, text.find_first_of("\r\n"))});
+}
+
+bool DropdownSelectImpl::overlayWheel(bool down) {
+    if (!_list.rich()) {
+        return false;
+    }
+    _list.move(down ? ui::SelectMove::Down : ui::SelectMove::Up, 1);
+    if (auto const row = _list.highlighted()) {
+        _popup.rows().setSelectedIndex(*row);
+    }
+    refresh();
+    return true;
+}
+
+// A heading and how many options it has, bold; or an option: its mark, its label, and its detail, muted, against the
+// right edge while the row has room for it. What the search text matches is underlined.
+bool DropdownSelectImpl::overlayPaint(std::size_t index, bool highlighted, ::core::tui::Canvas& row) const {
+    if (!_list.rich() || index >= _list.rows().size()) {
+        return false;
+    }
+    auto const& theme = row.theme();
+    ui::SelectRow const& shown = _list.rows().at(index);
+    ui::SelectOption const& option = _list.options().at(shown.option);
+    ::core::tui::Rect const line{.x = 0, .y = 0, .width = row.width(), .height = 1};
+    if (shown.heading) {
+        row.fill(line, ' ', theme.listItem);
+        ::core::tui::Style heading = theme.listItem;
+        heading.bold = true;
+        row.putString(0, 0, option.group + " (" + std::to_string(shown.count) + ")", heading);
+        return true;
+    }
+    ::core::tui::Style const& style = highlighted ? theme.listItemSelected : theme.listItem;
+    row.fill(line, ' ', style);
+    int column = row.putString(0, 0, highlighted ? "▶ " : "  ", style);
+    std::size_t const place = _list.placeOf(option.key);
+    if (_list.multiple()) {
+        std::string const number = place > 0 ? std::to_string(place) : std::string{};
+        std::string const room(static_cast<std::size_t>(markWidth()) - 3 - number.size(), ' ');
+        row.putString(0, column, "[" + room + number + "]", style);
+    } else if (place > 0) {
+        row.putString(0, column, "✓", style);
+    }
+    column += markWidth();
+    auto const put = [&row](int from, std::string_view text, std::vector<ui::TextMatch> const& matches,
+                            ::core::tui::Style const& plain) {
+        ::core::tui::Style marked = plain;
+        marked.underline = true;
+        std::size_t done = 0;
+        for (ui::TextMatch const& match : matches) {
+            from += row.putString(0, from, text.substr(done, match.begin - done), plain);
+            from += row.putString(0, from, text.substr(match.begin, match.size), marked);
+            done = match.begin + match.size;
+        }
+        return from + row.putString(0, from, text.substr(done), plain);
+    };
+    int const end = put(column, option.label, shown.labelMatches, style);
+    int const detail = displayWidth(option.detail);
+    if (detail > 0 && end + 2 + detail <= row.width()) {
+        ::core::tui::Style muted = theme.textMuted;
+        muted.bg = style.bg;
+        put(row.width() - detail, option.detail, shown.detailMatches, muted);
+    }
+    return true;
 }
 
 // The field draws on its first row below its caption, whatever height it was laid out at.
@@ -688,7 +939,17 @@ void DropdownSelectImpl::fillPopup(std::optional<ui::Key> const& highlighted) {
 }
 
 int DropdownSelectImpl::overlayWidth() const {
-    return std::max(widestLabel(_options) + 2, view().screenBounds().width);
+    int widest = 0;
+    for (ui::SelectOption const& option : _list.options()) {
+        int const detail = displayWidth(option.detail);
+        widest = std::max({widest, 2 + markWidth() + displayWidth(option.label) + (detail > 0 ? 2 + detail : 0),
+                           option.group.empty() ? 0 : displayWidth(option.group) + 8});
+    }
+    if (overlaySearch()) {
+        // Room for a word, and for the line that says nothing was found.
+        widest = std::max(widest, 16);
+    }
+    return std::max(widest, view().screenBounds().width);
 }
 
 bool DropdownSelectImpl::fieldDrawn() const { return view().screen() != nullptr && !view().screenBounds().empty(); }

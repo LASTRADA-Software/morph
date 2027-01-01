@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 
+#include "test_support.hpp"
 #include "ui_service_support.hpp"
 
 namespace screens_test {
@@ -104,11 +105,12 @@ struct Server {
     }
 
     Envelope send(Envelope const& request) {
-        std::promise<std::string> replied;
-        auto reply = replied.get_future();
+        // Shared with the reply, which comes after this call has returned when the wait below gives up.
+        auto const replied = std::make_shared<std::promise<std::string>>();
+        auto reply = replied->get_future();
         server->handle(morph::wire::encode(request),
-                       [&replied](std::string text) { replied.set_value(std::move(text)); });
-        REQUIRE(reply.wait_for(std::chrono::seconds{5}) == std::future_status::ready);
+                       [replied](std::string text) { replied->set_value(std::move(text)); });
+        REQUIRE(reply.wait_for(morph::testing::scaledBudget(std::chrono::seconds{5})) == std::future_status::ready);
         return morph::wire::decode(reply.get());
     }
 
