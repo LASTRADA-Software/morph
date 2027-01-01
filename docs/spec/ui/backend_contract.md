@@ -509,6 +509,13 @@ nothing. Every backend classes its width in units through `ui::widthClassOf(unit
 108 (`kExpandedWidthUnits`), `expanded` otherwise), so the thresholds live in one place: the terminal its viewport's columns, Qt Quick its host
 item's width over `Theme.unitWidth`.
 
+**The height class and the pointer.** `heightClass()` and `pointer()` are what `{"env": "heightClass"}` and
+`{"env": "pointer"}` read, and `setOnSurface(listener)` registers the one listener told of each later change of either,
+as `setOnWidthClass` does. They have defaults, `expanded`, `fine` and no report, for a backend that knows neither. The
+thresholds are `ui::heightClassOf(units)`'s: the terminal gives it twice its rows, Qt Quick the host item's height over
+`Theme.unitWidth`, and nothing while an on-screen keyboard is shown. Qt Quick takes the pointer from the device of the
+last press in the window and reports a change after the release, so that no layout moves under a finger.
+
 ### A slider's value text
 
 A slider holds an integer. Where that integer stands for something else (a position on a fractional range, an index

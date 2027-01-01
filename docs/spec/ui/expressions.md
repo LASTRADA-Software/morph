@@ -45,7 +45,7 @@ clients keeps such documents free of it. The shared corpus is
 | `{"map": e, "as": "x", "to": e}`, `{"filter": e, "as": "x", "where": e}` | `Map`, `Filter` | Comprehensions over a list |
 | `{"runs": e, "as": "x", "by": e}` | `Runs` | The list split into runs of adjacent elements whose `by` values are equal, each a record `{key, count, first, last, items}` |
 | `{"sort": e, "as": "x", "by": e, "order": e}` | `Sort` | The list ordered by the value `by` gives each element; `order` is `"asc"` (also when absent or `null`) or `"desc"` |
-| `{"env": "name"}` | `Env` | `widthClass`, `locale`, `platform`, `online`, `backend`, `context` (see below) |
+| `{"env": "name"}` | `Env` | `widthClass`, `heightClass`, `pointer`, `locale`, `platform`, `online`, `backend`, `context` (see below) |
 | `{"session": "name"}` | `Session` | `principal`, `userName`, `displayName`, `userKey`, `tenant`, `authenticated` |
 | `{"host": "name"}` | `Host` | A value the application registered, `null` when absent |
 
@@ -57,7 +57,15 @@ the first mount and updates it on a resize. The terminal counts its columns, so 
 Quick counts the window's width in `Theme.unitWidth`s. A document's breakpoints therefore sit at the same number of
 its own units on both frontends.
 
-The other five names, as the client sets them:
+`heightClass` is the height of that surface in the same unit: `compact` below 75 units, `medium` below 140, `expanded`
+otherwise (`ui::heightClassOf`). A terminal counts a row as two units, since a cell is about twice as high as it is wide.
+An on-screen keyboard does not change it: what is under the keyboard is still there. `pointer` is `coarse` for a finger and
+`fine` for a mouse or a pen, by the last press, and changes once nothing is pressed any more; before the first press it is
+`coarse` on a device with a touch screen and nothing finer. A terminal is always `fine`. A document uses it for how
+large things are and how far apart, not for which fields it shows: a person who takes a pen after a finger keeps the
+page, with what is typed in it. The client sets both as it sets `widthClass`.
+
+The other names, as the client sets them:
 
 | Name | Value | Source |
 |---|---|---|
@@ -67,8 +75,8 @@ The other five names, as the client sets them:
 | `backend` | `primary`, `local` or `remote` | The client's source: `local` for a linked application run in process, `remote` for a server. A committed backend switch replaces it |
 | `context` | the chosen option's value (a string or an integer), `null` with no scope switcher or before it answers; its load-time type is `any`, since the options are the shell's, so a document uses it where a string or an integer is taken | The shell's scope switcher ([`shell_parts.md`](shell_parts.md#the-context)). It is read like the others and changed only by the `setContext` command |
 
-A `Session` that no client drives (a test, or an application's own) reads `null` for `platform`, `online` and
-`backend` until its owner sets them with `setEnvironmentValue`.
+A `Session` that no client drives (a test, or an application's own) reads `null` for `heightClass`, `pointer`, `platform`,
+`online` and `backend` until its owner sets them with `setEnvironmentValue`.
 
 An expression object has one form key and only that form's companion keys (`fn` with `args`; `t`
 with `fallback` and `args`; `map` with `as` and `to`; `filter` with `as` and `where`; `sort` with

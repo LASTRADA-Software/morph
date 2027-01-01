@@ -43,4 +43,12 @@ std::string widthClassOf(double units) {
     }
     return "expanded";
 }
+
+// NOLINTNEXTLINE(modernize-use-string-view): the declaration returns std::string.
+std::string heightClassOf(double units) {
+    if (units < 75.0) {
+        return "compact";
+    }
+    return units < 140.0 ? "medium" : "expanded";
+}
 }  // namespace morph::ui

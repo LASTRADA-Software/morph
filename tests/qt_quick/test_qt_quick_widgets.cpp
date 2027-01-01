@@ -2367,6 +2367,54 @@ TEST_CASE("qt_quick widgets: each named key and modifier maps to Qt's own", "[qt
     CHECK(detail::chordKey("Ctrl++") == QKeyCombination{Qt::ControlModifier, Qt::Key_Plus});
 }
 
+// Mutations: report the pointer at the press (the layout moves under the finger); take a hover for a press.
+TEST_CASE("qt_quick widgets: the pointer is the last press's, told once it is let go", "[qt_quick]") {
+    Scene scene;
+    auto button = scene.backend().createButton(nullptr);
+    scene.settle();
+    std::unique_ptr<QPointingDevice> const screen{QTest::createTouchDevice()};
+    std::vector<std::string> heard;
+    scene.backend().setOnSurface([&] { heard.push_back(scene.backend().pointer()); });
+    QPoint const at{5, 5};
+    scene.click(Scene::itemOf(*button));
+    scene.settle();
+    CHECK(scene.backend().pointer() == "fine");
+    heard.clear();
+    QTest::touchEvent(&scene.window(), screen.get()).press(0, at);
+    scene.settle();
+    CHECK(heard.empty());
+    QTest::touchEvent(&scene.window(), screen.get()).release(0, at);
+    scene.settle();
+    CHECK(heard == std::vector<std::string>{"coarse"});
+    QTest::mouseMove(&scene.window(), at);
+    scene.settle();
+    CHECK(scene.backend().pointer() == "coarse");
+    QTest::mouseClick(&scene.window(), Qt::LeftButton, {}, at);
+    scene.settle();
+    CHECK(heard == std::vector<std::string>{"coarse", "fine"});
+}
+
+// Mutation: class the host by its height in pixels, or by another unit than its width.
+TEST_CASE("qt_quick widgets: the backend's height class follows the host's height in units", "[qt_quick]") {
+    Scene scene;
+    scene.settle();
+    auto* const theme = scene.engine().singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+    REQUIRE(theme != nullptr);
+    double const unit = theme->property("unitWidth").toDouble();
+    REQUIRE(unit > 0);
+    scene.window().resize(800, static_cast<int>(std::ceil(100 * unit)));
+    scene.settle();
+    CHECK(scene.backend().heightClass() == "medium");
+    std::vector<std::string> heard;
+    scene.backend().setOnSurface([&] { heard.push_back(scene.backend().heightClass()); });
+    scene.window().resize(800, static_cast<int>(std::ceil(110 * unit)));
+    scene.settle();
+    CHECK(heard.empty());
+    scene.window().resize(800, static_cast<int>(std::floor(60 * unit)));
+    scene.settle();
+    CHECK(heard == std::vector<std::string>{"compact"});
+}
+
 // Mutation: class the host by its width in pixels (800 px is then `medium`, and the resizes below report other
 // classes), or call the listener at registration (it hears the current class first).
 TEST_CASE("qt_quick widgets: the backend's width class follows the host's width in units", "[qt_quick]") {

@@ -1555,7 +1555,8 @@ template <typename Class>
     return filter<Class>(source, "item", [member](Handle<Class> const& item) { return item.at(member); });
 }
 
-/// @brief A client environment value, `{"env": name}`: `widthClass`, `locale`, `platform`, `online`, `backend`.
+/// @brief A client environment value, `{"env": name}`: `widthClass`, `heightClass`, `pointer`, `locale`, `platform`,
+/// `online`, `backend`.
 /// @param name The name.
 /// @return The read.
 [[nodiscard]] inline AnyHandle env(std::string const& name) { return AnyHandle::raw(detail::single("env", name)); }

@@ -236,6 +236,9 @@ public:
     void setOnWidthClass(std::function<void(std::string const&)> onWidthClass) override {
         _recording.setOnWidthClass(std::move(onWidthClass));
     }
+    [[nodiscard]] std::string heightClass() const override { return _recording.heightClass(); }
+    [[nodiscard]] std::string pointer() const override { return _recording.pointer(); }
+    void setOnSurface(std::function<void()> onSurface) override { _recording.setOnSurface(std::move(onSurface)); }
 
 private:
     void created() const {

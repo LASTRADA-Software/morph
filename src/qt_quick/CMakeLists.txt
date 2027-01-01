@@ -150,6 +150,7 @@ add_library(morph_qt_quick STATIC
     relay.hpp
     scheduler.cpp
     settler.cpp
+    pointer_watch.hpp
     settler.hpp
     spotlight.cpp
     table.cpp

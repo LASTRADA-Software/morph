@@ -303,6 +303,7 @@ public:
             _source->setAsker({});
         }
         _backend->setOnWidthClass({});
+        _backend->setOnSurface({});
         _chatPanel.reset();
         resetTours();
         // The head row's own mount first, since it is built from the Workspace's data and lives in the ShellFrame;
@@ -620,6 +621,16 @@ public:
     /// Writes the backend's width class into the session before the first mount, then each change of it, so every
     /// `{"env": "widthClass"}` in every tab follows the window.
     void followWidthClass() {
+        auto const writeSurface = [this] {
+            _session->setEnvironmentValue("heightClass", ui::Value{_backend->heightClass()});
+            _session->setEnvironmentValue("pointer", ui::Value{_backend->pointer()});
+        };
+        writeSurface();
+        _backend->setOnSurface([this, writeSurface, alive = std::weak_ptr<bool>{_alive}] {
+            if (auto const live = alive.lock(); live != nullptr && *live && _session) {
+                writeSurface();
+            }
+        });
         _session->setEnvironmentValue("widthClass", ui::Value{_backend->widthClass()});
         _backend->setOnWidthClass([this, alive = std::weak_ptr<bool>{_alive}](std::string const& widthClass) {
             if (auto const live = alive.lock(); live != nullptr && *live && _session) {

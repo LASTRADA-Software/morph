@@ -29,6 +29,12 @@ void Backend::setOnWidthClass(std::function<void(std::string const&)> onWidthCla
     _context->setOnWidthClass(std::move(onWidthClass));
 }
 
+std::string Backend::heightClass() const { return _context->heightClass(); }
+
+std::string Backend::pointer() const { return _context->pointer(); }
+
+void Backend::setOnSurface(std::function<void()> onSurface) { _context->setOnSurface(std::move(onSurface)); }
+
 void Backend::setBrowserFilePicker(std::function<void(std::function<void(std::vector<std::string>)> done)> picker) {
     _context->setBrowserFilePicker(std::move(picker));
 }

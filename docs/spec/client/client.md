@@ -177,7 +177,8 @@ next frame build (a sign-in or sign-out); the root is not remounted in place.
 The shell sets `{"env": "widthClass"}` from its view backend: before the first mount it writes
 `backend.widthClass()` into the session (`Session::setEnvironmentValue`), then registers the backend's
 `setOnWidthClass` listener, which writes each change, so every open tab re-evaluates it; the shell clears the
-listener when it goes. The session belongs to the shell, and every screen of the client shares the value.
+listener when it goes. The same goes for `heightClass` and `pointer`, through `setOnSurface`. The session belongs to the
+shell, and every screen of the client shares the values.
 
 Before the first mount the shell also writes `platform` (the platform the binary was built for), `backend`
 (`Source::backendName`: `local` or `remote`) and `online` (`Source::online`), and registers a `Source::onOnline`

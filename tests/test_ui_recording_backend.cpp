@@ -714,6 +714,11 @@ TEST_CASE("a backend that reports no hovering and loads no components keeps the 
 }
 
 TEST_CASE("ui backend: a width in units is compact below 80, medium below 108, expanded from 108", "[ui][backend]") {
+    CHECK(ui::heightClassOf(0) == "compact");
+    CHECK(ui::heightClassOf(74.5) == "compact");
+    CHECK(ui::heightClassOf(75) == "medium");
+    CHECK(ui::heightClassOf(139.5) == "medium");
+    CHECK(ui::heightClassOf(140) == "expanded");
     CHECK(ui::widthClassOf(0) == "compact");
     CHECK(ui::widthClassOf(79.5) == "compact");
     CHECK(ui::widthClassOf(80) == "medium");

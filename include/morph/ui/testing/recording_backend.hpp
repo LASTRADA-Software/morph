@@ -4268,6 +4268,32 @@ public:
         _onWidthClass = std::move(onWidthClass);
     }
 
+    /// @brief The height class it reports: `expanded` until `setSurface`.
+    /// @return The class.
+    [[nodiscard]] std::string heightClass() const override { return _heightClass; }
+
+    /// @brief What it says the user points with: `fine` until `setSurface`.
+    /// @return `fine` or `coarse`.
+    [[nodiscard]] std::string pointer() const override { return _pointer; }
+
+    /// @brief Registers the listener `setSurface` tells of a change; it is not called at once.
+    /// @param onSurface The listener; empty clears it.
+    void setOnSurface(std::function<void()> onSurface) override { _onSurface = std::move(onSurface); }
+
+    /// @brief Changes the height class and the pointer it reports, and tells the listener when one of them changed.
+    /// @param heightClass The class: `compact`, `medium` or `expanded`.
+    /// @param pointer     `fine` or `coarse`.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the height class, then the pointer, as they are named.
+    void setSurface(std::string heightClass, std::string pointer) {
+        bool const changed = heightClass != _heightClass || pointer != _pointer;
+        _heightClass = std::move(heightClass);
+        _pointer = std::move(pointer);
+        // A copy: the listener may replace itself.
+        if (auto const listener = _onSurface; changed && listener) {
+            listener();
+        }
+    }
+
     /// @brief Changes the width class it reports, as a resize would, and tells the listener when the class changed.
     /// @param name The class: `compact`, `medium` or `expanded`.
     void setWidthClass(std::string name) {
@@ -6134,6 +6160,9 @@ private:
     std::unordered_set<std::string> _components;
     std::string _widthClass = "expanded";
     std::function<void(std::string const&)> _onWidthClass;
+    std::string _heightClass = "expanded";
+    std::string _pointer = "fine";
+    std::function<void()> _onSurface;
 };
 
 }  // namespace morph::ui::testing

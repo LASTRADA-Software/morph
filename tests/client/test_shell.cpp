@@ -53,17 +53,37 @@ constexpr std::string_view kWidthScreen = R"({
   "view": { "kind": "text", "testId": "width",
             "text": { "fn": "coalesce", "args": [ { "env": "widthClass" }, "" ] } } })";
 
-/// The bundle of that one screen.
+/// The same, for the height class and the pointer.
+constexpr std::string_view kSurfaceScreen = R"({
+  "vocab": "ui/1", "id": "probe.width",
+  "view": { "kind": "text", "testId": "width",
+            "text": { "fn": "concat", "args": [ { "fn": "coalesce", "args": [ { "env": "heightClass" }, "-" ] }, " ",
+                                                { "fn": "coalesce", "args": [ { "env": "pointer" }, "-" ] } ] } } })";
+
+/// The bundle of one public screen.
+/// @param text The screen.
 /// @return It, or the refusal.
-std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> widthBundle() {
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> oneScreenBundle(std::string_view text) {
     ui::UiRegistry served{ui::ApplicationInfo{.id = "probe", .version = "1"}};
     ui::CatalogEntry entry;
     entry.id = "probe.width";
     entry.isPublic = true;
-    if (auto added = served.addScreen(std::move(entry), std::string{kWidthScreen}); !added) {
+    if (auto added = served.addScreen(std::move(entry), std::string{text}); !added) {
         return std::unexpected(std::move(added.error()));
     }
     return served.build();
+}
+
+/// The bundle of the screen that shows the width class.
+/// @return It, or the refusal.
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> widthBundle() {
+    return oneScreenBundle(kWidthScreen);
+}
+
+/// The bundle of the screen that shows the height class and the pointer.
+/// @return It, or the refusal.
+std::expected<std::shared_ptr<ui::ServedBundle const>, ui::Refusal> surfaceBundle() {
+    return oneScreenBundle(kSurfaceScreen);
 }
 
 /// A screen with a head action, and one without a head.
@@ -779,6 +799,28 @@ TEST_CASE("Client shell: a screen reads the backend's width class, and follows a
         CHECK(shownWidth(backend) == "compact");
         backend.setWidthClass("medium");
         REQUIRE(pumpUntil(context.owner(), [&backend] { return shownWidth(backend) == "medium"; }));
+    }
+    source.close();
+}
+
+// Mutations: drop the shell's first write (the screen reads "- -"), or its `setOnSurface` (it keeps the first values).
+TEST_CASE("Client shell: a screen reads the height class and the pointer, and follows a change", "[client][shell]") {
+    FakeAppContext context;
+    ui::testing::RecordingBackend backend;
+    backend.setSurface("compact", "fine");
+    client::LocalSource source{client::LocalApp{.name = "probe", .bundle = &surfaceBundle}, client::LocalSetup{}};
+    std::optional<std::expected<ui::Bundle, ui::ConnectError>> opened;
+    source.open(context,
+                [&opened](std::expected<ui::Bundle, ui::ConnectError> result) { opened = std::move(result); });
+    REQUIRE(pumpUntil(context.owner(), [&opened] { return opened.has_value(); }));
+    REQUIRE(opened->has_value());
+    {
+        auto const shell = client::mountShell(context, backend, std::move(*opened), source,
+                                              client::ShellOptions{.startScreen = "probe.width"});
+        REQUIRE(pumpUntil(context.owner(), [&backend] { return shownWidth(backend).has_value(); }));
+        CHECK(shownWidth(backend) == "compact fine");
+        backend.setSurface("medium", "coarse");
+        REQUIRE(pumpUntil(context.owner(), [&backend] { return shownWidth(backend) == "medium coarse"; }));
     }
     source.close();
 }

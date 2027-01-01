@@ -33,6 +33,9 @@ struct Backend::Impl {
     std::function<void(std::string const&)> onWidthClass;
     // The class last reported, or current when the listener was registered.
     std::string reported;
+    std::function<void()> onSurface;
+    // The height class last reported, as `reported`.
+    std::string reportedHeight;
 };
 
 namespace {
@@ -229,7 +232,23 @@ void Backend::setOnWidthClass(std::function<void(std::string const&)> onWidthCla
     _impl->reported = widthClass();
 }
 
+std::string Backend::heightClass() const {
+    return ui::heightClassOf(2.0 * _impl->context.screen->viewportArea().height);
+}
+
+void Backend::setOnSurface(std::function<void()> onSurface) {
+    _impl->onSurface = std::move(onSurface);
+    _impl->reportedHeight = heightClass();
+}
+
 void Backend::refreshWidthClass() {
+    if (std::string height = heightClass(); height != _impl->reportedHeight) {
+        _impl->reportedHeight = std::move(height);
+        // A copy, as below.
+        if (auto const listener = _impl->onSurface) {
+            listener();
+        }
+    }
     std::string current = widthClass();
     if (current == _impl->reported) {
         return;

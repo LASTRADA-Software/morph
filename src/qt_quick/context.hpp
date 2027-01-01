@@ -22,6 +22,7 @@ namespace morph::qt_quick::detail {
 
 class ContainerCore;
 class ItemBase;
+class PointerWatch;
 class Relay;
 class Settler;
 class TextMeasure;
@@ -125,6 +126,15 @@ public:
     /// The host item's width class: its width in `Theme.unitWidth`s, classed by `ui::widthClassOf`.
     [[nodiscard]] std::string const& widthClass() const noexcept { return _widthClass; }
 
+    /// The host item's height class: its height in `Theme.unitWidth`s, classed by `ui::heightClassOf`.
+    [[nodiscard]] std::string const& heightClass() const noexcept { return _heightClass; }
+
+    /// What the last press was made with: `fine` or `coarse`.
+    [[nodiscard]] std::string pointer() const;
+
+    /// Registers the one listener told of each later change of `heightClass()` or `pointer()`; empty clears it.
+    void setOnSurface(std::function<void()> onSurface) { _onSurface = std::move(onSurface); }
+
     /// What opens the browser's file chooser and gives back a token for each file picked.
     using BrowserFilePicker = std::function<void(std::function<void(std::vector<std::string>)>)>;
 
@@ -172,6 +182,12 @@ public:
 private:
     // The host's width in units changed: re-classes it, and tells the listener of a new class.
     void widthChanged(double units);
+    // The same for its height.
+    void heightChanged(double units);
+    // Takes the host's height as it is now, unless an on-screen keyboard is shown.
+    void readHeight();
+    // Tells the listener of a new height class or pointer.
+    void surfaceChanged() const;
     // A problem of a widget: through the components' failure callback, or on `std::cerr` without components.
     void report(std::string name, std::string reason) const;
 
@@ -191,6 +207,9 @@ private:
     std::map<QString, std::unique_ptr<QQmlComponent>> _components;
     std::string _widthClass;
     std::function<void(std::string const&)> _onWidthClass;
+    std::string _heightClass;
+    std::function<void()> _onSurface;
+    std::unique_ptr<PointerWatch> _pointer;
     BrowserFilePicker _browserFilePicker;
     BrowserFileReleaser _browserFileReleaser;
     // What the roots item reports its width in units through.

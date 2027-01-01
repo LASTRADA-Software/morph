@@ -97,6 +97,10 @@ API surface).
 
 ### Added
 
+- **The height of the window and the pointer, for documents.** `{"env":
+  "heightClass"}` is `compact`, `medium` or `expanded` as `widthClass` is, and
+  `{"env": "pointer"}` is `fine` or `coarse` by the last press
+  (`IViewBackend::heightClass`, `pointer`, `setOnSurface`, all with defaults).
 - **An action can ask the user before it finishes.** `model::askUser(question)`
   returns the caller's answer or refuses with the question. The client's shell
   asks in a dialog on Qt Quick and the terminal and sends the same call again

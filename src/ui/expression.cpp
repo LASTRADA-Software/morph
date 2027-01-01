@@ -187,8 +187,8 @@ static_assert(kFunctions.size() == kFunctionIdCount);
 constexpr std::array<std::string_view, 6> kDateUnits = {"days", "weeks", "months", "years", "hours", "minutes"};
 
 /// @brief The names `{"env": ...}` reads.
-constexpr std::array<std::string_view, 6> kEnvNames = {
-    "widthClass", "locale", "platform", "online", "backend", "context",
+constexpr std::array<std::string_view, 8> kEnvNames = {
+    "widthClass", "heightClass", "pointer", "locale", "platform", "online", "backend", "context",
 };
 
 /// @brief The names `{"session": ...}` reads.

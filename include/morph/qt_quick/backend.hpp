@@ -102,6 +102,20 @@ public:
     /// @copydoc ui::IViewBackend::setOnWidthClass
     void setOnWidthClass(std::function<void(std::string const&)> onWidthClass) override;
 
+    /// @brief The host item's height class: its height in `Theme.unitWidth`s, classed by `ui::heightClassOf`, and
+    /// while
+    ///        an on-screen keyboard is shown the class from before it.
+    /// @return The class.
+    [[nodiscard]] std::string heightClass() const override;
+
+    /// @brief What the last press in the host's window was made with; before one, `coarse` for a device with a touch
+    ///        screen and neither a mouse nor a touch pad.
+    /// @return `fine` or `coarse`.
+    [[nodiscard]] std::string pointer() const override;
+
+    /// @copydoc ui::IViewBackend::setOnSurface
+    void setOnSurface(std::function<void()> onSurface) override;
+
     /// @brief Puts text on the system clipboard, `QGuiApplication::clipboard()`.
     /// @param text The text, UTF-8.
     /// @return True when the application has a clipboard.
