@@ -20,8 +20,8 @@ namespace {
         if (index == from || (drawn && !drawn->shows(region))) {
             continue;
         }
-        double const across = (region.x + region.width / 2) - (origin.x + origin.width / 2);
-        double const down = (region.y + region.height / 2) - (origin.y + origin.height / 2);
+        double const across = (region.x + (region.width / 2)) - (origin.x + (origin.width / 2));
+        double const down = (region.y + (region.height / 2)) - (origin.y + (origin.height / 2));
         double const ahead = above ? -down : down;
         bool const wholly = above ? region.y + region.height <= origin.y : region.y >= origin.y + origin.height;
         if (ahead <= 0 || (!wholly && std::abs(across) >= ahead)) {
@@ -169,8 +169,8 @@ std::optional<std::size_t> ImageRegionCursor::pointed() const {
 
 std::optional<std::optional<std::string>> ImageRegionCursor::takeChange() {
     std::optional<std::size_t> const under = pointed();
-    std::optional<std::size_t> const on = _focused ? current() : std::nullopt;
-    std::optional<std::size_t> const near = (_pointerLast && under) || !on ? under : on;
+    std::optional<std::size_t> const focused = _focused ? current() : std::nullopt;
+    std::optional<std::size_t> const near = (_pointerLast && under) || !focused ? under : focused;
     std::optional<std::string> now = near ? std::optional{_regions.at(*near).id} : std::nullopt;
     if (now == _told) {
         return std::nullopt;

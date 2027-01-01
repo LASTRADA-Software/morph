@@ -168,8 +168,8 @@ public:
     void paint(::core::tui::Canvas& canvas) override;
     /// The row of the region the cursor is on.
     [[nodiscard]] std::optional<int> focusRow() const override {
-        std::optional<std::size_t> const at = _cursor.current();
-        return at ? std::optional{static_cast<int>(*at) + 1} : std::nullopt;
+        std::optional<std::size_t> const current = _cursor.current();
+        return current ? std::optional{static_cast<int>(*current) + 1} : std::nullopt;
     }
     [[nodiscard]] ::core::tui::EventResult key(::core::tui::KeyEvent const& key) override;
     void activate() override;

@@ -1394,7 +1394,11 @@ public:
     /// @param search Who filters.
     void setSearch(SelectSearch search) override {
         _list.setSearch(search);
-        set("search", search == SelectSearch::None ? "None" : search == SelectSearch::Client ? "Client" : "Server");
+        if (search == SelectSearch::None) {
+            set("search", "None");
+        } else {
+            set("search", search == SelectSearch::Client ? "Client" : "Server");
+        }
     }
 
     /// @brief Stores the handler `RecordingBackend::search` calls.
@@ -1445,7 +1449,7 @@ public:
     [[nodiscard]] bool chooseByUser(Key const& key) {
         auto const& rows = _list.rows();
         auto const row = std::ranges::find_if(
-            rows, [&](SelectRow const& at) { return !at.heading && _list.options().at(at.option).key == key; });
+            rows, [&](SelectRow const& each) { return !each.heading && _list.options().at(each.option).key == key; });
         if (row == rows.end()) {
             return false;
         }
@@ -5567,12 +5571,12 @@ public:
             image->focus();
         }
         if (chord == "Enter" || chord == "Space") {
-            std::optional<std::size_t> const at = image->cursor().current();
-            if (at && record->callbacks.region) {
-                invoke(record->callbacks.region, std::string{image->regions().at(*at).id});
+            std::optional<std::size_t> const current = image->cursor().current();
+            if (current && record->callbacks.region) {
+                invoke(record->callbacks.region, std::string{image->regions().at(*current).id});
                 return true;
             }
-            if (!at && record->callbacks.click && image->source().state == ImageSource::State::Ready) {
+            if (!current && record->callbacks.click && image->source().state == ImageSource::State::Ready) {
                 invoke(record->callbacks.click);
                 return true;
             }

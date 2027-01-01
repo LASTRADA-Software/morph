@@ -5859,8 +5859,8 @@ struct MinColumnGridSpec {
 /// @param probe The backend under test.
 /// @return `nullopt`, or what went wrong.
 [[nodiscard]] inline std::optional<std::string> imageRegionKeys(ConformanceProbe& probe) {
-    auto const band = [](std::string id, double top) {
-        return ImageRegion{.id = std::move(id), .x = 0, .y = top, .width = 30, .height = 10};
+    auto const band = [](std::string name, double top) {
+        return ImageRegion{.id = std::move(name), .x = 0, .y = top, .width = 30, .height = 10};
     };
     reactive::Signal<std::vector<ImageRegion>> regions{
         probe.runtime(), std::vector<ImageRegion>{band("a", 0), band("b", 10), band("c", 20)}};
@@ -5869,15 +5869,16 @@ struct MinColumnGridSpec {
     std::vector<std::string> left;
     Mounted const view{
         probe.runtime(), probe.backend(),
-        ui::column({.children = {ui::image(
-                        {.source = whitePicture(),
-                         .alt = "sheet",
-                         .regions = [&regions] { return regions.get(); },
-                         .onRegion = [&reported](std::string const& id) { reported.push_back(id); },
-                         .onRegionHover =
-                             [&near](std::optional<std::string> const& id) { near.push_back(id.value_or("none")); }})},
-                    .common = {.keys = {{.chord = "Up", .onPress = [&left] { left.emplace_back("Up"); }},
-                                        {.chord = "Down", .onPress = [&left] { left.emplace_back("Down"); }}}}})};
+        ui::column(
+            {.children = {ui::image(
+                 {.source = whitePicture(),
+                  .alt = "sheet",
+                  .regions = [&regions] { return regions.get(); },
+                  .onRegion = [&reported](std::string const& name) { reported.push_back(name); },
+                  .onRegionHover =
+                      [&near](std::optional<std::string> const& name) { near.push_back(name.value_or("none")); }})},
+             .common = {.keys = {{.chord = "Up", .onPress = [&left] { left.emplace_back("Up"); }},
+                                 {.chord = "Down", .onPress = [&left] { left.emplace_back("Down"); }}}}})};
     probe.settle();
     Widget* const image = childOf(probe, &view.root(), 0);
     if (image == nullptr) {
@@ -5907,8 +5908,8 @@ struct MinColumnGridSpec {
     checks.text("Down at the last region leaves it on", "c", after({"Down", "Enter"}));
     checks.that(left == std::vector<std::string>{"Down"}, "Down at the last region did not reach the container");
     std::string heard;
-    for (std::string const& id : near) {
-        heard += id + " ";
+    for (std::string const& name : near) {
+        heard += name + " ";
     }
     checks.text("the regions onRegionHover told", "a b c ", heard);
     regions.set({band("c", 0), band("d", 10)});

@@ -650,6 +650,7 @@ TEST_CASE("qt_quick widgets: a searched select takes what is typed, marks it, an
     select->setOnSelect([&chosen](ui::Key key) { chosen.push_back(std::move(key)); });
     select->setAccessibleName("Tag");
     std::vector<ui::SelectOption> options;
+    options.reserve(1000);
     for (std::int64_t at = 0; at < 1000; ++at) {
         options.push_back({.key = at, .label = "tag " + std::to_string(at), .group = "g", .detail = "<b>x</b>"});
     }
@@ -1681,10 +1682,12 @@ TEST_CASE("qt_quick widgets: a picture with many regions is one Tab stop, and th
     std::vector<std::string> events;
     image->setOnRegion([&events](std::string const& regionId) { events.push_back(regionId); });
     std::vector<ui::ImageRegion> regions;
+    regions.reserve(500);
     for (int at = 0; at < 500; ++at) {
+        int const row = at / 25;
         regions.push_back({.id = "r" + std::to_string(at),
                            .x = static_cast<double>(at % 25),
-                           .y = static_cast<double>(at / 25),
+                           .y = static_cast<double>(row),
                            .width = 1,
                            .height = 1});
     }

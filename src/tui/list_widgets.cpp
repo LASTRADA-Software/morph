@@ -622,8 +622,8 @@ void DropdownSelectImpl::setSelected(std::optional<ui::Key> const& selected) {
     _list.setChosen(selected ? std::vector{*selected} : std::vector<ui::Key>{});
     if (_popup.isOpen() && selected) {
         auto const& rows = _list.rows();
-        auto const row = std::ranges::find_if(rows, [&](ui::SelectRow const& at) {
-            return !at.heading && _list.options().at(at.option).key == *selected;
+        auto const row = std::ranges::find_if(rows, [&](ui::SelectRow const& each) {
+            return !each.heading && _list.options().at(each.option).key == *selected;
         });
         if (row != rows.end()) {
             _list.highlight(static_cast<std::size_t>(std::distance(rows.begin(), row)));
@@ -816,7 +816,8 @@ std::optional<EventResult> DropdownSelectImpl::overlayKey(::core::tui::KeyEvent 
          {KeyCode::PageDown, ui::SelectMove::PageDown},
          {KeyCode::Home, ui::SelectMove::First},
          {KeyCode::End, ui::SelectMove::Last}}};
-    auto const move = std::ranges::find_if(kMoves, [&key](auto const& entry) { return isKey(key, entry.first); });
+    auto const* const move =
+        std::ranges::find_if(kMoves, [&key](auto const& entry) { return isKey(key, entry.first); });
     if (move != kMoves.end() && isPlain(key)) {
         _list.highlight(highlighted);
         int const shown = _popup.rows().screenBounds().height - (overlaySearch() ? 1 : 0);
@@ -885,14 +886,14 @@ bool DropdownSelectImpl::overlayPaint(std::size_t index, bool highlighted, ::cor
         return false;
     }
     auto const& theme = row.theme();
-    ui::SelectRow const& at = _list.rows().at(index);
-    ui::SelectOption const& option = _list.options().at(at.option);
+    ui::SelectRow const& shown = _list.rows().at(index);
+    ui::SelectOption const& option = _list.options().at(shown.option);
     ::core::tui::Rect const line{.x = 0, .y = 0, .width = row.width(), .height = 1};
-    if (at.heading) {
+    if (shown.heading) {
         row.fill(line, ' ', theme.listItem);
         ::core::tui::Style heading = theme.listItem;
         heading.bold = true;
-        row.putString(0, 0, option.group + " (" + std::to_string(at.count) + ")", heading);
+        row.putString(0, 0, option.group + " (" + std::to_string(shown.count) + ")", heading);
         return true;
     }
     ::core::tui::Style const& style = highlighted ? theme.listItemSelected : theme.listItem;
@@ -919,12 +920,12 @@ bool DropdownSelectImpl::overlayPaint(std::size_t index, bool highlighted, ::cor
         }
         return from + row.putString(0, from, text.substr(done), plain);
     };
-    int const end = put(column, option.label, at.labelMatches, style);
+    int const end = put(column, option.label, shown.labelMatches, style);
     int const detail = displayWidth(option.detail);
     if (detail > 0 && end + 2 + detail <= row.width()) {
         ::core::tui::Style muted = theme.textMuted;
         muted.bg = style.bg;
-        put(row.width() - detail, option.detail, at.detailMatches, muted);
+        put(row.width() - detail, option.detail, shown.detailMatches, muted);
     }
     return true;
 }

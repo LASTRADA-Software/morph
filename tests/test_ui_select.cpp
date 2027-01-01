@@ -203,6 +203,7 @@ TEST_CASE("select: several are chosen in order, and a given text stays with its 
 // Mutation: list the options by looking each one's group up in the rows so far -> minutes, not milliseconds.
 TEST_CASE("select: a list of many options in many groups is searched at once", "[ui][select]") {
     std::vector<ui::SelectOption> options;
+    options.reserve(1000);
     for (int at = 0; at < 1000; ++at) {
         options.push_back(option(at, "option " + std::to_string(at), "group " + std::to_string(at % 100), "detail"));
     }

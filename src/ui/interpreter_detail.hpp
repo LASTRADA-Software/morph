@@ -371,7 +371,7 @@ inline constexpr std::string_view kStepStateReason =
 /// @param selected The list chosen before.
 /// @param keys     The keys chosen now, in order.
 /// @return The list of values.
-[[nodiscard]] Value chosenValues(Value const& options, Value const& selected, std::vector<Key> const& keys);
+[[nodiscard]] Value chosenValues(Value const& options, std::vector<Key> const& keys, Value const& selected);
 
 /// @brief What a percent sizes, as a refusal or a report says it.
 inline constexpr std::string_view kPercentPlaces =

@@ -420,8 +420,8 @@ ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
     relay().on(QStringLiteral("press"), [this](QVariant const& point) { pressed(point); });
     // A region assistive technology pressed, by its index.
     relay().on(QStringLiteral("region"), [this](QVariant const& index) {
-        if (auto const at = static_cast<std::size_t>(index.toInt()); at < _cursor.regions().size()) {
-            pressRegion(at);
+        if (auto const place = static_cast<std::size_t>(index.toInt()); place < _cursor.regions().size()) {
+            pressRegion(place);
         }
     });
     relay().on(QStringLiteral("drawing"), [this](QVariant const& drawing) { drawnAs(drawing); });
@@ -440,9 +440,9 @@ ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
     });
     // A press about to take the focus: the region under it is the one the focus comes to.
     relay().answer(QStringLiteral("aim"), [this](QVariant const& point) {
-        auto const at = pointOf(point);
+        auto const spot = pointOf(point);
         std::optional<std::size_t> const hit =
-            at ? ui::imageRegionAt(_cursor.regions(), at->first, at->second) : std::nullopt;
+            spot ? ui::imageRegionAt(_cursor.regions(), spot->first, spot->second) : std::nullopt;
         if (hit) {
             _cursor.setCurrent(*hit);
         }
@@ -531,11 +531,11 @@ std::string ImageImpl::shownText() const { return toUtf8(read("alt").toString())
 
 // A handler may destroy the widget, so nothing is touched after one runs.
 void ImageImpl::pressed(QVariant const& point) {
-    auto const at = pointOf(point);
-    if (!at) {
+    auto const spot = pointOf(point);
+    if (!spot) {
         return;
     }
-    if (auto const hit = ui::imageRegionAt(_cursor.regions(), at->first, at->second)) {
+    if (auto const hit = ui::imageRegionAt(_cursor.regions(), spot->first, spot->second)) {
         pressRegion(*hit);
     } else if (auto const onClick = _onClick) {
         onClick();

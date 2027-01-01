@@ -866,9 +866,11 @@ struct SelectOption {
     /// @brief The caption.
     std::string label;
     /// @brief The heading a dropdown gathers it under; empty for none. The other styles draw no headings.
+    // NOLINTNEXTLINE(readability-redundant-member-init): a designated initializer may leave it out
     std::string group{};
     /// @brief Muted text a dropdown draws at the end of its row, such as a sample value, and searches as it does the
     ///        label; empty for none. The other styles do not draw it.
+    // NOLINTNEXTLINE(readability-redundant-member-init): a designated initializer may leave it out
     std::string detail{};
 
     /// @brief Memberwise equality.

@@ -43,8 +43,10 @@ struct SelectRow {
     /// @brief How many of the rows below a heading are its options; 0 for an option.
     std::size_t count = 0;
     /// @brief Where an option's label matches the search text.
+    // NOLINTNEXTLINE(readability-redundant-member-init): a designated initializer may leave it out
     std::vector<TextMatch> labelMatches{};
     /// @brief Where an option's detail matches the search text.
+    // NOLINTNEXTLINE(readability-redundant-member-init): a designated initializer may leave it out
     std::vector<TextMatch> detailMatches{};
 
     /// @brief Memberwise equality.

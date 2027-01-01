@@ -3042,6 +3042,10 @@ private:
     /// errors, named and announced as a group.
     Node lowerGroup(DocNode const& node, LowerCtx const& ctx, ElementState* element, std::vector<Node> children);
     Node lowerCustom(DocNode const& node, LowerCtx const& ctx);
+    /// @brief One declared prop of a `custom` node's component, as its name and type: what the node gives it, else its
+    ///        type's empty value.
+    CustomProp customProp(DocNode const& node, LowerCtx const& ctx,
+                          std::pair<std::string const, std::string> const& declared);
     Node lowerChart(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// Everything a chart draws, read from its node in @p scope; the one tracked read of the chart's binding.
     ChartData chartData(DocNode const& node, RtScope const& scope, Bindings const* bindings);

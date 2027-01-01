@@ -71,13 +71,13 @@ void SelectList::setSearch(SelectSearch search) {
 }
 
 void SelectList::setOptions(std::vector<SelectOption> options) {
-    std::optional<Key> const on =
+    std::optional<Key> const highlighted =
         _highlighted ? std::optional{_options.at(_rows.at(*_highlighted).option).key} : std::nullopt;
     _options = std::move(options);
     learnLabels();
     list();
-    if (on) {
-        if (auto const row = rowOf(*on)) {
+    if (highlighted) {
+        if (auto const row = rowOf(*highlighted)) {
             _highlighted = row;
         }
     } else {
@@ -132,17 +132,17 @@ void SelectList::move(SelectMove move, std::size_t shown) {
     std::size_t const last = _rows.size() - 1;
     std::size_t const page = shown > 1 ? shown - 1 : 1;
     std::size_t target = *_highlighted;
-    bool up = false;
+    bool upward = false;
     switch (move) {
         case SelectMove::Up:
-            up = true;
+            upward = true;
             target = target > 0 ? target - 1 : 0;
             break;
         case SelectMove::Down:
             target = std::min(target + 1, last);
             break;
         case SelectMove::PageUp:
-            up = true;
+            upward = true;
             target = target > page ? target - page : 0;
             break;
         case SelectMove::PageDown:
@@ -160,10 +160,10 @@ void SelectList::move(SelectMove move, std::size_t shown) {
     // A heading is passed over the way the move goes. One is always followed by an option, so only a move up can end
     // at the top on a heading, which then goes to the option below it.
     while (_rows.at(target).heading) {
-        if (up && target == 0) {
-            up = false;
+        if (upward && target == 0) {
+            upward = false;
         }
-        target = up ? target - 1 : target + 1;
+        target = upward ? target - 1 : target + 1;
     }
     _highlighted = target;
 }
@@ -235,10 +235,10 @@ std::string SelectList::spoken(std::size_t row) const {
     if (row >= _rows.size()) {
         return {};
     }
-    SelectRow const& at = _rows.at(row);
-    SelectOption const& option = _options.at(at.option);
-    if (at.heading) {
-        return option.group + ", " + std::to_string(at.count);
+    SelectRow const& shown = _rows.at(row);
+    SelectOption const& option = _options.at(shown.option);
+    if (shown.heading) {
+        return option.group + ", " + std::to_string(shown.count);
     }
     std::string text = option.label;
     for (std::string const& part : {option.detail, option.group}) {

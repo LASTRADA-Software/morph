@@ -861,7 +861,7 @@ namespace {
     return keys;
 }
 
-[[nodiscard]] Value chosenValues(Value const& options, Value const& selected, std::vector<Key> const& keys) {
+[[nodiscard]] Value chosenValues(Value const& options, std::vector<Key> const& keys, Value const& selected) {
     ValueList values;
     values.reserve(keys.size());
     for (Key const& key : keys) {

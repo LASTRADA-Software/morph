@@ -438,8 +438,8 @@ void ImageImpl::activate() {
     if (!actionable() || !regionsShown()) {
         return;
     }
-    if (std::optional<std::size_t> const at = _cursor.current()) {
-        press(*at);
+    if (std::optional<std::size_t> const current = _cursor.current()) {
+        press(*current);
         return;
     }
     auto const handler = _onClick;

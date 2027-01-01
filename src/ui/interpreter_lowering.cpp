@@ -1023,7 +1023,7 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             spec.multiple = true;
             spec.chosen = slotProp<std::vector<Key>>([read = kit.read("selected")] { return chosenKeys(read()); });
             spec.onChosen = [this, element, choose, read = kit.read("selected")](std::vector<Key> const& keys) {
-                choose(runtime().untracked([&] { return chosenValues(element->rows->get(), read(), keys); }));
+                choose(runtime().untracked([&] { return chosenValues(element->rows->get(), keys, read()); }));
             };
         } else {
             spec.selected = slotProp<std::optional<Key>>([read = kit.read("selected")] -> std::optional<Key> {

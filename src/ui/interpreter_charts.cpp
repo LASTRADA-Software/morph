@@ -1316,6 +1316,39 @@ namespace {
 
 }  // namespace
 
+CustomProp ScreenCore::customProp(DocNode const& node, LowerCtx const& ctx,
+                                  std::pair<std::string const, std::string> const& declared) {
+    auto const& [prop, type] = declared;
+    ExprPtr expr;
+    for (DocNodePtr const& record : node.partList("props")) {
+        if (ExprPtr const given = record->prop(prop)) {
+            expr = given;
+        }
+    }
+    if (type == "file") {
+        return componentProp(*ctx.scope, prop, type, expr ? expr->path : node.path,
+                             [scope = ctx.scope, outer = ctx.bindings, expr] {
+                                 return expr ? evalIn(*scope, outer.get(), expr) : Value{};
+                             });
+    }
+    if (type == "bool") {
+        return CustomProp{.name = prop, .value = bindProp<bool>(ctx, expr, false, boolOf)};
+    }
+    if (type == "number") {
+        return CustomProp{
+            .name = prop,
+            .value = bindProp<double>(ctx, expr, 0.0,
+                                      [](Value const& value, FormatContext const&) { return componentNumber(value); }),
+        };
+    }
+    return CustomProp{
+        .name = prop,
+        .value = bindProp<std::string>(
+            ctx, expr, std::string{},
+            [type](Value const& value, FormatContext const& format) { return componentText(value, type, format); }),
+    };
+}
+
 Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     std::string const name{node.name("name")};
     // A loaded document's custom node names a declared component, and every component has a fallback.
@@ -1370,35 +1403,8 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
         .onEvent = {},
     };
     // Every declared prop is given, a missing one as its type's empty value: a component lacking one is refused.
-    for (auto const& [prop, type] : component.props) {
-        ExprPtr expr;
-        for (DocNodePtr const& record : node.partList("props")) {
-            if (ExprPtr const given = record->prop(prop)) {
-                expr = given;
-            }
-        }
-        if (type == "file") {
-            spec.props.push_back(componentProp(*ctx.scope, prop, type, expr ? expr->path : node.path,
-                                               [scope = ctx.scope, outer = ctx.bindings, expr] {
-                                                   return expr ? evalIn(*scope, outer.get(), expr) : Value{};
-                                               }));
-        } else if (type == "bool") {
-            spec.props.push_back(CustomProp{.name = prop, .value = bindProp<bool>(ctx, expr, false, boolOf)});
-        } else if (type == "number") {
-            spec.props.push_back(CustomProp{
-                .name = prop,
-                .value = bindProp<double>(
-                    ctx, expr, 0.0, [](Value const& value, FormatContext const&) { return componentNumber(value); }),
-            });
-        } else {
-            spec.props.push_back(CustomProp{
-                .name = prop,
-                .value = bindProp<std::string>(ctx, expr, std::string{},
-                                               [type](Value const& value, FormatContext const& format) {
-                                                   return componentText(value, type, format);
-                                               }),
-            });
-        }
+    for (auto const& declaredProp : component.props) {
+        spec.props.push_back(customProp(node, ctx, declaredProp));
     }
     spec.onEvent = [this, ctx, site = &node, declared = &component](std::string const& event,
                                                                     std::string const& payload) {

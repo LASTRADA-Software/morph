@@ -4592,7 +4592,7 @@ TEST_CASE("QtWebSocketServer: sendTimeout spares a peer that reads slowly", "[qt
          now = std::chrono::steady_clock::now()) {
         auto const due = std::chrono::duration_cast<std::chrono::milliseconds>(now - started).count();
         if (taken < due * kBytesPerMillisecond) {
-            taken += peer.readSome(due * kBytesPerMillisecond - taken);
+            taken += peer.readSome((due * kBytesPerMillisecond) - taken);
         }
         QCoreApplication::processEvents(QEventLoop::AllEvents, 10);
         std::this_thread::sleep_for(std::chrono::milliseconds{2});
