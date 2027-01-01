@@ -401,8 +401,10 @@ Functions</h2></td></tr>
 <tr class="memdesc:afd27f48ad927e955aa50b0253f4e303c"><td class="mdescLeft">&#160;</td><td class="mdescRight">A byte count as a person reads it: <span class="tt">512 bytes</span>, <span class="tt">2.4 KiB</span>, <span class="tt">1 MiB</span>.  <br /></td></tr>
 <tr class="memitem:a5f753954d68f2d37a5e848bf91cecd48" id="r_a5f753954d68f2d37a5e848bf91cecd48"><td class="memItemLeft">MORPH_API std::expected&lt; std::string, std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5f753954d68f2d37a5e848bf91cecd48">morph::ui::detail::inlineBytes</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
 <tr class="memdesc:a5f753954d68f2d37a5e848bf91cecd48"><td class="mdescLeft">&#160;</td><td class="mdescRight">A document's inline file content as bytes: base64 text, or a list of integers 0 to 255.  <br /></td></tr>
+<tr class="memitem:ac34f36efb9361b0eb98da2b2ecf54b8f" id="r_ac34f36efb9361b0eb98da2b2ecf54b8f"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#ac34f36efb9361b0eb98da2b2ecf54b8f">morph::ui::detail::dataJson</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
+<tr class="memdesc:ac34f36efb9361b0eb98da2b2ecf54b8f"><td class="mdescLeft">&#160;</td><td class="mdescRight">A value as the JSON text a custom component's <span class="tt">data</span> prop takes: <span class="tt"><a class="el" href="#a1632b7150151b7008654e2ee4355bea0" title="A value&#39;s JSON text, with record fields in name order: a cache key&#39;s canonical body.">canonicalJson</a></span>, with every decimal at any depth a plain JSON number and every quantity <span class="tt">{"value": number, "unit": <a class="el" href="../../d8/d11/view_8hpp.html#aad8adfeaad75b31095ad25cdff3b0888" title="Static or bound text.">text</a>}</span>. An integer keeps its digits.  <br /></td></tr>
 <tr class="memitem:a5f4e265e1c5269ab0e9753a88f9ad52e" id="r_a5f4e265e1c5269ab0e9753a88f9ad52e"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a5f4e265e1c5269ab0e9753a88f9ad52e">morph::ui::detail::componentText</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value, std::string_view type, <a class="el" href="../../db/d4c/structmorph_1_1ui_1_1FormatContext.html">FormatContext</a> const &amp;format)</td></tr>
-<tr class="memdesc:a5f4e265e1c5269ab0e9753a88f9ad52e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A value as a custom component's text prop (spec 5 §10): an <span class="tt">int</span> or <span class="tt">exact</span> as plain decimal text, so no id or amount loses precision; <span class="tt">json</span> as its JSON text; <span class="tt">string</span> as the formatted text.  <br /></td></tr>
+<tr class="memdesc:a5f4e265e1c5269ab0e9753a88f9ad52e"><td class="mdescLeft">&#160;</td><td class="mdescRight">A value as a custom component's text prop (spec 5 §10): an <span class="tt">int</span> or <span class="tt">exact</span> as plain decimal text, so no id or amount loses precision; <span class="tt">json</span> as its JSON text; <span class="tt">data</span> as <span class="tt"><a class="el" href="#ac34f36efb9361b0eb98da2b2ecf54b8f" title="A value as the JSON text a custom component&#39;s data prop takes: canonicalJson, with every decimal at a...">dataJson</a></span> writes it; <span class="tt">string</span> as the formatted text.  <br /></td></tr>
 <tr class="memitem:aed759bf2ec3f1b2deb260b26badcd3cc" id="r_aed759bf2ec3f1b2deb260b26badcd3cc"><td class="memItemLeft">MORPH_API double&#160;</td><td class="memItemRight"><a class="el" href="#aed759bf2ec3f1b2deb260b26badcd3cc">morph::ui::detail::componentNumber</a> (<a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;value)</td></tr>
 <tr class="memdesc:aed759bf2ec3f1b2deb260b26badcd3cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">A value as a custom component's <span class="tt">number</span> prop: the one kind that crosses as a double.  <br /></td></tr>
 <tr class="memitem:a821faa7bf50e91cd9f6b87de303fd575" id="r_a821faa7bf50e91cd9f6b87de303fd575"><td class="memItemLeft">MORPH_API <a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a821faa7bf50e91cd9f6b87de303fd575">morph::ui::detail::componentPayload</a> (std::string const &amp;payload, <a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">Type</a> const *type)</td></tr>
@@ -763,7 +765,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03316">3316</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03322">3322</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -795,7 +797,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03326">3326</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03332">3332</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -1534,6 +1536,40 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="ac34f36efb9361b0eb98da2b2ecf54b8f" name="ac34f36efb9361b0eb98da2b2ecf54b8f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ac34f36efb9361b0eb98da2b2ecf54b8f">&#9670;&#160;</a></span>dataJson()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::ui::detail::dataJson </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>value</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A value as the JSON text a custom component's <span class="tt">data</span> prop takes: <span class="tt">canonicalJson</span>, with every decimal at any depth a plain JSON number and every quantity <span class="tt">{"value": number, "unit": text}</span>. An integer keeps its digits. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">value</td><td>The value. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The JSON text. </dd></dl>
+
+</div>
+</div>
 <a id="a5f4e265e1c5269ab0e9753a88f9ad52e" name="a5f4e265e1c5269ab0e9753a88f9ad52e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a5f4e265e1c5269ab0e9753a88f9ad52e">&#9670;&#160;</a></span>componentText()</h2>
 
@@ -1566,7 +1602,7 @@ Variables</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>A value as a custom component's text prop (spec 5 §10): an <span class="tt">int</span> or <span class="tt">exact</span> as plain decimal text, so no id or amount loses precision; <span class="tt">json</span> as its JSON text; <span class="tt">string</span> as the formatted text. </p>
+<p>A value as a custom component's text prop (spec 5 §10): an <span class="tt">int</span> or <span class="tt">exact</span> as plain decimal text, so no id or amount loses precision; <span class="tt">json</span> as its JSON text; <span class="tt">data</span> as <span class="tt">dataJson</span> writes it; <span class="tt">string</span> as the formatted text. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">value</td><td>The value. </td></tr>

@@ -169,7 +169,9 @@ var author_8hpp =
       [ "Int", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8a1686a6c336b71b36d77354cea19a8b52", null ],
       [ "Exact", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8a1649aed298f99d587e2eb30c1db5946b", null ],
       [ "Number", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8ab2ee912b91d69b435159c7c3f6df7f5f", null ],
-      [ "Json", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8aeed8d85b888a6c015834240885ee6333", null ]
+      [ "Json", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8aeed8d85b888a6c015834240885ee6333", null ],
+      [ "Data", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8af6068daa29dbb05a7ead1e3b5a48bbee", null ],
+      [ "File", "d1/dc0/author_8hpp.html#a95426682ac3c0f37a78cc0d5db6ed9c8a0b27918290ff5323bea1e3b78a9cf04e", null ]
     ] ],
     [ "morph::ui::author::OpenAs", "d1/dc0/author_8hpp.html#a320acba32f9877358d74ee2052b65ef6", [
       [ "Default", "d1/dc0/author_8hpp.html#a320acba32f9877358d74ee2052b65ef6a7a1920d61156abc05a60135aefe8bc67", null ],

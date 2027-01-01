@@ -137,11 +137,13 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ace05c655dcccfe3eccd338f09c768539" id="r_ace05c655dcccfe3eccd338f09c768539"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; double &gt;&#160;</td><td class="memItemRight"><a class="el" href="#ace05c655dcccfe3eccd338f09c768539">scale</a> {1.0}</td></tr>
 <tr class="memdesc:ace05c655dcccfe3eccd338f09c768539"><td class="mdescLeft">&#160;</td><td class="mdescRight">Multiplies the size <span class="tt">Width</span> or <span class="tt">None</span> gives; 1 leaves it.  <br /></td></tr>
 <tr class="memitem:afb46ccdd785d7d452d3d3685cc06493f" id="r_afb46ccdd785d7d452d3d3685cc06493f"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; <a class="el" href="../../d2/dcf/structmorph_1_1ui_1_1ImageRegion.html">ImageRegion</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#afb46ccdd785d7d452d3d3685cc06493f">regions</a></td></tr>
-<tr class="memdesc:afb46ccdd785d7d452d3d3685cc06493f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The clickable regions, in list order, which is also the focus order.  <br /></td></tr>
+<tr class="memdesc:afb46ccdd785d7d452d3d3685cc06493f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The clickable regions, in list order, which is also the order Left and Right go through them.  <br /></td></tr>
 <tr class="memitem:aacfc22aa8dda726719ce91e729f88040" id="r_aacfc22aa8dda726719ce91e729f88040"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aacfc22aa8dda726719ce91e729f88040">selectedRegion</a></td></tr>
 <tr class="memdesc:aacfc22aa8dda726719ce91e729f88040"><td class="mdescLeft">&#160;</td><td class="mdescRight">The id of the region drawn highlighted; empty for none.  <br /></td></tr>
 <tr class="memitem:ad68085f581aebcfbceebbfd5fdf3cc12" id="r_ad68085f581aebcfbceebbfd5fdf3cc12"><td class="memItemLeft">std::function&lt; void(std::string)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad68085f581aebcfbceebbfd5fdf3cc12">onRegion</a></td></tr>
 <tr class="memdesc:ad68085f581aebcfbceebbfd5fdf3cc12"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the id of the region the user pressed, or activated from the keyboard.  <br /></td></tr>
+<tr class="memitem:a41db6ecbc63693d3fe3c0ec7d39c8e05" id="r_a41db6ecbc63693d3fe3c0ec7d39c8e05"><td class="memItemLeft">std::function&lt; void(std::optional&lt; std::string &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a41db6ecbc63693d3fe3c0ec7d39c8e05">onRegionHover</a></td></tr>
+<tr class="memdesc:a41db6ecbc63693d3fe3c0ec7d39c8e05"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the id of the region the pointer or the keyboard came to, and with nothing once neither is on one; on the owner's next turn. A hint, as every hover is: nothing may depend on it.  <br /></td></tr>
 <tr class="memitem:a2ba9e326d42d02a96c500a81155a06c6" id="r_a2ba9e326d42d02a96c500a81155a06c6"><td class="memItemLeft"><a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&#160;</td><td class="memItemRight"><a class="el" href="#a2ba9e326d42d02a96c500a81155a06c6">onClick</a></td></tr>
 <tr class="memdesc:a2ba9e326d42d02a96c500a81155a06c6"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called for a press that hits no region.  <br /></td></tr>
 <tr class="memitem:a5e947dc4f508d4f2e98b566471a79b23" id="r_a5e947dc4f508d4f2e98b566471a79b23"><td class="memItemLeft"><a class="el" href="../../d1/d68/structmorph_1_1ui_1_1Common.html">Common</a>&#160;</td><td class="memItemRight"><a class="el" href="#a5e947dc4f508d4f2e98b566471a79b23">common</a> {}</td></tr>
@@ -150,7 +152,7 @@ Public Attributes</h2></td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A picture a server rendered, with regions over it that report a press. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02132">2132</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02155">2155</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a41330d8efd1c19bc01222477eb9c59a5" name="a41330d8efd1c19bc01222477eb9c59a5"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a41330d8efd1c19bc01222477eb9c59a5">&#9670;&#160;</a></span>source</h2>
@@ -166,7 +168,7 @@ Public Attributes</h2></td></tr>
 
 <p>The picture, or why it is not shown yet. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02134">2134</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02157">2157</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +186,7 @@ Public Attributes</h2></td></tr>
 
 <p>The text alternative; empty marks the picture decorative, hidden from assistive technology. It is also what the node shows while the picture loads and when it fails. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02137">2137</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02160">2160</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +204,7 @@ Public Attributes</h2></td></tr>
 
 <p>How the picture is fitted; set once. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02139">2139</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02162">2162</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +222,7 @@ Public Attributes</h2></td></tr>
 
 <p>Multiplies the size <span class="tt">Width</span> or <span class="tt">None</span> gives; 1 leaves it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02141">2141</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02164">2164</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,9 +238,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The clickable regions, in list order, which is also the focus order. </p>
+<p>The clickable regions, in list order, which is also the order Left and Right go through them. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02143">2143</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02166">2166</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +258,7 @@ Public Attributes</h2></td></tr>
 
 <p>The id of the region drawn highlighted; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02145">2145</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02168">2168</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +276,25 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the id of the region the user pressed, or activated from the keyboard. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02147">2147</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02170">2170</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a41db6ecbc63693d3fe3c0ec7d39c8e05" name="a41db6ecbc63693d3fe3c0ec7d39c8e05"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a41db6ecbc63693d3fe3c0ec7d39c8e05">&#9670;&#160;</a></span>onRegionHover</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::optional&lt;std::string&gt;)&gt; morph::ui::Image::onRegionHover</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the id of the region the pointer or the keyboard came to, and with nothing once neither is on one; on the owner's next turn. A hint, as every hover is: nothing may depend on it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02174">2174</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +312,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called for a press that hits no region. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02149">2149</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02176">2176</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +330,7 @@ Public Attributes</h2></td></tr>
 
 <p>Visibility, enablement, layout, drag-and-drop. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02151">2151</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l02178">2178</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

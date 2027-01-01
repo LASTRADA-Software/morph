@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d7/d7b/structm
 </div><!--header-->
 <div class="contents">
 
-<p>A choice of one option.  
+<p>A choice of one option, or with <span class="tt"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7" title="Whether several options can be chosen, with chosen and onChosen in place of selected and onSelect; on...">multiple</a></span> of several.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>&gt;</code></p>
@@ -134,6 +134,18 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0f00facdacbe3c6ed1347e7776996ca6"><td class="mdescLeft">&#160;</td><td class="mdescRight">The selected key, or none. A key outside <span class="tt"><a class="el" href="#ab1d46358f6d9413383ecb5dd1e7f0a80" title="The options, in order.">options</a></span> shows no selection.  <br /></td></tr>
 <tr class="memitem:afc5f4fc855ee5a55f7bbd361783b7be5" id="r_afc5f4fc855ee5a55f7bbd361783b7be5"><td class="memItemLeft">std::function&lt; void(<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a>)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#afc5f4fc855ee5a55f7bbd361783b7be5">onSelect</a></td></tr>
 <tr class="memdesc:afc5f4fc855ee5a55f7bbd361783b7be5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the key the user chose.  <br /></td></tr>
+<tr class="memitem:adaa95f6b2800059cd68e36d134fb1db7" id="r_adaa95f6b2800059cd68e36d134fb1db7"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7">multiple</a> = false</td></tr>
+<tr class="memdesc:adaa95f6b2800059cd68e36d134fb1db7"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether several options can be chosen, with <span class="tt"><a class="el" href="#a5f9e3a13269e339230999754190aecae" title="The chosen keys in the order chosen, with multiple. One outside options stays chosen and is not shown...">chosen</a></span> and <span class="tt"><a class="el" href="#a9ed1a009d6fd268e66d552891099ac88" title="Called, with multiple, with every chosen key after the user added one at the end or took one out.">onChosen</a></span> in place of <span class="tt"><a class="el" href="#a0f00facdacbe3c6ed1347e7776996ca6" title="The selected key, or none. A key outside options shows no selection.">selected</a></span> and <span class="tt"><a class="el" href="#afc5f4fc855ee5a55f7bbd361783b7be5" title="Called with the key the user chose.">onSelect</a></span>; only for a dropdown, and set once.  <br /></td></tr>
+<tr class="memitem:a5f9e3a13269e339230999754190aecae" id="r_a5f9e3a13269e339230999754190aecae"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a5f9e3a13269e339230999754190aecae">chosen</a></td></tr>
+<tr class="memdesc:a5f9e3a13269e339230999754190aecae"><td class="mdescLeft">&#160;</td><td class="mdescRight">The chosen keys in the order chosen, with <span class="tt"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7" title="Whether several options can be chosen, with chosen and onChosen in place of selected and onSelect; on...">multiple</a></span>. One outside <span class="tt"><a class="el" href="#ab1d46358f6d9413383ecb5dd1e7f0a80" title="The options, in order.">options</a></span> stays chosen and is not shown.  <br /></td></tr>
+<tr class="memitem:a9ed1a009d6fd268e66d552891099ac88" id="r_a9ed1a009d6fd268e66d552891099ac88"><td class="memItemLeft">std::function&lt; void(std::vector&lt; <a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a> &gt;)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#a9ed1a009d6fd268e66d552891099ac88">onChosen</a></td></tr>
+<tr class="memdesc:a9ed1a009d6fd268e66d552891099ac88"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called, with <span class="tt"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7" title="Whether several options can be chosen, with chosen and onChosen in place of selected and onSelect; on...">multiple</a></span>, with every chosen key after the user added one at the end or took one out.  <br /></td></tr>
+<tr class="memitem:add174e2819e3c0d18bc8bd7dbad9155a" id="r_add174e2819e3c0d18bc8bd7dbad9155a"><td class="memItemLeft">SelectSearch&#160;</td><td class="memItemRight"><a class="el" href="#add174e2819e3c0d18bc8bd7dbad9155a">search</a> = SelectSearch::None</td></tr>
+<tr class="memdesc:add174e2819e3c0d18bc8bd7dbad9155a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the open list has a search line, and who filters; only for a dropdown, and set once.  <br /></td></tr>
+<tr class="memitem:ad32494e25a4b615fb59bb5235dcc5f56" id="r_ad32494e25a4b615fb59bb5235dcc5f56"><td class="memItemLeft">std::function&lt; void(std::string)&gt;&#160;</td><td class="memItemRight"><a class="el" href="#ad32494e25a4b615fb59bb5235dcc5f56">onSearch</a></td></tr>
+<tr class="memdesc:ad32494e25a4b615fb59bb5235dcc5f56"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called with the search text after each edit of it, with <span class="tt">SelectSearch::Server</span>.  <br /></td></tr>
+<tr class="memitem:a1ded86905fb69c6abb5624292f44df91" id="r_a1ded86905fb69c6abb5624292f44df91"><td class="memItemLeft"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt; std::vector&lt; std::string &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a1ded86905fb69c6abb5624292f44df91">chosenLabels</a></td></tr>
+<tr class="memdesc:a1ded86905fb69c6abb5624292f44df91"><td class="mdescLeft">&#160;</td><td class="mdescRight">The texts shown for chosen keys that the options of a <span class="tt">SelectSearch::Server</span> lack, in the order of <span class="tt"><a class="el" href="#a5f9e3a13269e339230999754190aecae" title="The chosen keys in the order chosen, with multiple. One outside options stays chosen and is not shown...">chosen</a></span>, or one for <span class="tt"><a class="el" href="#a0f00facdacbe3c6ed1347e7776996ca6" title="The selected key, or none. A key outside options shows no selection.">selected</a></span>.  <br /></td></tr>
 <tr class="memitem:a0b23982f6666b23afcb870eb9e7952cc" id="r_a0b23982f6666b23afcb870eb9e7952cc"><td class="memItemLeft"><a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&#160;</td><td class="memItemRight"><a class="el" href="#a0b23982f6666b23afcb870eb9e7952cc">onOpen</a></td></tr>
 <tr class="memdesc:a0b23982f6666b23afcb870eb9e7952cc"><td class="mdescLeft">&#160;</td><td class="mdescRight">Called when the user opens the dropdown, whether or not it has options to show; a radio group is never opened. A hint, such as retrying a fetch of the options that failed: a backend may not report it.  <br /></td></tr>
 <tr class="memitem:a5767d68e89a3450fb7df4c1b8020dc27" id="r_a5767d68e89a3450fb7df4c1b8020dc27"><td class="memItemLeft"><a class="el" href="../../d8/d11/view_8hpp.html#aafdccb4a0445b437dc40b2b5dfb0bce1">SelectStyle</a>&#160;</td><td class="memItemRight"><a class="el" href="#a5767d68e89a3450fb7df4c1b8020dc27">style</a> = <a class="el" href="../../d8/d11/view_8hpp.html#aafdccb4a0445b437dc40b2b5dfb0bce1a7498c445a737312f3678aa1494e01a38">SelectStyle::Dropdown</a></td></tr>
@@ -148,9 +160,9 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:ae32716eb9f43fc11c8daa2129596cc97"><td class="mdescLeft">&#160;</td><td class="mdescRight">Visibility, enablement, layout, drag-and-drop.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>A choice of one option. </p>
+<div class="textblock"><p>A choice of one option, or with <span class="tt"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7" title="Whether several options can be chosen, with chosen and onChosen in place of selected and onSelect; on...">multiple</a></span> of several. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00874">874</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00882">882</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="ab1d46358f6d9413383ecb5dd1e7f0a80" name="ab1d46358f6d9413383ecb5dd1e7f0a80"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ab1d46358f6d9413383ecb5dd1e7f0a80">&#9670;&#160;</a></span>options</h2>
@@ -166,7 +178,7 @@ Public Attributes</h2></td></tr>
 
 <p>The options, in order. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00876">876</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00884">884</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -184,7 +196,7 @@ Public Attributes</h2></td></tr>
 
 <p>The selected key, or none. A key outside <span class="tt"><a class="el" href="#ab1d46358f6d9413383ecb5dd1e7f0a80" title="The options, in order.">options</a></span> shows no selection. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00878">878</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00886">886</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -202,7 +214,115 @@ Public Attributes</h2></td></tr>
 
 <p>Called with the key the user chose. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00880">880</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00888">888</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="adaa95f6b2800059cd68e36d134fb1db7" name="adaa95f6b2800059cd68e36d134fb1db7"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#adaa95f6b2800059cd68e36d134fb1db7">&#9670;&#160;</a></span>multiple</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::Select::multiple = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether several options can be chosen, with <span class="tt"><a class="el" href="#a5f9e3a13269e339230999754190aecae" title="The chosen keys in the order chosen, with multiple. One outside options stays chosen and is not shown...">chosen</a></span> and <span class="tt"><a class="el" href="#a9ed1a009d6fd268e66d552891099ac88" title="Called, with multiple, with every chosen key after the user added one at the end or took one out.">onChosen</a></span> in place of <span class="tt"><a class="el" href="#a0f00facdacbe3c6ed1347e7776996ca6" title="The selected key, or none. A key outside options shows no selection.">selected</a></span> and <span class="tt"><a class="el" href="#afc5f4fc855ee5a55f7bbd361783b7be5" title="Called with the key the user chose.">onSelect</a></span>; only for a dropdown, and set once. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00891">891</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5f9e3a13269e339230999754190aecae" name="a5f9e3a13269e339230999754190aecae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5f9e3a13269e339230999754190aecae">&#9670;&#160;</a></span>chosen</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::vector&lt;<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a>&gt; &gt; morph::ui::Select::chosen</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The chosen keys in the order chosen, with <span class="tt"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7" title="Whether several options can be chosen, with chosen and onChosen in place of selected and onSelect; on...">multiple</a></span>. One outside <span class="tt"><a class="el" href="#ab1d46358f6d9413383ecb5dd1e7f0a80" title="The options, in order.">options</a></span> stays chosen and is not shown. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00894">894</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a9ed1a009d6fd268e66d552891099ac88" name="a9ed1a009d6fd268e66d552891099ac88"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9ed1a009d6fd268e66d552891099ac88">&#9670;&#160;</a></span>onChosen</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::vector&lt;<a class="el" href="../../d8/d11/view_8hpp.html#aced394ae55a9af2d993a520a69c2fde2">Key</a>&gt;)&gt; morph::ui::Select::onChosen</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called, with <span class="tt"><a class="el" href="#adaa95f6b2800059cd68e36d134fb1db7" title="Whether several options can be chosen, with chosen and onChosen in place of selected and onSelect; on...">multiple</a></span>, with every chosen key after the user added one at the end or took one out. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00896">896</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="add174e2819e3c0d18bc8bd7dbad9155a" name="add174e2819e3c0d18bc8bd7dbad9155a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#add174e2819e3c0d18bc8bd7dbad9155a">&#9670;&#160;</a></span>search</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">SelectSearch morph::ui::Select::search = SelectSearch::None</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the open list has a search line, and who filters; only for a dropdown, and set once. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00898">898</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ad32494e25a4b615fb59bb5235dcc5f56" name="ad32494e25a4b615fb59bb5235dcc5f56"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ad32494e25a4b615fb59bb5235dcc5f56">&#9670;&#160;</a></span>onSearch</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::function&lt;void(std::string)&gt; morph::ui::Select::onSearch</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Called with the search text after each edit of it, with <span class="tt">SelectSearch::Server</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00900">900</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a1ded86905fb69c6abb5624292f44df91" name="a1ded86905fb69c6abb5624292f44df91"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1ded86905fb69c6abb5624292f44df91">&#9670;&#160;</a></span>chosenLabels</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../db/d73/classmorph_1_1ui_1_1Prop.html">Prop</a>&lt;std::vector&lt;std::string&gt; &gt; morph::ui::Select::chosenLabels</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The texts shown for chosen keys that the options of a <span class="tt">SelectSearch::Server</span> lack, in the order of <span class="tt"><a class="el" href="#a5f9e3a13269e339230999754190aecae" title="The chosen keys in the order chosen, with multiple. One outside options stays chosen and is not shown...">chosen</a></span>, or one for <span class="tt"><a class="el" href="#a0f00facdacbe3c6ed1347e7776996ca6" title="The selected key, or none. A key outside options shows no selection.">selected</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00903">903</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -220,7 +340,7 @@ Public Attributes</h2></td></tr>
 
 <p>Called when the user opens the dropdown, whether or not it has options to show; a radio group is never opened. A hint, such as retrying a fetch of the options that failed: a backend may not report it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00883">883</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00906">906</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -238,7 +358,7 @@ Public Attributes</h2></td></tr>
 
 <p>Dropdown or radio; set once. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00885">885</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00908">908</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -256,7 +376,7 @@ Public Attributes</h2></td></tr>
 
 <p>The field's label: its visible caption while <span class="tt"><a class="el" href="#a311b67e3eaa4c5bb853224830221f555" title="Whether the input draws label as a visible caption itself; set once. A form leaves it false,...">showLabel</a></span>; a form's cell draws it otherwise, beside the input. Empty: none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00888">888</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00911">911</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -274,7 +394,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether the input draws <span class="tt"><a class="el" href="#a918f649b063f0ff17377e1145b7ecce9" title="The field&#39;s label: its visible caption while showLabel; a form&#39;s cell draws it otherwise,...">label</a></span> as a visible caption itself; set once. A form leaves it false, since its cell draws the caption. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00891">891</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00914">914</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -292,7 +412,7 @@ Public Attributes</h2></td></tr>
 
 <p>Read-only, required, errors and stale. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00893">893</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00916">916</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -310,7 +430,7 @@ Public Attributes</h2></td></tr>
 
 <p>Visibility, enablement, layout, drag-and-drop. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00895">895</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00918">918</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

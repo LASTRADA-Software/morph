@@ -15,5 +15,6 @@ var searchData=
   ['jsonstring_12',['jsonString',['../d6/da7/shell__parts_8hpp.html#a10cbba618cffee875554de155fa23aa1',1,'morph::ui::detail']]],
   ['jsontextvalue_13',['jsonTextValue',['../db/d42/interpreter_8hpp.html#a947da57a07ea4e8b7ce4adac1588dee4',1,'morph::ui::detail']]],
   ['jsonvoteof_14',['jsonVoteOf',['../df/dca/table__rows_8hpp.html#a04a3adf6312df0ee351a5b1f9826ea60',1,'morph::ui::detail']]],
-  ['justifyname_15',['justifyName',['../d1/dc0/author_8hpp.html#aac4092d72452a9298795c8dd6d9b77f4',1,'morph::ui::author::detail']]]
+  ['jump_15',['jump',['../d4/d5f/classmorph_1_1ui_1_1SelectList.html#a736ee0d997bc6716bda147f99cfe1c89',1,'morph::ui::SelectList']]],
+  ['justifyname_16',['justifyName',['../d1/dc0/author_8hpp.html#aac4092d72452a9298795c8dd6d9b77f4',1,'morph::ui::author::detail']]]
 ];

@@ -209,6 +209,11 @@ var backend__conformance_8hpp =
     [ "morph::ui::testing::detail::headerShowsItsUnit", "d8/d3e/backend__conformance_8hpp.html#a6ae325eb5c42122757a2ab937e85bde0", null ],
     [ "morph::ui::testing::detail::rangeWithoutAnchorStartsAtCurrent", "d8/d3e/backend__conformance_8hpp.html#a5c78c5cc7a3510a696d0fe4dc7a1563f", null ],
     [ "morph::ui::testing::detail::readOnlyControlsTakeNoChange", "d8/d3e/backend__conformance_8hpp.html#adec5cdc12c756361e868e5600b999e47", null ],
+    [ "morph::ui::testing::detail::whitePicture", "d8/d3e/backend__conformance_8hpp.html#a574c89ced02a089a680a8d7ea3e7f78d", null ],
+    [ "morph::ui::testing::detail::imageRegionKeys", "d8/d3e/backend__conformance_8hpp.html#a4078a2585ec127ad187a2223b828c0f2", null ],
+    [ "morph::ui::testing::detail::selectSearchesItsOptions", "d8/d3e/backend__conformance_8hpp.html#ab987951a8aa54ca18ee162284c4f077b", null ],
+    [ "morph::ui::testing::detail::selectSearchesOnTheServer", "d8/d3e/backend__conformance_8hpp.html#a2ebd045fb2a2f10daf0b3777a5762407", null ],
+    [ "morph::ui::testing::detail::selectChoosesSeveral", "d8/d3e/backend__conformance_8hpp.html#a2be69a56eeb277af57f0f19e0876dcc4", null ],
     [ "morph::ui::testing::spotlightConformanceCases", "d8/d3e/backend__conformance_8hpp.html#a9af71d53ec8ba762ed204ded1ffdc171", null ],
     [ "morph::ui::testing::layoutConformanceCases", "d8/d3e/backend__conformance_8hpp.html#aecf398a21dce6aeb7feecf89f6d25313", null ],
     [ "morph::ui::testing::conformanceCases", "d8/d3e/backend__conformance_8hpp.html#a40f3611811880916195ad1becfbe3d46", null ]

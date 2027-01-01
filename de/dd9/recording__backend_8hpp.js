@@ -78,6 +78,7 @@ var recording__backend_8hpp =
     [ "morph::ui::testing::detail::enumName", "de/dd9/recording__backend_8hpp.html#a93fa1e8999d5b365361122403eee910a", null ],
     [ "morph::ui::testing::detail::enumName", "de/dd9/recording__backend_8hpp.html#a6ee12105c92c1c50ca781b3f92638493", null ],
     [ "morph::ui::testing::detail::enumName", "de/dd9/recording__backend_8hpp.html#a7b63806600d22d178fe57e072bd144c5", null ],
+    [ "morph::ui::testing::detail::formatSource", "de/dd9/recording__backend_8hpp.html#a9599f084e77de31a9878bb3cf03e875d", null ],
     [ "morph::ui::testing::detail::formatChartText", "de/dd9/recording__backend_8hpp.html#a7b58e6d8782e50eb528d793b7d742057", null ],
     [ "morph::ui::testing::detail::chartToneName", "de/dd9/recording__backend_8hpp.html#a914bf6ca7c25e257230867516dcfb362", null ],
     [ "morph::ui::testing::detail::chartStyleName", "de/dd9/recording__backend_8hpp.html#a84c1a42768915278e4aa1112e89d14d9", null ],

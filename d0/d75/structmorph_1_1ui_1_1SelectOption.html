@@ -121,7 +121,7 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d0/d75/structm
 </div><!--header-->
 <div class="contents">
 
-<p>One option of a <span class="tt"><a class="el" href="../../d7/d7b/structmorph_1_1ui_1_1Select.html" title="A choice of one option.">Select</a></span>.  
+<p>One option of a <span class="tt"><a class="el" href="../../d7/d7b/structmorph_1_1ui_1_1Select.html" title="A choice of one option, or with multiple of several.">Select</a></span>.  
  <a href="#details">More...</a></p>
 
 <p><code>#include &lt;<a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>&gt;</code></p>
@@ -137,11 +137,15 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a163674172f40b3d90bbe118650999dd3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The option's identity.  <br /></td></tr>
 <tr class="memitem:abadf7c9aacb6f5dbec330b3ee6ba7f69" id="r_abadf7c9aacb6f5dbec330b3ee6ba7f69"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#abadf7c9aacb6f5dbec330b3ee6ba7f69">label</a></td></tr>
 <tr class="memdesc:abadf7c9aacb6f5dbec330b3ee6ba7f69"><td class="mdescLeft">&#160;</td><td class="mdescRight">The caption.  <br /></td></tr>
+<tr class="memitem:aad9ef446cb47201bc2420456e39c062d" id="r_aad9ef446cb47201bc2420456e39c062d"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#aad9ef446cb47201bc2420456e39c062d">group</a> {}</td></tr>
+<tr class="memdesc:aad9ef446cb47201bc2420456e39c062d"><td class="mdescLeft">&#160;</td><td class="mdescRight">The heading a dropdown gathers it under; empty for none. The other styles draw no headings.  <br /></td></tr>
+<tr class="memitem:ae468e4ac5530639797df7d4618cb8a36" id="r_ae468e4ac5530639797df7d4618cb8a36"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#ae468e4ac5530639797df7d4618cb8a36">detail</a> {}</td></tr>
+<tr class="memdesc:ae468e4ac5530639797df7d4618cb8a36"><td class="mdescLeft">&#160;</td><td class="mdescRight">Muted text a dropdown draws at the end of its row, such as a sample value, and searches as it does the label; empty for none. The other styles do not draw it.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
-<div class="textblock"><p>One option of a <span class="tt"><a class="el" href="../../d7/d7b/structmorph_1_1ui_1_1Select.html" title="A choice of one option.">Select</a></span>. </p>
+<div class="textblock"><p>One option of a <span class="tt"><a class="el" href="../../d7/d7b/structmorph_1_1ui_1_1Select.html" title="A choice of one option, or with multiple of several.">Select</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00862">862</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00863">863</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="ac6b06d7bcf428f8ffed9cc01a2513f4e" name="ac6b06d7bcf428f8ffed9cc01a2513f4e"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ac6b06d7bcf428f8ffed9cc01a2513f4e">&#9670;&#160;</a></span>operator==()</h2>
@@ -167,7 +171,7 @@ Public Attributes</h2></td></tr>
 </div><div class="memdoc">
 
 <p>Memberwise equality. </p>
-<dl class="section return"><dt>Returns</dt><dd>Whether key and label match. </dd></dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether all members match. </dd></dl>
 
 </div>
 </div>
@@ -186,7 +190,7 @@ Public Attributes</h2></td></tr>
 
 <p>The option's identity. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00864">864</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00865">865</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>
@@ -204,7 +208,43 @@ Public Attributes</h2></td></tr>
 
 <p>The caption. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00866">866</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00867">867</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aad9ef446cb47201bc2420456e39c062d" name="aad9ef446cb47201bc2420456e39c062d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aad9ef446cb47201bc2420456e39c062d">&#9670;&#160;</a></span>group</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::SelectOption::group {}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The heading a dropdown gathers it under; empty for none. The other styles draw no headings. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00870">870</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
+
+</div>
+</div>
+<a id="ae468e4ac5530639797df7d4618cb8a36" name="ae468e4ac5530639797df7d4618cb8a36"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#ae468e4ac5530639797df7d4618cb8a36">&#9670;&#160;</a></span>detail</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::ui::SelectOption::detail {}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Muted text a dropdown draws at the end of its row, such as a sample value, and searches as it does the label; empty for none. The other styles do not draw it. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d8/d11/view_8hpp_source.html#l00874">874</a> of file <a class="el" href="../../d8/d11/view_8hpp_source.html">view.hpp</a>.</p>
 
 </div>
 </div>

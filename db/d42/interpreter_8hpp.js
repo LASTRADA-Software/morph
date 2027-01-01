@@ -128,6 +128,7 @@ var interpreter_8hpp =
     [ "morph::ui::detail::jsonTextValue", "db/d42/interpreter_8hpp.html#a947da57a07ea4e8b7ce4adac1588dee4", null ],
     [ "morph::ui::detail::sizeText", "db/d42/interpreter_8hpp.html#afd27f48ad927e955aa50b0253f4e303c", null ],
     [ "morph::ui::detail::inlineBytes", "db/d42/interpreter_8hpp.html#a5f753954d68f2d37a5e848bf91cecd48", null ],
+    [ "morph::ui::detail::dataJson", "db/d42/interpreter_8hpp.html#ac34f36efb9361b0eb98da2b2ecf54b8f", null ],
     [ "morph::ui::detail::componentText", "db/d42/interpreter_8hpp.html#a5f4e265e1c5269ab0e9753a88f9ad52e", null ],
     [ "morph::ui::detail::componentNumber", "db/d42/interpreter_8hpp.html#aed759bf2ec3f1b2deb260b26badcd3cc", null ],
     [ "morph::ui::detail::componentPayload", "db/d42/interpreter_8hpp.html#a821faa7bf50e91cd9f6b87de303fd575", null ],

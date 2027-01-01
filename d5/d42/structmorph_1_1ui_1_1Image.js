@@ -7,6 +7,7 @@ var structmorph_1_1ui_1_1Image =
     [ "regions", "d5/d42/structmorph_1_1ui_1_1Image.html#afb46ccdd785d7d452d3d3685cc06493f", null ],
     [ "selectedRegion", "d5/d42/structmorph_1_1ui_1_1Image.html#aacfc22aa8dda726719ce91e729f88040", null ],
     [ "onRegion", "d5/d42/structmorph_1_1ui_1_1Image.html#ad68085f581aebcfbceebbfd5fdf3cc12", null ],
+    [ "onRegionHover", "d5/d42/structmorph_1_1ui_1_1Image.html#a41db6ecbc63693d3fe3c0ec7d39c8e05", null ],
     [ "onClick", "d5/d42/structmorph_1_1ui_1_1Image.html#a2ba9e326d42d02a96c500a81155a06c6", null ],
     [ "common", "d5/d42/structmorph_1_1ui_1_1Image.html#a5e947dc4f508d4f2e98b566471a79b23", null ]
 ];

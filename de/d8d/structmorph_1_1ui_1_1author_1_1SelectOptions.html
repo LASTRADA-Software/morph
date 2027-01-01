@@ -129,9 +129,9 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('de/d8d/structm
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a7c48086f57cff8d91c7d27f297758a90" id="r_a7c48086f57cff8d91c7d27f297758a90"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a>&#160;</td><td class="memItemRight"><a class="el" href="#a7c48086f57cff8d91c7d27f297758a90">options</a></td></tr>
-<tr class="memdesc:a7c48086f57cff8d91c7d27f297758a90"><td class="mdescLeft">&#160;</td><td class="mdescRight">The options: a list of <span class="tt">{key, <a class="el" href="#a73d2b98edeb214327c9ca08db299f2d4" title="The label: the accessible name.">label</a>}</span> records.  <br /></td></tr>
+<tr class="memdesc:a7c48086f57cff8d91c7d27f297758a90"><td class="mdescLeft">&#160;</td><td class="mdescRight">The options: a list of <span class="tt">{key, <a class="el" href="#a73d2b98edeb214327c9ca08db299f2d4" title="The label: the accessible name.">label</a>}</span> records, each maybe with the heading it is gathered under, <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#ae4dab94624ec422c5d37979c14794111" title="A group node: a labelled set of inputs, a fieldset with a legend.">group</a></span>, and muted text at the end of its row, <span class="tt">detail</span>.  <br /></td></tr>
 <tr class="memitem:a466cfdda02e951b35772dd7a656afbc4" id="r_a466cfdda02e951b35772dd7a656afbc4"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a>&#160;</td><td class="memItemRight"><a class="el" href="#a466cfdda02e951b35772dd7a656afbc4">selected</a></td></tr>
-<tr class="memdesc:a466cfdda02e951b35772dd7a656afbc4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The selected key.  <br /></td></tr>
+<tr class="memdesc:a466cfdda02e951b35772dd7a656afbc4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The selected key; with <span class="tt"><a class="el" href="#a8a5808bfa06ab6f5983caf77fbb3af86" title="Whether several options can be chosen; event and selected are then lists. Only for a dropdown.">multiple</a></span> the list of chosen keys, in the order chosen.  <br /></td></tr>
 <tr class="memitem:a73d2b98edeb214327c9ca08db299f2d4" id="r_a73d2b98edeb214327c9ca08db299f2d4"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a>&#160;</td><td class="memItemRight"><a class="el" href="#a73d2b98edeb214327c9ca08db299f2d4">label</a></td></tr>
 <tr class="memdesc:a73d2b98edeb214327c9ca08db299f2d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The label: the accessible name.  <br /></td></tr>
 <tr class="memitem:a9edd61b12e08d6b48d05817ed898c7fe" id="r_a9edd61b12e08d6b48d05817ed898c7fe"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a>&#160;</td><td class="memItemRight"><a class="el" href="#a9edd61b12e08d6b48d05817ed898c7fe">style</a></td></tr>
@@ -142,11 +142,19 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0a7ba94478b34f54af0c32ebc0ab3512"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html" title="A command list, run as one batch.">Commands</a> run with the chosen key.  <br /></td></tr>
 <tr class="memitem:a64004c822df7e1434df2cf8a158bdbc3" id="r_a64004c822df7e1434df2cf8a158bdbc3"><td class="memItemLeft"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a>&#160;</td><td class="memItemRight"><a class="el" href="#a64004c822df7e1434df2cf8a158bdbc3">onChange</a></td></tr>
 <tr class="memdesc:a64004c822df7e1434df2cf8a158bdbc3"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html" title="A command list, run as one batch.">Commands</a> run on a change.  <br /></td></tr>
+<tr class="memitem:a8a5808bfa06ab6f5983caf77fbb3af86" id="r_a8a5808bfa06ab6f5983caf77fbb3af86"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a8a5808bfa06ab6f5983caf77fbb3af86">multiple</a> = false</td></tr>
+<tr class="memdesc:a8a5808bfa06ab6f5983caf77fbb3af86"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether several options can be chosen; <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aadf2ee53bf6bd77c3ba71a176208ff94" title="The payload of the event whose command list runs.">event</a></span> and <span class="tt"><a class="el" href="#a466cfdda02e951b35772dd7a656afbc4" title="The selected key; with multiple the list of chosen keys, in the order chosen.">selected</a></span> are then lists. Only for a dropdown.  <br /></td></tr>
+<tr class="memitem:a5c264ea68d2396647beeb608b1419c27" id="r_a5c264ea68d2396647beeb608b1419c27"><td class="memItemLeft">SelectSearch&#160;</td><td class="memItemRight"><a class="el" href="#a5c264ea68d2396647beeb608b1419c27">search</a> = SelectSearch::None</td></tr>
+<tr class="memdesc:a5c264ea68d2396647beeb608b1419c27"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the open list has a search line, and who filters. Only for a dropdown.  <br /></td></tr>
+<tr class="memitem:a000d3c144cc4cc8387d7b65ab7fce327" id="r_a000d3c144cc4cc8387d7b65ab7fce327"><td class="memItemLeft"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a>&#160;</td><td class="memItemRight"><a class="el" href="#a000d3c144cc4cc8387d7b65ab7fce327">selectedLabel</a></td></tr>
+<tr class="memdesc:a000d3c144cc4cc8387d7b65ab7fce327"><td class="mdescLeft">&#160;</td><td class="mdescRight">The text shown for a chosen key the options lack, with <span class="tt">SelectSearch::Server</span>; with <span class="tt"><a class="el" href="#a8a5808bfa06ab6f5983caf77fbb3af86" title="Whether several options can be chosen; event and selected are then lists. Only for a dropdown.">multiple</a></span> a list of texts in the order of <span class="tt"><a class="el" href="#a466cfdda02e951b35772dd7a656afbc4" title="The selected key; with multiple the list of chosen keys, in the order chosen.">selected</a></span>.  <br /></td></tr>
+<tr class="memitem:aab925de6ccd51e2046813b71c93842b3" id="r_aab925de6ccd51e2046813b71c93842b3"><td class="memItemLeft"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a>&#160;</td><td class="memItemRight"><a class="el" href="#aab925de6ccd51e2046813b71c93842b3">onSearch</a></td></tr>
+<tr class="memdesc:aab925de6ccd51e2046813b71c93842b3"><td class="mdescLeft">&#160;</td><td class="mdescRight"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html" title="A command list, run as one batch.">Commands</a> run after each edit of the search text, with <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aadf2ee53bf6bd77c3ba71a176208ff94" title="The payload of the event whose command list runs.">event</a></span> the text; for <span class="tt">SelectSearch::Server</span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>Options of <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a4c8c3649ab529963eda11e6d0ded064a" title="A select node.">select</a></span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04054">4054</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04058">4058</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a7c48086f57cff8d91c7d27f297758a90" name="a7c48086f57cff8d91c7d27f297758a90"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a7c48086f57cff8d91c7d27f297758a90">&#9670;&#160;</a></span>options</h2>
@@ -160,9 +168,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The options: a list of <span class="tt">{key, <a class="el" href="#a73d2b98edeb214327c9ca08db299f2d4" title="The label: the accessible name.">label</a>}</span> records. </p>
+<p>The options: a list of <span class="tt">{key, <a class="el" href="#a73d2b98edeb214327c9ca08db299f2d4" title="The label: the accessible name.">label</a>}</span> records, each maybe with the heading it is gathered under, <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#ae4dab94624ec422c5d37979c14794111" title="A group node: a labelled set of inputs, a fieldset with a legend.">group</a></span>, and muted text at the end of its row, <span class="tt">detail</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04056">4056</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04062">4062</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -178,9 +186,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The selected key. </p>
+<p>The selected key; with <span class="tt"><a class="el" href="#a8a5808bfa06ab6f5983caf77fbb3af86" title="Whether several options can be chosen; event and selected are then lists. Only for a dropdown.">multiple</a></span> the list of chosen keys, in the order chosen. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04058">4058</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04064">4064</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -198,7 +206,7 @@ Public Attributes</h2></td></tr>
 
 <p>The label: the accessible name. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04060">4060</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04066">4066</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -216,7 +224,7 @@ Public Attributes</h2></td></tr>
 
 <p>The presentation, such as <span class="tt">radio</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04062">4062</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04068">4068</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -234,7 +242,7 @@ Public Attributes</h2></td></tr>
 
 <p>What happens to a selection the options no longer hold. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04064">4064</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04070">4070</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -252,7 +260,7 @@ Public Attributes</h2></td></tr>
 
 <p><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html" title="A command list, run as one batch.">Commands</a> run with the chosen key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04066">4066</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04072">4072</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -270,7 +278,79 @@ Public Attributes</h2></td></tr>
 
 <p><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html" title="A command list, run as one batch.">Commands</a> run on a change. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04068">4068</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04074">4074</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a8a5808bfa06ab6f5983caf77fbb3af86" name="a8a5808bfa06ab6f5983caf77fbb3af86"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8a5808bfa06ab6f5983caf77fbb3af86">&#9670;&#160;</a></span>multiple</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::author::SelectOptions::multiple = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether several options can be chosen; <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aadf2ee53bf6bd77c3ba71a176208ff94" title="The payload of the event whose command list runs.">event</a></span> and <span class="tt"><a class="el" href="#a466cfdda02e951b35772dd7a656afbc4" title="The selected key; with multiple the list of chosen keys, in the order chosen.">selected</a></span> are then lists. Only for a dropdown. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04076">4076</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a5c264ea68d2396647beeb608b1419c27" name="a5c264ea68d2396647beeb608b1419c27"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a5c264ea68d2396647beeb608b1419c27">&#9670;&#160;</a></span>search</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">SelectSearch morph::ui::author::SelectOptions::search = SelectSearch::None</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the open list has a search line, and who filters. Only for a dropdown. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04078">4078</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a000d3c144cc4cc8387d7b65ab7fce327" name="a000d3c144cc4cc8387d7b65ab7fce327"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a000d3c144cc4cc8387d7b65ab7fce327">&#9670;&#160;</a></span>selectedLabel</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../d1/dc0/author_8hpp.html#a6cf67f27ce681eb17a9e041051b30122">AnyHandle</a> morph::ui::author::SelectOptions::selectedLabel</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The text shown for a chosen key the options lack, with <span class="tt">SelectSearch::Server</span>; with <span class="tt"><a class="el" href="#a8a5808bfa06ab6f5983caf77fbb3af86" title="Whether several options can be chosen; event and selected are then lists. Only for a dropdown.">multiple</a></span> a list of texts in the order of <span class="tt"><a class="el" href="#a466cfdda02e951b35772dd7a656afbc4" title="The selected key; with multiple the list of chosen keys, in the order chosen.">selected</a></span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04081">4081</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+
+</div>
+</div>
+<a id="aab925de6ccd51e2046813b71c93842b3" name="aab925de6ccd51e2046813b71c93842b3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aab925de6ccd51e2046813b71c93842b3">&#9670;&#160;</a></span>onSearch</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname"><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html">Commands</a> morph::ui::author::SelectOptions::onSearch</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p><a class="el" href="../../dd/de0/classmorph_1_1ui_1_1author_1_1Commands.html" title="A command list, run as one batch.">Commands</a> run after each edit of the search text, with <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#aadf2ee53bf6bd77c3ba71a176208ff94" title="The payload of the event whose command list runs.">event</a></span> the text; for <span class="tt">SelectSearch::Server</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l04083">4083</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
