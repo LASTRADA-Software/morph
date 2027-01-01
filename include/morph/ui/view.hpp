@@ -2688,13 +2688,35 @@ struct Custom {
     std::function<void(std::string event, std::string payload)> onEvent;
 };
 
+/// @brief Content that is mounted once and shown by one of its places at a time.
+struct MovingContent {
+    /// @brief The content; never null.
+    Node node;
+};
+
+/// @brief A place of content that moves: a column that holds the content while it is the first of the content's
+///        mounted places, by `order`, whose `when` holds, and is hidden otherwise.
+///
+/// The content is mounted when a place first shows it, moves with its widgets and their state
+/// (`ContainerWidget::takeChild`), and is unmounted with its last place.
+struct Moving {
+    /// @brief The content; its places share the object.
+    std::shared_ptr<MovingContent const> content;
+    /// @brief Where the place stands among the content's places.
+    std::size_t order = 0;
+    /// @brief Whether the content may be here.
+    Prop<bool> when = true;
+    /// @brief Enablement, layout, drag-and-drop. Its `visible` is not read: `when` decides it.
+    Common common{};
+};
+
 /// @brief What a `Node` points at: exactly one node kind.
 struct NodeData {
     /// @brief The node.
     std::variant<Text, Button, TextInput, Checkbox, Select, Menu, Column, Row, Grid, Spacer, Panel, Scroll, Switch,
                  Tabs, Dialog, Busy, ForEach, Table, DateTimeInput, Slider, FilePicker, Banner, Badge, Progress, Steps,
                  KeyValue, EmptyState, Drawer, Splitter, Collapsible, DropZone, Custom, ActionBar, Chart, Page,
-                 PageRegion, AccentedCell, MarkedCell, ColorInput, Image, Tree>
+                 PageRegion, AccentedCell, MarkedCell, ColorInput, Image, Tree, Moving>
         kind;
 };
 
@@ -2970,6 +2992,17 @@ template <typename RowT>
 /// @param spec The region.
 /// @return The node.
 [[nodiscard]] inline Node pageRegion(PageRegion spec) { return detail::makeNode(std::move(spec)); }
+
+/// @brief A place of content that moves.
+/// @param spec The node.
+/// @return The node.
+/// @throws std::invalid_argument when it has no content.
+[[nodiscard]] inline Node moving(Moving spec) {
+    if (spec.content == nullptr || spec.content->node == nullptr) {
+        throw std::invalid_argument{"morph::ui::moving: the content of a moving node is null"};
+    }
+    return detail::makeNode(std::move(spec));
+}
 
 /// @brief A component loaded by name, mounted by `Mounted` as its fallback.
 /// @param spec The node.

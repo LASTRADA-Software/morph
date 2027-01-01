@@ -387,6 +387,183 @@ TEST_CASE("ui parts: what a part declares runs though its view reads nothing of 
     CHECK(h.diagnostics.empty());
 }
 
+namespace {
+
+/// A part that moves with a field of its own, and a switch for the place before it.
+constexpr std::string_view kCard =
+    R"("card": {"moves": true, "scope": {"state": {"typed": {"type": "string", "init": ""}}},
+    "view": {"kind": "column", "children": [
+      {"kind": "textInput", "id": "field", "label": "field", "value": {"ref": "typed"},
+       "onChange": [{"set": "typed", "value": {"ref": "event"}}]},
+      {"kind": "text", "text": {"ref": "typed"}}]}})";
+
+/// The log's entries that say a widget was taken or destroyed.
+std::vector<std::string> moves(Harness const& h) {
+    std::vector<std::string> found;
+    for (std::string const& line : h.backend.log()) {
+        if (line.starts_with("take ") || line.starts_with("destroy ")) {
+            found.push_back(line);
+        }
+    }
+    return found;
+}
+
+}  // namespace
+
+// Mutations: bind each place's `when` on its own (the card is hidden between the two, or moves twice); build the part
+// at each place (the field is another widget); take the last place that holds.
+TEST_CASE("ui parts: a part that moves is built once and shown by the first place that holds",
+          "[ui][interpreter][parts][moves]") {
+    Harness h;
+    auto const screen = h.mount(screenOf(kCard, R"({"kind": "column", "testId": "left", "children": [
+                     {"kind": "place", "part": "card", "testId": "one", "when": {"fn": "eq", "args": [{"ref": "on"}, "b"]}}]},
+                  {"kind": "column", "testId": "right", "children": [
+                     {"kind": "place", "part": "card", "testId": "two", "when": {"fn": "ne", "args": [{"ref": "on"}, "c"]}}]},
+                  {"kind": "button", "label": "a", "onClick": [{"set": "on", "value": "a"}]},
+                  {"kind": "button", "label": "b", "onClick": [{"set": "on", "value": "b"}]},
+                  {"kind": "button", "label": "c", "onClick": [{"set": "on", "value": "c"}]},
+                  {"kind": "button", "label": "focus", "onClick": [{"focus": "field"}]})"));
+    auto const shown = [&h](std::string_view place) {
+        return h.backend.prop(h.byTestId("Column", place), "visible") != "false";
+    };
+    auto const press = [&h](std::string_view label) {
+        h.backend.click(h.find("Button", "label", label));
+        h.settle();
+    };
+    int const field = h.find("TextInput", "caption", "field");
+    CHECK(h.backend.all("TextInput").size() == 1);
+    CHECK_FALSE(shown("one"));
+    CHECK(shown("two"));
+    press("focus");
+    CHECK(h.backend.focused() == field);
+    h.backend.edit(field, "half");
+    h.settle();
+
+    h.backend.clearLog();
+    press("b");
+    CHECK(shown("one"));
+    CHECK_FALSE(shown("two"));
+    CHECK(moves(h).size() == 1);
+    CHECK(h.find("TextInput", "caption", "field") == field);
+    CHECK(h.backend.prop(field, "text") == "half");
+    CHECK(h.backend.focused() == field);
+
+    // No place holds: the card stays where it is, out of sight, and comes back as it was.
+    h.backend.clearLog();
+    press("c");
+    CHECK_FALSE(shown("one"));
+    CHECK_FALSE(shown("two"));
+    CHECK(moves(h).empty());
+    press("a");
+    CHECK(shown("two"));
+    CHECK(moves(h).size() == 1);
+    CHECK(h.backend.prop(field, "text") == "half");
+    CHECK(h.diagnostics.empty());
+}
+
+// Mutations: let the card go with the place that shows it (the field is destroyed); keep it with no place left (it is
+// still there at the end).
+TEST_CASE("ui parts: a part that moves lives as long as one of its places", "[ui][interpreter][parts][moves]") {
+    Harness h;
+    auto const screen = h.mount(screenOf(kCard, R"({"kind": "switch", "on": {"ref": "on"}, "cases": [
+                     {"when": "a", "children": [{"kind": "place", "part": "card"}]}]},
+                  {"kind": "switch", "on": {"ref": "shared"}, "cases": [
+                     {"when": "s", "children": [{"kind": "place", "part": "card", "when": false}]}]},
+                  {"kind": "button", "label": "first", "onClick": [{"set": "on", "value": "b"}]},
+                  {"kind": "button", "label": "second", "onClick": [{"set": "shared", "value": "t"}]})"));
+    int const field = h.find("TextInput", "caption", "field");
+    h.backend.edit(field, "half");
+    h.settle();
+    h.backend.click(h.find("Button", "label", "first"));
+    h.settle();
+    REQUIRE(h.backend.exists(field));
+    CHECK(h.backend.prop(field, "text") == "half");
+    h.backend.click(h.find("Button", "label", "second"));
+    h.settle();
+    CHECK_FALSE(h.backend.exists(field));
+    CHECK(h.diagnostics.empty());
+}
+
+// Mutation: leave the new place shown when the back end throws (it is empty, beside the one that holds the card).
+TEST_CASE("ui parts: a part that a back end cannot move stays whole where it is", "[ui][interpreter][parts][moves]") {
+    Harness h;
+    auto const screen = h.mount(screenOf(
+        kCard,
+        R"({"kind": "place", "part": "card", "testId": "one", "when": {"fn": "eq", "args": [{"ref": "on"}, "b"]}},
+                  {"kind": "place", "part": "card", "testId": "two"},
+                  {"kind": "button", "label": "b", "onClick": [{"set": "on", "value": "b"}]},
+                  {"kind": "button", "label": "a", "onClick": [{"set": "on", "value": "a"}]})"));
+    int const field = h.find("TextInput", "caption", "field");
+    h.backend.edit(field, "half");
+    h.settle();
+    auto const press = [&h](std::string_view label) {
+        h.backend.click(h.find("Button", "label", label));
+        h.settle();
+    };
+    h.backend.refuseTakes(true);
+    {
+        morph::testing::OwnerProbeRecorder const probe{h.owner.coreExecutor()};
+        press("b");
+        CHECK(probe.count(morph::reactive::detail::site::kEffectThrew) == 1);
+    }
+    CHECK(h.backend.prop(h.byTestId("Column", "one"), "visible") == "false");
+    CHECK(h.backend.prop(h.byTestId("Column", "two"), "visible") != "false");
+    CHECK(h.backend.prop(field, "text") == "half");
+    h.backend.refuseTakes(false);
+    press("a");
+    press("b");
+    CHECK(h.backend.prop(h.byTestId("Column", "one"), "visible") != "false");
+    CHECK(h.backend.prop(h.byTestId("Column", "two"), "visible") == "false");
+    CHECK(h.backend.prop(field, "text") == "half");
+}
+
+// Mutation: drop the check a case is about.
+TEST_CASE("ui parts: what the loader refuses of a part that moves", "[ui][document][parts][moves]") {
+    REQUIRE(refusal(screenOf(kCard, R"({"kind": "place", "part": "card", "when": true})")).empty());
+    std::string_view const where =
+        "a part that moves is placed in the screen's view, not in a row, a dialog, a drawer or another part";
+    for (std::string const over : {"dialog", "drawer"}) {
+        CAPTURE(over);
+        CHECK(refusal(screenOf(kCard, R"({"kind": ")" + over + R"(", "id": "d", "title": "D", "children": [
+                                         {"kind": "place", "part": "card"}]})")) ==
+              "/view/children/0/children/0: " + std::string{where});
+    }
+    CHECK(refusal(screenOf(kCard, R"({"kind": "forEach", "rows": {"lit": []}, "key": {"row": "id"}, "children": [
+                                         {"kind": "place", "part": "card"}]})"))
+              .ends_with(where));
+    CHECK(refusal(screenOf(std::string{kCard} + R"(, "p": {"view": {"kind": "place", "part": "card"}})",
+                           R"({"kind": "place", "part": "p"})"))
+              .ends_with(where));
+    CHECK(refusal(screenOf(kCard, R"({"kind": "place", "part": "card", "visible": true})")) ==
+          "/view/children/0/visible: `when` decides whether a part that moves is shown here");
+    CHECK(refusal(screenOf(kEntry, R"({"kind": "place", "part": "entry", "args": {"title": "A"}, "when": true})")) ==
+          "/view/children/0/when: `when` chooses the place of a part that `moves`; use `visible`");
+    CHECK(refusal(screenOf(R"("p": {"moves": true, "params": {"a": "any"}, "view": {"kind": "text", "text": "x"}})",
+                           R"({"kind": "place", "part": "p"})")) ==
+          "/parts/p/params: a part that moves takes no params, since its places may differ; it reads the screen");
+    CHECK(refusal(screenOf(R"("p": {"moves": 1, "view": {"kind": "text", "text": "x"}})",
+                           R"({"kind": "place", "part": "p"})")) == "/parts/p/moves: `moves` is true or false");
+}
+
+// Mutations: say nothing; say it although a place outside the switch keeps the content.
+TEST_CASE("ui parts: places that cannot hand a part over are warned of", "[ui][document][parts][moves]") {
+    auto const warned = [](std::string_view more) {
+        auto const loaded = ui::loadDocumentText(
+            screenOf(kCard, std::string{more} + R"({"kind": "switch", "on": {"ref": "on"}, "cases": [
+                     {"when": "a", "children": [{"kind": "place", "part": "card"}]}],
+                     "default": [{"kind": "place", "part": "card"}]})"));
+        REQUIRE(loaded.has_value());
+        std::vector<std::string> paths;
+        for (ui::LoadWarning const& warning : loaded->warnings) {
+            CHECK(warning.kind == ui::LoadWarningKind::ContentLost);
+            paths.push_back(warning.path);
+        }
+        return paths;
+    };
+    CHECK(warned("") == Texts{"/view/children/0/default/0"});
+    CHECK(warned(R"({"kind": "place", "part": "card", "when": false},)").empty());
+}
+
 // Mutations: write the part under its own id alone, or the args under `props`.
 TEST_CASE("ui parts: the builder writes a part and its places", "[ui][author][parts]") {
     namespace author = ui::author;

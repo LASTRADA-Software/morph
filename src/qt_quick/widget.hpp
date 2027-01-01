@@ -53,6 +53,8 @@ public:
     [[nodiscard]] Context& context() const noexcept { return *_context; }
     /// The container it is in, or null.
     [[nodiscard]] ContainerCore* container() const noexcept { return _container; }
+    /// Tells the widget that @p container holds it now.
+    void heldBy(ContainerCore& container) noexcept { _container = &container; }
     /// Called by the container when it lets go of this child.
     void detachedFrom(ContainerCore const& container) noexcept;
 
@@ -164,6 +166,9 @@ public:
     void release(ItemBase& child) noexcept;
     /// Moves @p child before the child now at @p index; past the end means last.
     void move(ItemBase& child, std::size_t index);
+    /// Takes @p child from its container and puts it before the child now at @p index. The focus, the cursor and the
+    /// selection stay in it, and an edit in it goes on.
+    void take(ItemBase& child, std::size_t index);
     /// Places the children across this container's axis: writes `crossAlign` on every child it holds, and on each
     /// one it adopts later. Adoption runs in a child's constructor, so a container aligned after its children were
     /// made reaches them here.
@@ -304,6 +309,12 @@ public:
     void moveChild(ui::Widget& child, std::size_t index) override {
         if (ItemBase* const base = baseOf(child)) {
             move(*base, index);
+        }
+    }
+
+    void takeChild(ui::Widget& child, std::size_t index) override {
+        if (ItemBase* const base = baseOf(child)) {
+            take(*base, index);
         }
     }
 

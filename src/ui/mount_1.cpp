@@ -1530,6 +1530,122 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Switch const& spec, Container
     return widget;
 }
 
+void Mounter::MovingPlace::show(bool shown) {
+    if (shown != isShown) {
+        isShown = shown;
+        column->setVisible(shown);
+        flags->set(true, shown);
+    }
+}
+
+Mounter::MovingPlace* Mounter::firstHolding(MovingState const& state) {
+    MovingPlace* first = nullptr;
+    for (MovingPlace* const place : state.places) {
+        if (place->holds && (first == nullptr || place->order < first->order)) {
+            first = place;
+        }
+    }
+    return first;
+}
+
+void Mounter::moveTo(MovingState& state, MovingPlace& next) {
+    if (state.at == &next) {
+        return;
+    }
+    next.column->takeChild(*state.root, 0);
+    if (auto const entry = _chain.find(state.root); entry != _chain.end()) {
+        if (auto const above = _chain.find(state.at->column); above != _chain.end()) {
+            std::erase(above->second.children, state.root);
+        }
+        entry->second.parent = next.column;
+        _chain[next.column].children.push_back(state.root);
+    }
+    state.at = &next;
+}
+
+void Mounter::showMoving(MovingState& state, MovingPlace* next) {
+    if (next != nullptr) {
+        // Shown before the content comes, so that the focus can stay in it.
+        next->show(true);
+        if (state.content != nullptr) {
+            try {
+                moveTo(state, *next);
+            } catch (...) {
+                // The content stays where it is and as it is shown there; the next change tries again.
+                next->show(next == state.at);
+                throw;
+            }
+        } else {
+            state.content = underOverlay(nullptr, [&] {
+                return mountPass([&] {
+                    auto content = std::make_unique<reactive::Scope>(*_rt, next->depth + 2);
+                    _rt->untracked([&] { state.root = mount(*content, next->content->node, next->column); });
+                    return content;
+                });
+            });
+            state.at = next;
+        }
+    }
+    for (MovingPlace* const place : state.places) {
+        place->show(place == next);
+    }
+}
+
+// Content whose place goes moves on even where no other place holds it, so it lives as long as it has a place.
+void Mounter::leaveMoving(MovingPlace& place) noexcept {
+    auto const found = _moving.find(place.content.get());
+    if (found == _moving.end()) {
+        return;
+    }
+    MovingState& state = found->second;
+    std::erase(state.places, &place);
+    if (state.places.empty()) {
+        state.chooser.reset();
+        state.content.reset();
+        _moving.erase(found);
+        return;
+    }
+    if (state.at != &place) {
+        return;
+    }
+    MovingPlace* const next = firstHolding(state);
+    try {
+        if (next != nullptr) {
+            showMoving(state, next);
+        } else {
+            moveTo(state, *state.places.front());
+        }
+    } catch (...) {
+        // A backend that cannot move it leaves it in a column that goes now, so it goes first.
+        state.content.reset();
+        state.at = nullptr;
+        state.root = nullptr;
+    }
+}
+
+Widget& Mounter::mountKind(reactive::Scope& scope, Moving const& spec, ContainerWidget* parent) {
+    StackWidget& column = scope.adopt(_backend->createStack(parent, Axis::Vertical));
+    applyCommon(scope, column, spec.common);
+    ChainFlags const& flags = scope.make<ChainFlags>(_chainFlags, &column);
+    auto& place = scope.make<MovingPlace>(*this, spec, column, flags, scope.depth());
+    MovingState& state = _moving[spec.content.get()];
+    state.places.push_back(&place);
+    std::size_t deepest = 0;
+    for (MovingPlace const* const each : state.places) {
+        deepest = std::max(deepest, each->depth);
+    }
+    // Made again for each place, one level below the deepest, so that it never reads the `when` of a place that is
+    // about to go.
+    state.chooser = std::make_unique<reactive::Scope>(*_rt, deepest + 1);
+    state.chooser->effect([this, &state] {
+        for (MovingPlace* const each : state.places) {
+            each->holds = each->when.evaluate();
+        }
+        _rt->untracked([&] { showMoving(state, firstHolding(state)); });
+    });
+    return column;
+}
+
 Widget& Mounter::mountKind(reactive::Scope& scope, Tabs const& spec, ContainerWidget* parent) {
     TabsWidget& widget = scope.adopt(_backend->createTabs(parent));
     applyCommon(scope, widget, spec.common);

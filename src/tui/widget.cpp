@@ -18,6 +18,7 @@
 #include <memory>
 #include <morph/ui/detail/chord.hpp>
 #include <numeric>
+#include <optional>
 #include <ranges>
 #include <stdexcept>
 #include <utility>
@@ -902,6 +903,34 @@ void ContainerBase::move(WidgetBase& child, std::size_t index) {
     auto const position = static_cast<std::ptrdiff_t>(std::min(index, _children.size()));
     _children.insert(std::next(_children.begin(), position), &child);
     refresh();
+}
+
+void ContainerBase::take(WidgetBase& child, std::size_t index) {
+    auto& screen = *child.context().screen;
+    auto* focused = screen.focusedComponent();
+    if (focused != nullptr && !isWithin(focused, child.view())) {
+        focused = nullptr;
+    }
+    // Out of reach here the focus cannot stay, and a field out of reach reports nothing more.
+    if (focused != nullptr && !actionable()) {
+        focused = nullptr;
+        if (!child.completeEdit()) {
+            return;
+        }
+    }
+    // A view that changes its parent leaves the screen for a moment, which takes the focus from it.
+    std::optional<GivenUpEdit> kept;
+    if (focused != nullptr) {
+        kept.emplace(child.context());
+    }
+    if (auto* const from = child.container()) {
+        from->forget(child);
+    }
+    attach(child);
+    move(child, index);
+    if (focused != nullptr) {
+        screen.setFocus(focused);
+    }
 }
 
 std::vector<WidgetBase*> ContainerBase::shownChildren() const {

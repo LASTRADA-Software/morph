@@ -3125,6 +3125,11 @@ private:
     std::vector<RowSpan> rowSpansOf(Value const& value, std::vector<std::string> const& columns,
                                     std::string const& path, bool& noted);
     Node lowerBoundary(DocNode const& node, LowerCtx const& ctx);
+    [[nodiscard]] std::shared_ptr<BoundaryRuntime> boundaryQueries(DocNode const& node, LowerCtx const& ctx);
+    [[nodiscard]] static std::shared_ptr<Bindings const> boundaryBindings(
+        LowerCtx const& ctx, std::shared_ptr<BoundaryRuntime> const& boundary);
+    [[nodiscard]] Node boundarySwitch(DocNode const& node, LowerCtx const& ctx,
+                                      std::shared_ptr<BoundaryRuntime> const& boundary, std::array<Node, 3>& nodes);
     /// A group: a column of its legend (a text carrying the mark), its children, its description and its shown
     /// errors, named and announced as a group.
     Node lowerGroup(DocNode const& node, LowerCtx const& ctx, ElementState* element, std::vector<Node> children);
@@ -3137,6 +3142,10 @@ private:
     /// The part @p node, a `place`, names, lowered in a scope of its own: a child of the screen's scope, and content
     /// of the place's.
     Node lowerPlace(DocNode const& node, LowerCtx const& ctx);
+
+    /// The place @p node of @p part, which moves. The part is lowered with its first place and kept while one of them
+    /// is, so a place lowered again later finds it.
+    Node lowerMoving(Part const& part, DocNode const& node, LowerCtx const& ctx);
 
     /// A record of the expressions under @p key of @p node, each read at the node.
     static std::function<Value()> recordOf(DocNode const& node, std::string_view key, LowerCtx const& ctx);
@@ -3389,6 +3398,8 @@ private:
     void logList(Commands const& commands);
 
     std::shared_ptr<Document const> _doc;
+    /// The parts that move, as lowered, while a place of each is kept.
+    std::map<Part const*, std::weak_ptr<MovingContent const>> _movingParts;
     SlotId _slots = 1;
     /// @brief Expires with the screen, so a reply that arrives after it is gone reports nothing.
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);

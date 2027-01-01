@@ -3332,6 +3332,18 @@ public:
         return PartRef{name};
     }
 
+    /// @brief A part that moves: it is built once, and the first of its places whose condition holds shows it, with
+    ///        what is typed in it, the focus and the scroll positions. It takes no params.
+    /// @param name The part's name.
+    /// @param body Declares on the part's own scope and returns the view.
+    /// @return The reference `placeWhen` nodes name.
+    PartRef movingPart(std::string const& name, std::function<Node(DeclScope&)> const& body) {
+        PartRef made = part(name, {}, body);
+        Json& decl = std::get<Json::object_t>(_parts.data).find(name)->second;
+        detail::put(decl, "moves", true);
+        return made;
+    }
+
     /// @brief A `columns` point: the user reorders, hides and resizes a table's columns.
     /// @param name  The point's name.
     /// @param table The table.
@@ -6434,6 +6446,17 @@ struct CustomOptions {
         }
         node.raw("args", std::move(given));
     }
+    return node.done();
+}
+
+/// @brief A `place` node of a part that moves.
+/// @param part The part.
+/// @param when Whether the part may be here; the first place in the document whose condition holds shows it.
+/// @return The node.
+[[nodiscard]] inline Node placeWhen(PartRef const& part, AnyHandle const& when) {
+    detail::NodeWriter node{"place"};
+    node.text("part", part.name());
+    node.put("when", when);
     return node.done();
 }
 

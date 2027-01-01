@@ -421,6 +421,13 @@ inline constexpr int kDialogGap = 3;
 [[nodiscard]] Node holding(std::vector<Node> children, std::shared_ptr<RtScope> scope,
                            std::vector<KeyBinding> keys = {}, int gap = 0);
 
+/// @brief @p node, holding a scope for as long as it is mounted, in its `visible` as `holding` does, without a column
+///        around it. A component of the application has no `visible`, so that gets the column.
+/// @param node  The node.
+/// @param scope The scope.
+/// @return The node.
+[[nodiscard]] Node keeping(Node node, std::shared_ptr<RtScope> scope);
+
 /// @brief Whether an expression reads a name in @p names.
 /// @param expr  The expression.
 /// @param names The names.

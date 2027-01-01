@@ -234,6 +234,14 @@ native state — properties, handlers, focus, selection, the text a user typed i
 whose toolkit can only remove and re-add a child must carry that state across. Only the mount
 reorders children, and only through this.
 
+`ContainerWidget::takeChild(child, index)` takes `child` from the container that holds it and puts it before the child
+now at `index`. As with `moveChild`, the child and all it holds keep their native state, the text a user typed, the
+scroll positions, the focus, the cursor and the selection included, and report nothing: **a field being edited is not
+left, so it commits nothing.** A toolkit that takes the focus from a widget as its parent changes gives it back within
+the call. Only where the focus cannot stay, as the new container is not shown, is the field left as at any other loss of
+the focus. A component of the application is outside this promise: it may see its focus go and come back. Only the
+mount calls it, for content that moves ([`view_tree.md`](view_tree.md)).
+
 | Container | Children |
 |---|---|
 | `StackWidget` | In order along the axis fixed at creation, `setGap` apart; a row's or a column's natural length along the axis is the other children's lengths and the gaps plus, for its stretching children together, the weights' sum times the largest of their naturals per weight (`W * max(n / w)`, `n` within the child's bounds and at least its content minimum), so that each share is at least its child's natural; with one stretching child that is its natural. A row's width asked for without regard to its own width (`widthFreeNatural` on Qt Quick) follows the same rule; `setAlign` places them across the axis and `setJustify` the spare length along it. A wrapping row (`setWrap(true)`, called before its first child) fills lines in order: each shown child has a basis (a content child its natural width, a fixed child its amount, a stretch child its minimum width, no more than its natural width, else its natural width, each within its bounds and at most the row's width); a child starts a new line when its basis and a gap do not fit after those on the line (a line always holds one child; a child with no basis takes no gap and starts no line); on a line the stretch children share the spare width by weight, each stopping at its maximum, and a line with none places it by `justify`; a line is as tall as its tallest child, `align` places a child down it, and lines are a gap apart, the same step as between children; a child wider than the row sits alone at the row's width. Its natural width is its children's on one line, its natural height its lines' at the width it is given. A divided stack (`setDivided(true)`, called before its first child, never on a wrapping row) draws a 1 px rule in the theme's divider colour between each two shown children, centred in the gap, horizontal in a column and vertical in a row; the rule takes 1 px of its own, so a gap of 0 still separates the children. The terminal draws no rule: it would take a row of its own and double a list's height, and its lines are already apart |
@@ -426,7 +434,7 @@ child does. Across, a child its maximum stops from filling is placed by its alig
 | Interface | Setters | Handlers |
 |---|---|---|
 | `Widget` | `setVisible`, `setEnabled`, `setLayout(LayoutHints)`, `setDragKey(optional<Key>)`, `setAccessibleName`, `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface` (may be called again, and restyles the widget and everything inside it; empty is the theme's default), `focus()` | `setDropTarget(accepts, onDrop, positions)` (`setDropHandler(accepts, onDrop)` for a target that takes a drop onto itself only), `setKeys(chords, onChord)` (the chord pressed) |
-| `ContainerWidget` | `moveChild(child, index)` | — |
+| `ContainerWidget` | `moveChild(child, index)`, `takeChild(child, index)` | — |
 | `FieldWidget` (base of Text and the seven inputs) | `setReadOnly`, `setRequired`, `setErrors(messages)`, `setStale`, `setDescription`, `setCaptionHint`, `setTone` (a text refuses `setDescription` and `setCaptionHint`; its tone is its colour, whatever its role) | — |
 | `TextWidget` | `setText`, `setRole`, `setSpans`, `setAlign(TextAlign)` (once, only when the document gives an alignment) | — |
 | `ButtonWidget` | `setLabel`, `setEmphasis`, `setIcon` (once, for a button with an icon), `setStyle` (once, for an item), `setShape`, `setSize`, `setMono` (each once, only for a non-default value), `setSelected`, `content()` (an item's content, asked for only when it has some) | `setOnClick` (Enter, Space or a click) |

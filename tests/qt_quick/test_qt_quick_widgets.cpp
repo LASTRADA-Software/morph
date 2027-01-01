@@ -465,6 +465,45 @@ TEST_CASE("qt_quick widgets: typing into a text input reports each edit, Enter c
     CHECK(log.empty());
 }
 
+// Mutations: only change the item's parent (the focus and the selection are gone); give the focus back without telling
+// the field it is not left (it commits "abc").
+TEST_CASE("qt_quick widgets: a field taken into another container goes on being edited", "[qt_quick]") {
+    ui::TextInputMode const mode = GENERATE(ui::TextInputMode::SingleLine, ui::TextInputMode::Multiline);
+    CAPTURE(static_cast<int>(mode));
+    Scene scene;
+    auto root = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto left = scene.backend().createStack(root.get(), ui::Axis::Vertical);
+    auto scroll = scene.backend().createScroll(root.get(), ui::Axis::Vertical);
+    auto right = scene.backend().createStack(scroll.get(), ui::Axis::Vertical);
+    auto card = scene.backend().createStack(left.get(), ui::Axis::Vertical);
+    auto input = scene.backend().createTextInput(card.get(), mode);
+    std::vector<std::string> commits;
+    input->setOnCommit([&commits](std::string const& text) { commits.push_back(text); });
+    scene.settle();
+    input->focus();
+    scene.type(QStringLiteral("abc"));
+    QQuickItem& control = Scene::controlOf(*input);
+    QMetaObject::invokeMethod(&control, "select", Q_ARG(int, 2), Q_ARG(int, 1));
+
+    right->takeChild(*card, 0);
+    scene.settle();
+    CHECK(control.hasActiveFocus());
+    CHECK(control.property("selectedText").toString() == QStringLiteral("b"));
+    CHECK(control.property("cursorPosition").toInt() == 1);
+    CHECK(commits.empty());
+    scene.type(QStringLiteral("X"));
+    left->takeChild(*card, 0);
+    scene.settle();
+    scene.type(QStringLiteral("Y"));
+    CHECK(commits.empty());
+
+    // Out of sight the focus cannot stay, and the field is left.
+    scroll->setVisible(false);
+    right->takeChild(*card, 0);
+    scene.settle();
+    CHECK(commits == std::vector<std::string>{"aXYc"});
+}
+
 // Mutation: never show the unit label (no visible `kg` inside the field).
 TEST_CASE("qt_quick widgets: a text input draws its unit inside the field, and the text stops before it",
           "[qt_quick]") {

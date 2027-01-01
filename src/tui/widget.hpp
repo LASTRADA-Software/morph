@@ -268,11 +268,11 @@ public:
     /// Asks the screen for a full repaint on the next draw, and drops every kept measure.
     void refresh() const;
 
-protected:
     /// Completes the edit of the focused text field inside this widget, before a change takes it out of reach. False
     /// when a handler that ran destroyed this widget.
     [[nodiscard]] bool completeEdit();
 
+protected:
     /// Stores @p value in @p member and asks for a repaint: a setter whose only effect is what it stores.
     template <typename Member, typename Value>
     void assign(Member& member, Value&& value) {
@@ -368,6 +368,9 @@ public:
     void forget(WidgetBase& child);
     /// Moves @p child to position @p index of `children()` (past the end: last); its view is not touched.
     void move(WidgetBase& child, std::size_t index);
+    /// Takes @p child from its container and puts it at position @p index (past the end: last). The focus stays in it,
+    /// and an edit in it goes on.
+    void take(WidgetBase& child, std::size_t index);
     [[nodiscard]] std::span<WidgetBase* const> children() const noexcept { return _children; }
     [[nodiscard]] std::vector<WidgetBase*> shownChildren() const;
     [[nodiscard]] virtual ::core::tui::Component& host() { return view(); }
@@ -698,6 +701,8 @@ public:
     }
     void focus() override { takeFocus(); }
     void moveChild(ui::Widget& child, std::size_t index) override { move(WidgetBase::of(child), index); }
+
+    void takeChild(ui::Widget& child, std::size_t index) override { take(WidgetBase::of(child), index); }
     [[nodiscard]] ui::Widget const& asWidget() const noexcept override { return *this; }
 };
 // NOLINTEND(portability-template-virtual-member-function)

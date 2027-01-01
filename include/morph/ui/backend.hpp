@@ -130,6 +130,16 @@ public:
     /// @param child One of this container's children.
     /// @param index The new position; past the end means last.
     virtual void moveChild(Widget& child, std::size_t index) = 0;
+
+    /// @brief Takes @p child from the container that holds it, and puts it before the child now at @p index.
+    ///
+    /// The child is moved, not recreated: it and everything inside it keep their native state, such as the text a user
+    /// typed, the scroll position, the focus, the cursor and the selection, and they report nothing of it: a field
+    /// being edited is not left, so it commits nothing. Where the focus cannot stay, as this container is not shown,
+    /// the field is left as at any other loss of the focus.
+    /// @param child A child of another container of the same backend, which neither is this container nor holds it.
+    /// @param index The position; past the end means last.
+    virtual void takeChild(Widget& child, std::size_t index) = 0;
 };
 
 /// @brief A widget that shows a value: text, or an input. A new field is editable, not required, without errors and

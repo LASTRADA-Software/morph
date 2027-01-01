@@ -547,7 +547,11 @@ struct Part {
     std::string path;
     /// @brief What a place gives it, in declaration order; read inside as `args.<name>`.
     std::vector<std::pair<std::string, Type>> params;
-    /// @brief The declarations each place has of its own.
+    /// @brief Whether it is built once and moves between its places with everything typed in it.
+    bool moves = false;
+    /// @brief The JSON Pointers of the `place` nodes that name it, in document order.
+    std::vector<std::string> places;
+    /// @brief The declarations each place has of its own; those of a part that moves are one.
     ScopeDecl scope;
     /// @brief The view each place shows.
     DocNodePtr view;
@@ -590,6 +594,7 @@ struct CustomizePoint {
 enum class LoadWarningKind : std::uint8_t {
     WatchFeedback,  ///< A watch of a query runs a mutation that changes data, on any change of it.
     Uncovered,      ///< A mutation whose action declares nothing, and after which nothing refreshes.
+    ContentLost,    ///< A part that moves, all of whose places are in cases of one switch.
 };
 
 /// @brief A finding of load-time validation that does not refuse the document.

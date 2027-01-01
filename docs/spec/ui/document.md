@@ -430,6 +430,16 @@ A part is a piece of a screen's view that is written once and shown by each `pla
   `/parts/<name>/view/...`.
 - **A table in a part** keeps its arrangement under its own id, without the place: every place of the part shares it, and
   a table that moves into a part keeps what its users arranged.
+- **A part that moves** has `"moves": true`. It is built once and shown by one place at a time: the first in document
+  order of those mounted whose `when` (a condition; absent, it holds) is true. At a change the finished part goes to the
+  other place with everything typed in it, its focus, selection, queries and scroll positions; a running call goes on,
+  and no field commits because of the move. All conditions are read together, so a change from one place to another is
+  one move. While no place holds, the part stays where it is, hidden. It lives as long as one of its places is mounted:
+  two places in different cases of one `switch` are never mounted together and hand nothing over, so places that do are
+  told apart by `when`. A part with no place outside such a switch loads with the warning `ContentLost`. Such a part takes no `params`, since its places may differ, and reads the screen; its places
+  are in the screen's view or a `switch` case there, not in a row, a dialog, a drawer or another part; and they give no
+  `visible`. What surrounds a place, such as a `localeScope`, does not reach into it. `when` is refused on a place of
+  any other part.
 - **Older readers** refuse the document, since `place` is a node kind they do not know.
 
 ### Element versions
@@ -851,11 +861,12 @@ path. It answers for a refused document too, so an application can test how far 
 ## Warnings
 
 `Document::warnings` holds the `LoadWarning{kind, path, text}` findings that do not refuse the document, in the order
-found; `message(documentId)` prints them as a refusal is printed. They need the catalog's `action` lookup, and a
-document loaded without it has none.
+found; `message(documentId)` prints them as a refusal is printed. `Uncovered` and `WatchFeedback` need the catalog's
+`action` lookup, and a document loaded without it has neither.
 
 | Kind | When |
 |---|---|
+| `ContentLost` | A part that moves has all its places inside one `switch`, in different cases of it. A case goes before the next one is mounted, so the part is built anew at each change and what was typed in it is lost. A place outside the switch, also one whose `when` is false, keeps it. |
 | `Uncovered` | A mutation whose action declares nothing, not even `none`, and that has no `refetch` anywhere in its `onSuccess`. After it succeeds nothing on any screen updates. `effects::none` silences it for an action that changes nothing, such as one that opens or attaches. |
 | `WatchFeedback` | A `watch` declaration whose `source` is `any` (the default), whose `on` reads a query's value (`{"query": q}` or a `ref` to it, directly or through a `let`), and whose `do` runs (`run`, `upload`, `signIn`, at any depth) a mutation whose action declares an effect other than `none`. Another client's change refetches the query, the watch runs the mutation, and its change reaches the other client. `"source": "user"` silences it. |
 

@@ -768,6 +768,27 @@ public:
         tellListeners();
     }
 
+    /// @brief Whether `take` throws, as a toolkit that cannot move a widget.
+    bool refusesTakes = false;
+
+    /// @brief Moves a widget into another container, as `ContainerWidget::takeChild` defines it, and logs it.
+    /// @param widgetId The widget.
+    /// @param parentId The container that takes it.
+    /// @param index The position; past the end means last.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the widget, then the container that takes it
+    void take(int widgetId, int parentId, std::size_t index) {
+        if (refusesTakes) {
+            throw std::runtime_error{"RecordingBackend: told to refuse takeChild"};
+        }
+        Record& record = at(widgetId);
+        std::erase(siblingsOf(record.parent), widgetId);
+        record.parent = parentId;
+        std::vector<int>& siblings = siblingsOf(parentId);
+        siblings.insert(siblings.begin() + static_cast<std::ptrdiff_t>(std::min(index, siblings.size())), widgetId);
+        _log.push_back("take " + label(record) + " into " + label(at(parentId)) + " at " + std::to_string(index));
+        tellListeners();
+    }
+
     /// @brief Forgets a destroyed widget and logs it. Its remaining children become roots.
     /// @param widgetId The widget; an unknown id does nothing.
     void destroy(int widgetId) {
@@ -1151,6 +1172,23 @@ public:
             throw std::logic_error{"RecordingBackend: moveChild of a widget that is not this container's child"};
         }
         records.move(childId, index);
+    }
+
+    /// @brief Takes a child from its container and logs it. Its properties, its handlers and the focus stay.
+    /// @param child A child of another container.
+    /// @param index The position; past the end means last.
+    /// @throws std::logic_error when @p child is in no container or in this one, or holds this one.
+    void takeChild(Widget& child, std::size_t index) override {
+        RecordStore& records = this->store();
+        int const childId = records.idOf(child);
+        bool refused = records.at(childId).parent == 0 || records.at(childId).parent == this->id();
+        for (int at = this->id(); at != 0 && !refused; at = records.at(at).parent) {
+            refused = at == childId;
+        }
+        if (refused) {
+            throw std::logic_error{"RecordingBackend: takeChild of a widget that is not another container's child"};
+        }
+        records.take(childId, this->id(), index);
     }
 };
 
@@ -4341,6 +4379,10 @@ public:
 
     /// @brief Empties the operation log.
     void clearLog() { _store->clearLog(); }
+
+    /// @brief Makes every `ContainerWidget::takeChild` throw, or no longer.
+    /// @param refused Whether it throws.
+    void refuseTakes(bool refused) { _store->refusesTakes = refused; }
 
     /// @brief The first live widget, by id, of a kind whose property has a value.
     /// @param kind The kind, as the dump shows it.

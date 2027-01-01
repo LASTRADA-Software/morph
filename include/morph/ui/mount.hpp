@@ -473,6 +473,12 @@ public:
     /// @param backend Makes the widgets. Borrowed.
     Mounter(reactive::Runtime& runtime MORPH_LIFETIMEBOUND, IViewBackend& backend MORPH_LIFETIMEBOUND) noexcept
         : _rt{&runtime}, _backend{&backend} {}
+    // What it mounted calls back into it where it is.
+    Mounter(Mounter const&) = delete;
+    Mounter& operator=(Mounter const&) = delete;
+    Mounter(Mounter&&) = delete;
+    Mounter& operator=(Mounter&&) = delete;
+    ~Mounter() = default;
 
     /// @brief Mounts @p node under @p parent; @p scope owns its widgets and bindings.
     ///
@@ -1922,6 +1928,56 @@ private:
 
     Widget& mountKind(reactive::Scope& scope, Custom const& spec, ContainerWidget* parent);
 
+    // A mounted place of content that moves, owned by its scope after its column, so it lets the content go first.
+    struct MORPH_API MovingPlace {
+        MovingPlace(Mounter& owner, Moving const& spec, ContainerWidget& around, ChainFlags const& chain,
+                    std::size_t scopeDepth)
+            : mounter{&owner},
+              content{spec.content},
+              when{spec.when},
+              order{spec.order},
+              column{&around},
+              flags{&chain},
+              depth{scopeDepth} {}
+        MovingPlace(MovingPlace const&) = delete;
+        MovingPlace& operator=(MovingPlace const&) = delete;
+        MovingPlace(MovingPlace&&) = delete;
+        MovingPlace& operator=(MovingPlace&&) = delete;
+        ~MovingPlace() { mounter->leaveMoving(*this); }
+
+        void show(bool shown);
+
+        Mounter* mounter;
+        std::shared_ptr<MovingContent const> content;
+        Prop<bool> when;
+        std::size_t order;
+        ContainerWidget* column;
+        ChainFlags const* flags;
+        std::size_t depth;
+        bool holds = false;
+        bool isShown = true;
+    };
+
+    // Content that moves, while it has a mounted place.
+    struct MovingState {
+        std::vector<MovingPlace*> places;
+        // Where the content is; null before it is mounted.
+        MovingPlace* at = nullptr;
+        Widget* root = nullptr;
+        std::unique_ptr<reactive::Scope> content;
+        // One binding reads every place's `when`, so a change from one place to another is one move, and the content
+        // is never nowhere in between.
+        std::unique_ptr<reactive::Scope> chooser;
+    };
+
+    Widget& mountKind(reactive::Scope& scope, Moving const& spec, ContainerWidget* parent);
+    // The place that comes first of those that hold, or null.
+    [[nodiscard]] static MovingPlace* firstHolding(MovingState const& state);
+    // Mounts the content in @p next or moves it there, and hides every other place; with null, only hides.
+    void showMoving(MovingState& state, MovingPlace* next);
+    void moveTo(MovingState& state, MovingPlace& next);
+    void leaveMoving(MovingPlace& place) noexcept;
+
     Widget& mountKind(reactive::Scope& scope, DateTimeInput const& spec, ContainerWidget* parent);
 
     Widget& mountKind(reactive::Scope& scope, Slider const& spec, ContainerWidget* parent);
@@ -1961,6 +2017,8 @@ private:
     std::unordered_set<Widget const*> _closedContent;
     // The mounted containers that take a share of their width for a child's.
     std::set<ContainerWidget const*> _shareParents;
+    // The content that moves, while it has a mounted place.
+    std::unordered_map<MovingContent const*, MovingState> _moving;
     // What the mount did to the rows of its source tables.
     MountStats _stats;
     // The column extents of the source table mounted last, for tests.

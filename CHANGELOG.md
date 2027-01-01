@@ -105,6 +105,10 @@ API surface).
   "heightClass"}` is `compact`, `medium` or `expanded` as `widthClass` is, and
   `{"env": "pointer"}` is `fine` or `coarse` by the last press
   (`IViewBackend::heightClass`, `pointer`, `setOnSurface`, all with defaults).
+- **A part that moves.** With `"moves": true` a part is built once and goes to
+  the first of its places whose `when` holds, with what is typed in it, the
+  focus and the selection. A back end must implement the new
+  `ContainerWidget::takeChild`. `Scope::movingPart` and `placeWhen` write it.
 - **How large a document is.** `documentSize` answers a document's bytes, its
   nesting and its largest expression, with their paths, also for one the loader
   refuses.

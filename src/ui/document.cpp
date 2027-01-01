@@ -677,7 +677,8 @@ constexpr std::array<KeySpec, 3> kCustomKeys = {{{"name", Shape::Text, {}, kRequ
                                                  {"props", Shape::ExprRecord},
                                                  {"on", Shape::CommandRecord, {}, 0, EventClass::ComponentEvent}}};
 /// @brief The keys of `place`.
-constexpr std::array<KeySpec, 2> kPlaceKeys = {{{"part", Shape::Name, {}, kRequired}, {"args", Shape::ExprRecord}}};
+constexpr std::array<KeySpec, 3> kPlaceKeys = {
+    {{"part", Shape::Name, {}, kRequired}, {"args", Shape::ExprRecord}, {"when", Shape::Condition}}};
 /// @brief The keys of an `a11y` part.
 constexpr std::array<KeySpec, 2> kA11yKeys = {{{"name", Shape::Expr}, {"role", Shape::Text}}};
 /// @brief The keys of a `drag` part.
@@ -1966,6 +1967,17 @@ private:
                 decl.params.emplace_back(param, typeOf(type, paramPath));
             }
         }
+        if (Json const* const moves = member(fields, "moves")) {
+            auto const* const flag = std::get_if<bool>(&moves->data);
+            if (flag == nullptr) {
+                refuse(pointerAppend(path, "moves"), "`moves` is true or false");
+            }
+            decl.moves = *flag;
+            if (decl.moves && !decl.params.empty()) {
+                refuse(pointerAppend(path, "params"),
+                       "a part that moves takes no params, since its places may differ; it reads the screen");
+            }
+        }
         if (Json const* const declarations = member(fields, "scope")) {
             std::string const where = pointerAppend(path, "scope");
             auto const& scoped = objectOf(*declarations, where, "`scope` holds a scope's declarations");
@@ -2739,6 +2751,17 @@ public:
         return std::move(_dateValueKinds);
     }
 
+    /// @brief The places of a part.
+    /// @param part The part's name.
+    /// @return Each `place` node's JSON Pointer, in document order.
+    [[nodiscard]] std::vector<std::string> placesOf(std::string const& part) const {
+        std::vector<std::string> paths;
+        for (PlaceEntry const& place : _partScopes.at(part)->places) {
+            paths.push_back(place.node->path);
+        }
+        return paths;
+    }
+
     /// @brief Where each `focus` command's target resolved, keyed by the command's JSON Pointer.
     /// @return The table; the validator keeps none.
     [[nodiscard]] std::map<std::string, FocusTarget, std::less<>> takeFocusTargets() noexcept {
@@ -2861,8 +2884,28 @@ private:
         if (!top->screen) {
             refuse(node.path, "a component's fallback sees no name of the screen, so it places no part");
         }
+        if (part->second->part->moves) {
+            checkMovingPlace(node, scope);
+        } else if (node.prop("when") != nullptr) {
+            refuse(pointerAppend(node.path, "when"), "`when` chooses the place of a part that `moves`; use `visible`");
+        }
         part->second->places.push_back(PlaceEntry{.node = &node, .scope = &scope});
         scope.below.push_back(PlaceEntry{.node = &node, .scope = part->second});
+    }
+
+    // A part that moves is one, so nothing that there may be several of holds a place of it; and what opens over the
+    // screen keeps the focus inside, which a card on its way out would take along.
+    static void checkMovingPlace(DocNode const& node, ScopeInfo const& scope) {
+        for (ScopeInfo const* around = &scope; !around->screen; around = around->parent) {
+            if (around->switchNode == nullptr) {
+                refuse(node.path,
+                       "a part that moves is placed in the screen's view, not in a row, a dialog, a drawer "
+                       "or another part");
+            }
+        }
+        if (node.prop("visible") != nullptr) {
+            refuse(pointerAppend(node.path, "visible"), "`when` decides whether a part that moves is shown here");
+        }
     }
 
     // The scope of the screen's view or of the part that @p scope is in.
@@ -3443,8 +3486,13 @@ private:
             if (!part.reach.contains(cmd.target)) {
                 continue;
             }
+            // A part that moves is the same one at every place.
+            if (part.part->moves && owner == &part) {
+                continue;
+            }
             std::vector<FocusStep> inside = steps;
-            inside.push_back(FocusStep{.path = below.node->path, .rows = rowDepth(&scope)});
+            inside.push_back(part.part->moves ? FocusStep{.path = part.part->path, .rows = 0}
+                                              : FocusStep{.path = below.node->path, .rows = rowDepth(&scope)});
             std::array<ScopeInfo const*, 1> const chain{&part};
             for (NameEntry const* const entry : focusedIn(cmd, chain, elementIn(part, cmd.target))) {
                 if (owner != nullptr && owner != &part) {
@@ -3831,7 +3879,13 @@ private:
             refuse(pointerAppend(found->second->path, "divided"),
                    "an arranged `row` is drawn as a list, which draws no rules between its items");
         }
-        if (nodesNamed(*_doc->view, point.of) > 1) {
+        // A container is found by its id as it is drawn, in a part too.
+        std::size_t named = nodesNamed(*_doc->view, point.of);
+        for (auto const& [name, part] : _doc->parts) {
+            static_cast<void>(name);
+            named += nodesNamed(*part.view, point.of);
+        }
+        if (named > 1) {
             refuse(pointerAppend(point.path, "of"),
                    "an `arrange` point names one container; more than one node of the view has the id `" + point.of +
                        "`");
@@ -6692,7 +6746,7 @@ private:
     }
 
     // The chords of a cell menu's entry and of those under it: a table takes them while a cell has the focus.
-    // NOLINTNEXTLINE(misc-no-recursion): menu entries nest; parseJson bounds the depth at 64.
+    // NOLINTNEXTLINE(misc-no-recursion): menu entries nest; parseJson bounds the depth (`kMaxJsonDepth`).
     static void checkMenuChords(DocNode const& entry) {
         if (std::string const chord{entry.name("keys")}; !chord.empty()) {
             checkChord(chord, pointerAppend(entry.path, "keys"));
@@ -7739,6 +7793,8 @@ private:
     std::vector<std::pair<MutationDecl const*, ScopeInfo*>> _mutations;
     std::vector<std::pair<QueryDecl const*, ScopeInfo*>> _queryScopes;
     std::vector<LoadWarning> _warnings;
+    // How many places the `focus` commands checked so far reach in parts.
+    std::size_t _placedCandidates = 0;
     std::map<DocNode const*, TypeKind> _dateValueKinds;
     std::map<std::string, FocusTarget, std::less<>> _focusTargets;
     std::vector<std::string> _deriving;
@@ -7995,6 +8051,9 @@ std::expected<Document, Refusal> loadDocument(Json const& json, LoadOptions cons
         doc.warnings = validator.takeWarnings();
         doc.dateValueKinds = validator.takeDateValueKinds();
         doc.focusTargets = validator.takeFocusTargets();
+        for (auto& [name, part] : doc.parts) {
+            part.places = validator.placesOf(name);
+        }
         return doc;
     } catch (detail::DocumentRefused const& refused) {
         Refusal refusal = refused.refusal();

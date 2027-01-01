@@ -2,6 +2,7 @@
 
 // Charts, summaries and arranged tables.
 
+#include <array>
 #include <functional>
 #include <map>
 #include <morph/ui/chart_type.hpp>
@@ -1256,15 +1257,37 @@ void ScreenCore::ownQueries(DocNode const& node, QueryWalk& walk) {
 }
 // NOLINTEND(misc-no-recursion)
 
+// In three steps, for the children are lowered in the second: what the other two need on the stack is gone by then, so
+// a level of nesting takes little of it.
 Node ScreenCore::lowerBoundary(DocNode const& node, LowerCtx const& ctx) {
-    auto const boundary = std::make_shared<BoundaryRuntime>();
+    LowerCtx inner{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = boundaryQueries(node, ctx)};
+    std::array<Node, 3> shown;
+    auto const lowered = [this, &node, &inner](std::string_view part, Node& into) {
+        std::span<DocNodePtr const> const nodes = node.nodes(part);
+        into = nodes.empty() ? ui::spacer() : lowerAll(nodes, inner);
+    };
+    lowered("loading", shown.at(0));
+    inner.bindings = boundaryBindings(ctx, inner.boundary);
+    lowered("error", shown.at(1));
+    inner.bindings = ctx.bindings;
+    lowered("children", shown.at(2));
+    return boundarySwitch(node, ctx, inner.boundary, shown);
+}
+
+std::shared_ptr<BoundaryRuntime> ScreenCore::boundaryQueries(DocNode const& node, LowerCtx const& ctx) {
+    auto boundary = std::make_shared<BoundaryRuntime>();
     QueryWalk walk;
     walk.scope = ctx.scope.get();
     walk.boundary = boundary.get();
     for (DocNodePtr const& child : node.nodes("children")) {
         ownQueries(*child, walk);
     }
-    auto const bindings = std::make_shared<Bindings>(*ctx.bindings);
+    return boundary;
+}
+
+std::shared_ptr<Bindings const> ScreenCore::boundaryBindings(LowerCtx const& ctx,
+                                                             std::shared_ptr<BoundaryRuntime> const& boundary) {
+    auto bindings = std::make_shared<Bindings>(*ctx.bindings);
     bindings->push_back(Binding{
         .name = "boundary",
         .read =
@@ -1278,15 +1301,15 @@ Node ScreenCore::lowerBoundary(DocNode const& node, LowerCtx const& ctx) {
                 return Value{ValueRecord{{"error", Value{}}}};
             },
     });
-    LowerCtx const errorCtx{.scope = ctx.scope, .bindings = bindings, .boundary = boundary};
-    LowerCtx const childCtx{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = boundary};
-    auto const group = [this](std::span<DocNodePtr const> nodes, LowerCtx const& where) -> Node {
-        return nodes.empty() ? ui::spacer() : lowerAll(nodes, where);
-    };
+    return bindings;
+}
+
+Node ScreenCore::boundarySwitch(DocNode const& node, LowerCtx const& ctx,
+                                std::shared_ptr<BoundaryRuntime> const& boundary, std::array<Node, 3>& nodes) {
     Switch spec;
-    spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{0}}, .node = group(node.nodes("loading"), childCtx)});
-    spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{1}}, .node = group(node.nodes("error"), errorCtx)});
-    spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{2}}, .node = group(node.nodes("children"), childCtx)});
+    for (std::size_t at = 0; at < nodes.size(); ++at) {
+        spec.cases.push_back(SwitchCase{.key = Key{static_cast<std::int64_t>(at)}, .node = std::move(nodes.at(at))});
+    }
     auto const shown = [boundary] {
         bool loading = false;
         for (QueryRuntime const* const query : boundary->queries) {
@@ -1388,9 +1411,45 @@ void standFor(RtScope& scope, DocNode const& node, std::shared_ptr<RtScope> cons
 
 }  // namespace
 
+Node ScreenCore::lowerMoving(Part const& part, DocNode const& node, LowerCtx const& ctx) {
+    std::weak_ptr<MovingContent const>& lowered = _movingParts[&part];
+    auto content = lowered.lock();
+    if (content == nullptr) {
+        // One scope, wherever its places are: content of the screen's, and one key for its elements. No dialog or
+        // drawer holds a place of it, so none asks whether the part is `ready`, and the node it is held by decides
+        // nothing.
+        auto const root = rootScope.lock();
+        auto const scope = std::make_shared<RtScope>(*this, nullptr, nullptr, root->nodes.depth() + 1);
+        standFor(*scope, node, root, "args", [] { return Value{ValueRecord{}}; });
+        scope->usePrefix = [&part] { return part.path + ">"; };
+        scope->parent = root;
+        scope->drawn = true;
+        declare(*scope, &part.scope, {part.view.get()}, {});
+        content = std::make_shared<MovingContent const>(MovingContent{
+            .node =
+                keeping(lower(*part.view,
+                              LowerCtx{.scope = scope, .bindings = std::make_shared<Bindings>(), .boundary = nullptr}),
+                        scope)});
+        lowered = content;
+    }
+    Moving spec{.content = std::move(content), .when = bindProp<bool>(ctx, node.prop("when"), true, boolOf)};
+    spec.order = static_cast<std::size_t>(std::ranges::find(part.places, node.path) - part.places.begin());
+    commonOf(node, ctx, nullptr, spec.common);
+    // The column is sized as what it holds, unless the place says otherwise.
+    if (node.prop("sizing") == nullptr) {
+        LayoutHints const hints = holderHints(std::array<DocNode const*, 1>{part.view.get()}, &part.scope, ctx);
+        spec.common.layout.width = hints.width;
+        spec.common.layout.height = hints.height;
+    }
+    return ui::moving(std::move(spec));
+}
+
 Node ScreenCore::lowerPlace(DocNode const& node, LowerCtx const& ctx) {
     // A loaded document's place names a declared part.
     Part const& part = _doc->parts.find(node.name("part"))->second;
+    if (part.moves) {
+        return lowerMoving(part, node, ctx);
+    }
     auto const scope = std::make_shared<RtScope>(*this, nullptr, nullptr, ctx.scope->nodes.depth() + 1);
     standFor(*scope, node, ctx.scope, "args", recordOf(node, "args", ctx));
     // Set here and not given to the constructor, which would list the part as the screen's content.
