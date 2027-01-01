@@ -36,7 +36,7 @@ inline constexpr char kTypeMark = 0;
 /// @return `true` when a `Secret` is found in @p T, outside the types already entered.
 // NOLINTBEGIN(bugprone-branch-clone, misc-no-recursion): a leaf and an entered type both hold none; types nest.
 template <typename T>
-[[nodiscard]] constexpr bool findsSecret(std::vector<char const*>& seen) {
+[[nodiscard]] consteval bool findsSecret(std::vector<char const*>& seen) {
     using U = std::remove_cvref_t<T>;
     if constexpr (kIsSecret<U>) {
         return true;
@@ -56,7 +56,7 @@ template <typename T>
             return findsSecret<typename ::morph::forms::detail::PointedAt<U>::Type>(seen);
         } else if constexpr (::morph::forms::detail::ElementTypes<U>::value) {
             using List = ::morph::forms::detail::ElementTypes<U>::List;
-            return [&]<std::size_t... I>(std::index_sequence<I...>) {
+            return [&]<std::size_t... I>(std::index_sequence<I...>) consteval {
                 return (findsSecret<std::tuple_element_t<I, List>>(seen) || ...);
             }(std::make_index_sequence<std::tuple_size_v<List>>{});
         } else if constexpr (glz::readable_map_t<U>) {
@@ -64,7 +64,7 @@ template <typename T>
         } else if constexpr (glz::range<U>) {
             return findsSecret<glz::range_value_t<U>>(seen);
         } else if constexpr (glz::reflectable<U> || glz::glaze_object_t<U>) {
-            return [&]<std::size_t... I>(std::index_sequence<I...>) {
+            return [&]<std::size_t... I>(std::index_sequence<I...>) consteval {
                 return (findsSecret<decltype(reflectedMember<I>(std::declval<U&>()))>(seen) || ...);
             }(std::make_index_sequence<::morph::forms::detail::reflectedMemberCount<U>()>{});
         } else {
@@ -77,7 +77,7 @@ template <typename T>
 /// @brief `holdsSecret<T>()`, worked out once per type.
 /// @tparam T The type.
 template <typename T>
-inline constexpr bool kHoldsSecret = [] {
+inline constexpr bool kHoldsSecret = []() consteval {
     std::vector<char const*> seen;
     return findsSecret<T>(seen);
 }();
