@@ -61,6 +61,17 @@ struct SchemaMismatchError : std::runtime_error {
                              " (register a migration for this pair, or replay with a build that matches)"} {}
 };
 
+/// @brief Thrown by `replay()` for a succeeded entry whose action holds a `morph::Secret`: the entry does not hold the
+///        value (`LogEntry::redacted`), so the action cannot be run again. Rebuild such a model from its own store.
+struct RedactedEntryError : std::runtime_error {
+    /// @brief Builds the message naming the action.
+    /// @param modelType  `LogEntry::modelType` of the entry.
+    /// @param actionType `LogEntry::actionType` of the entry.
+    RedactedEntryError(std::string_view modelType, std::string_view actionType)
+        : std::runtime_error{"journal::replay: " + std::string{modelType} + "/" + std::string{actionType} +
+                             " was recorded without its secret, so it cannot be replayed"} {}
+};
+
 /// @brief What `replay()` does with an entry carrying no payload fingerprint.
 ///
 /// An entry has an empty `LogEntry::schema` when it was written before the
@@ -253,6 +264,15 @@ private:
     bool _previous;
 };
 
+/// @brief Refuses a succeeded entry recorded without its secret. A failed one is never replayed.
+/// @param entry The entry.
+/// @throws RedactedEntryError for such an entry.
+inline void refuseRedactedEntry(LogEntry const& entry) {
+    if (entry.redacted && entry.outcome == Outcome::Succeeded) {
+        throw RedactedEntryError{entry.modelType, entry.actionType};
+    }
+}
+
 /// @brief Refuses the entries of procedures, which no dispatch onto one holder reproduces.
 /// @param typeId The model type id asked for, or an entry's.
 /// @throws std::runtime_error when @p typeId is the one procedures are journaled under.
@@ -331,6 +351,8 @@ inline void refuseProcedureEntry(std::string_view typeId) {
 ///         any entry names `morph.Procedures`: a procedure's entry records a fact about several instances and about
 ///         the store, which no dispatch onto one holder reproduces. Thrown too when a procedure declares
 ///         `changesInstanceOf` on @p modelTypeId: its entries do not hold the procedure's changes.
+/// @throws RedactedEntryError if a succeeded entry was recorded without its secret (`LogEntry::redacted`). Nothing is
+///         created or dispatched then.
 /// @throws morph::model::EffectsRegistrationError when the registered records and effects are invalid.
 /// @throws SchemaMismatchError if an entry's payload fingerprint disagrees with this
 ///         build's and no migration covers it, or if an unstamped entry is met
@@ -342,10 +364,12 @@ inline std::unique_ptr<::morph::model::detail::IModelHolder> replay(
     const PayloadMigrationRegistry& migrations = defaultPayloadMigrations(),
     UnstampedPayloadPolicy unstamped = UnstampedPayloadPolicy::Replay, std::string_view primary = {}) {
     // Refused before anything is created or dispatched: a procedure's calls are not actions, so its entry cannot be
-    // re-run, and a reconstruction that skipped it would silently lack its changes.
+    // re-run, and a reconstruction that skipped it would silently lack its changes. The same goes for an entry
+    // whose secret was left out.
     detail::refuseProcedureEntry(modelTypeId);
     for (const auto& entry : entries) {
         detail::refuseProcedureEntry(entry.modelType);
+        detail::refuseRedactedEntry(entry);
     }
     if (auto const changing = ::morph::effects::detail::resolved().proceduresChanging(modelTypeId);
         !changing.empty()) {
@@ -500,10 +524,10 @@ public:
     /// Synchronous: it returns the reconstructed holder, and its caller — the
     /// application — is the owner.
     ///
-    /// If the replay throws (an unregistered model or action, a payload that
-    /// does not decode or fails the schema gate, a re-executed action that
-    /// throws), the exception propagates and the history is left exactly as it
-    /// was: nothing was undone, so nothing is dropped.
+    /// If the replay throws (an unregistered model or action, an entry recorded
+    /// without its secret among those that stay, a payload that does not decode or fails the schema gate, a
+    /// re-executed action that throws), the exception propagates and the history is left exactly as it was: nothing
+    /// was undone, so nothing is dropped.
     ///
     /// @param modelTypeId String type-id of the model to reconstruct.
     /// @param registry    Model factory registry; defaults to the process-level singleton.

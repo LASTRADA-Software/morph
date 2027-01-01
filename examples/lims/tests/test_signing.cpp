@@ -9,6 +9,8 @@
 #include <morph/core/action_guard.hpp>
 #include <morph/core/model.hpp>
 #include <morph/core/registry.hpp>
+#include <morph/journal/action_log_json.hpp>
+#include <morph/journal/journal.hpp>
 #include <string>
 
 #include "lims/org/core/errors.hpp"
@@ -17,6 +19,7 @@
 #include "lims/org/models/signing_model.hpp"
 #include "lims_test_support.hpp"
 #include "testkit/db_fixture.hpp"
+#include "testkit/storage_owner.hpp"
 
 using lims::test::ScopedPrincipal;
 using morph::ladder::testkit::DbFixture;
@@ -219,12 +222,41 @@ TEST_CASE("signing: signing needs the verifier role, and nobody resets their own
                     lims::Forbidden);
 }
 
-// The two actions that carry a password are kept out of the journal, which holds every journaled action whole.
-TEST_CASE("signing: no action that carries a password is journaled", "[lims][signing]") {
-    auto const& dispatcher = morph::model::detail::defaultDispatcher();
-    CHECK_FALSE(dispatcher.isLoggable("SigningModel", "SignRecord"));
-    CHECK_FALSE(dispatcher.isLoggable("SigningModel", "SetSigningPassword"));
-    CHECK(dispatcher.isLoggable("SigningModel", "ResetSigningPassword"));
+// Mutation: declare a password member as a plain std::string again (the entry holds it).
+TEST_CASE("signing: the actions that carry a password are journaled without it", "[lims][signing]") {
+    SigningFixture const fixture;
+    lims::test::grant("vera", lims::LimsRole::Verifier);
+    auto const log = std::make_shared<morph::journal::InMemoryActionLog>(morph::ladder::testkit::storageOwner());
+    auto const holder = morph::model::detail::defaultRegistry().create("SigningModel");
+    holder->attachActionLog(log, std::string{});
+    auto& dispatcher = morph::model::detail::defaultDispatcher();
+    {
+        ScopedPrincipal const vera{"vera"};
+        static_cast<void>(dispatcher.dispatch("SigningModel", "SetSigningPassword", *holder,
+                                              R"({"current":"","next":"correct horse"})"));
+        static_cast<void>(dispatcher.dispatch(
+            "SigningModel", "SignRecord", *holder,
+            R"({"record":"WS-1","meaning":"Reviewed","reason":"Checked","password":"correct horse"})"));
+        CHECK_THROWS_AS(dispatcher.dispatch(
+                            "SigningModel", "SignRecord", *holder,
+                            R"({"record":"WS-1","meaning":"Reviewed","reason":"Checked","password":"wrong horse"})"),
+                        lims::ValidationError);
+    }
+    morph::ladder::testkit::storageOwner().drain();
+    auto const entries = log->entries();
+    REQUIRE(entries.size() == 3);
+    CHECK(entries[0].payload == R"({"current":"[secret]","next":"[secret]"})");
+    for (std::size_t const signing : {1U, 2U}) {
+        CHECK(entries[signing].payload ==
+              R"({"record":"WS-1","meaning":"Reviewed","reason":"Checked","password":"[secret]"})");
+    }
+    CHECK(entries[1].outcome == morph::journal::Outcome::Succeeded);
+    CHECK(entries[2].outcome == morph::journal::Outcome::Failed);
+    for (auto const& entry : entries) {
+        CHECK(entry.redacted);
+        CHECK(entry.principal == "vera");
+        CHECK_FALSE(morph::journal::toJson(entry).contains("horse"));
+    }
 }
 
 // Failure halfway: the signature's insert fails after the password was checked. Nothing is stored, and the attempt

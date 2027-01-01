@@ -413,6 +413,10 @@ A strong enum avoiding bare `bool` arguments at registration sites:
 enum class Loggable : std::uint8_t { No, Yes };
 ```
 
+An action that carries a password needs no `Loggable::No`: a member declared
+`morph::Secret<T>` is left out of the entry, and the rest of the action is
+journaled ([secret.md](../util/secret.md)).
+
 ### `ActionLogPolicy<Action>`
 
 Controls how repeated executions are checkpointed into a durable action log.
@@ -450,6 +454,11 @@ and throws `ParseError` if anything was clamped. `Rational` reports the fact;
 this layer decides it is a protocol violation, because this is the layer that
 knows the bytes came off a wire. A local caller constructing the same value in
 code is unaffected.
+
+The `ParseError` of a body or a result that does not decode quotes the JSON
+around the failure. For a type that can hold a `morph::Secret` it gives the
+reason and the byte position alone, because the quoted text could hold the
+value.
 
 Note that a *non-canonical but representable* value is accepted: `4/8` reduces
 to `1/2`, and reduction is canonicalisation, not clamping — the value survives

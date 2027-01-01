@@ -182,6 +182,13 @@ struct LogEntry {
     /// decodes the entry without those gates too, so the rebuilt model gets the values the live one got. An older
     /// line has no such key and reads as `false`.
     bool inProcess = false;
+
+    /// @brief Whether the action's request or result can hold a `morph::Secret`, which `payload` and `result` then
+    ///        show as `morph::kRedactedSecret`.
+    ///
+    /// `replay()` refuses a succeeded entry that says so: run with the placeholder, the action would do something
+    /// else than it did. An older line has no such key and reads as `false`.
+    bool redacted = false;
 };
 
 /// @brief Thrown by `toJson`/`fromJson` when `LogEntry` (de)serialisation fails.
