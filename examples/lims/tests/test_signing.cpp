@@ -245,13 +245,13 @@ TEST_CASE("signing: the actions that carry a password are journaled without it",
     morph::ladder::testkit::storageOwner().drain();
     auto const entries = log->entries();
     REQUIRE(entries.size() == 3);
-    CHECK(entries[0].payload == R"({"current":"[secret]","next":"[secret]"})");
+    CHECK(entries.at(0).payload == R"({"current":"[secret]","next":"[secret]"})");
     for (std::size_t const signing : {1U, 2U}) {
-        CHECK(entries[signing].payload ==
+        CHECK(entries.at(signing).payload ==
               R"({"record":"WS-1","meaning":"Reviewed","reason":"Checked","password":"[secret]"})");
     }
-    CHECK(entries[1].outcome == morph::journal::Outcome::Succeeded);
-    CHECK(entries[2].outcome == morph::journal::Outcome::Failed);
+    CHECK(entries.at(1).outcome == morph::journal::Outcome::Succeeded);
+    CHECK(entries.at(2).outcome == morph::journal::Outcome::Failed);
     for (auto const& entry : entries) {
         CHECK(entry.redacted);
         CHECK(entry.principal == "vera");
