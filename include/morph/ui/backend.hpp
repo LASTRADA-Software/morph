@@ -9,6 +9,7 @@
 #include <morph/export.hpp>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -356,7 +357,10 @@ public:
     virtual void setOnToggle(std::function<void(bool)> onToggle) = 0;
 };
 
-/// @brief A choice of one keyed option.
+/// @brief A choice of one keyed option, or of several.
+///
+/// A dropdown with a search line, several chosen options, or options with a `group` or a `detail` lists, filters,
+/// marks and moves as `SelectList` says.
 ///
 /// The widget keeps the key last requested by `setSelected` or chosen by the user, and marks the option with that key
 /// whenever the current options contain one. A key outside the options marks none, and stays requested: options that
@@ -382,6 +386,46 @@ public:
     /// @param onOpen The handler; empty stops calling one.
     // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink every override moves from; the default drops it.
     virtual void setOnOpen(Action onOpen) { static_cast<void>(onOpen); }
+
+    /// @brief Gives the open list a search line, which takes the focus when the list opens. Called once, before the
+    ///        options, and only for a dropdown that is searched. The default refuses it, for a backend without one.
+    /// @param search `Client`: the list shows the options that match. `Server`: it shows every option it is given.
+    /// @throws std::logic_error when the backend has no search line.
+    virtual void setSearch(SelectSearch search) {
+        if (search != SelectSearch::None) {
+            throw std::logic_error{"morph::ui: this backend's select has no search line"};
+        }
+    }
+
+    /// @brief Sets what each edit of a `SelectSearch::Server` line calls, with the text, which starts empty each time
+    ///        the list opens: opening calls it too when the last text was not empty.
+    /// @param onSearch The handler; empty does nothing.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink every override moves from; the default drops it.
+    virtual void setOnSearch(std::function<void(std::string)> onSearch) { static_cast<void>(onSearch); }
+
+    /// @brief Sets what is shown for chosen keys that the options of a `SelectSearch::Server` lack.
+    /// @param labels One text for each chosen key, in their order; an empty one says nothing.
+    virtual void setChosenLabels(std::vector<std::string> const& labels) { static_cast<void>(labels); }
+
+    /// @brief Lets the user choose several options: choosing one adds it, or takes it out when it is chosen, and
+    ///        leaves the list open. Called once, before the options, and only for a dropdown; `setChosen` and
+    ///        `setOnChosen` then take the place of `setSelected` and `setOnSelect`. The default refuses it.
+    /// @param multiple Whether the user can.
+    /// @throws std::logic_error when the backend chooses one option only.
+    virtual void setMultiple(bool multiple) {
+        if (multiple) {
+            throw std::logic_error{"morph::ui: this backend's select chooses one option only"};
+        }
+    }
+
+    /// @brief Requests the options with @p keys, each marked while the options contain it. Never calls `onChosen`.
+    /// @param keys The keys, in the order chosen.
+    virtual void setChosen(std::vector<Key> const& keys) { static_cast<void>(keys); }
+
+    /// @brief Sets what a user choice calls with `setMultiple`, with every chosen key in the order chosen.
+    /// @param onChosen The handler; empty does nothing.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink every override moves from; the default drops it.
+    virtual void setOnChosen(std::function<void(std::vector<Key>)> onChosen) { static_cast<void>(onChosen); }
 
     /// @brief Sets the field's label, and whether the input draws it as a visible caption above its control.
     ///        Without `shown`, the caption is drawn elsewhere (a form's cell), or not at all.
@@ -1483,9 +1527,16 @@ public:
     /// @param regionId The region's id; empty marks none.
     virtual void setSelectedRegion(std::string_view regionId) = 0;
 
-    /// @brief Sets what a press on a region, or Enter or Space on a focused one, calls, with the region's id.
+    /// @brief Sets what a press on a region, or Enter or Space on the current one, calls, with the region's id. With a
+    ///        handler the widget outlines the region under the pointer.
     /// @param onRegion The handler; empty does nothing.
     virtual void setOnRegion(std::function<void(std::string)> onRegion) = 0;
+
+    /// @brief Sets what is called, once per change, when the pointer or the keyboard comes to a region, as
+    ///        `ImageRegionCursor::takeChange` says. Replacing the picture or the regions may change what is near, so
+    ///        `setSource` and `setRegions` may call it.
+    /// @param onRegionHover The handler, given the region's id, or nothing once none is near; empty does nothing.
+    virtual void setOnRegionHover(std::function<void(std::optional<std::string>)> onRegionHover) = 0;
 
     /// @brief Sets what a press that hits no region calls.
     /// @param onClick The handler; empty does nothing.
@@ -1891,8 +1942,8 @@ public:
 ///        component, given the props the document binds and handing back the events it raises.
 class CustomWidget : public Widget {
 public:
-    /// @brief Sets a text prop: `string`, and `int`, `exact` and `json`, which cross as text so that no value loses
-    ///        precision.
+    /// @brief Sets a text prop: `string`; `int`, `exact` and `json`, which cross as text so that no value loses
+    ///        precision; and `data`, JSON text whose exact values are plain numbers.
     /// @param name  The prop.
     /// @param value Its text.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a prop's name, then its value, as every setter takes them.
@@ -1908,6 +1959,12 @@ public:
     /// @param value Its value.
     virtual void setNumberProp(std::string_view name, double value) = 0;
 
+    /// @brief Sets a `file` prop. A file the backend cannot use, a picture over `kMaxImagePixels` or one whose size
+    ///        cannot be read, reaches the component as failed, as an `ImageWidget` shows it.
+    /// @param name The prop.
+    /// @param file The file, or why it is not there yet.
+    virtual void setFileProp(std::string_view name, ImageSource const& file) = 0;
+
     /// @brief Hands over the handler of the component's events.
     /// @param onEvent Called with the event's name and its payload as text (a key as `i:<int64>` or `s:<text>`,
     ///                anything else as the component wrote it); empty does nothing.
@@ -1922,6 +1979,9 @@ struct CustomRequest {
     std::vector<std::string> props;
     /// @brief The lowest version of a host component that will do; a bundle component ignores it.
     int minVersion = 0;
+    /// @brief Whether the mount gives the widget a layout, which then sizes the component: an axis that is not content
+    ///        fills its box.
+    bool sized = false;
 };
 
 /// @brief Makes widgets. Each factory appends the new widget to @p parent, or makes a root when it is null, and never

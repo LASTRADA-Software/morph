@@ -4,9 +4,11 @@
 #include <expected>
 #include <glaze/glaze.hpp>
 #include <morph/ui/author.hpp>
+#include <morph/ui/image_regions.hpp>
 #include <morph/ui/interpreter.hpp>
 #include <morph/ui/testing/recording_backend.hpp>
 #include <morph/ui/view.hpp>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -503,4 +505,107 @@ TEST_CASE("image: pressing or activating a region of a hidden image does nothing
     h.settle();
     CHECK(h.text("seen") == "none");
     CHECK(readJson(*screen, R"({"ref": "clicked"})") == "0");
+}
+
+TEST_CASE("image: the keys go through the regions in list order, and up and down by where they lie",
+          "[ui][image][regions]") {
+    using Key = ui::ImageRegionKey;
+    auto const at = [](std::string id, double x, double y, double width = 10, double height = 10) {
+        return ui::ImageRegion{.id = std::move(id), .x = x, .y = y, .width = width, .height = height};
+    };
+    // Two rows of two, the right column 2 px lower than the left one, as boxes found in a scan are.
+    std::vector<ui::ImageRegion> const plate{at("a", 0, 0), at("b", 20, 2), at("c", 0, 20), at("d", 20, 22)};
+    auto const from = [&plate](std::size_t index, Key key) { return ui::imageRegionStep(plate, index, key); };
+    CHECK(from(0, Key::Next) == 1);
+    CHECK(from(3, Key::Previous) == 2);
+    CHECK_FALSE(from(3, Key::Next).has_value());
+    CHECK_FALSE(from(0, Key::Previous).has_value());
+    CHECK(from(0, Key::Below) == 2);  // not b, which is only a little lower
+    CHECK(from(1, Key::Below) == 3);
+    CHECK(from(3, Key::Above) == 1);
+    CHECK_FALSE(from(1, Key::Above).has_value());
+    CHECK_FALSE(from(2, Key::Below).has_value());
+    CHECK(from(2, Key::First) == 0);
+    CHECK(from(0, Key::Last) == 3);
+    CHECK_FALSE(from(0, Key::First).has_value());
+    CHECK_FALSE(from(9, Key::Next).has_value());
+
+    // Regions one over the other: the centre decides.
+    std::vector<ui::ImageRegion> const over{at("page", 0, 0, 100, 100), at("line", 45, 70)};
+    CHECK(ui::imageRegionStep(over, 0, Key::Below) == 1);
+    CHECK(ui::imageRegionStep(over, 1, Key::Above) == 0);
+
+    // What the fit cuts off is passed over.
+    ui::ImageCut const left{.x = 0, .y = 0, .width = 15, .height = 40};
+    CHECK(ui::imageRegionStep(plate, 0, Key::Next, left) == 2);
+    CHECK(ui::imageRegionStep(plate, 0, Key::Last, left) == 2);
+}
+
+TEST_CASE("image: the current region stays by its id, and the near one is told once per change",
+          "[ui][image][regions]") {
+    auto const at = [](std::string id, double y) {
+        return ui::ImageRegion{.id = std::move(id), .x = 0, .y = y, .width = 10, .height = 10};
+    };
+    using Near = std::optional<std::string>;
+    ui::ImageRegionCursor cursor;
+    cursor.setRegions({at("a", 0), at("b", 10), at("c", 20)});
+    cursor.setSelected("b");
+    cursor.setFocused(true);
+    CHECK_FALSE(cursor.current().has_value());  // no picture yet
+    CHECK_FALSE(cursor.takeChange().has_value());
+    cursor.setReady(true);
+    CHECK(cursor.current() == 1);
+    CHECK(cursor.takeChange() == Near{"b"});
+    CHECK_FALSE(cursor.takeChange().has_value());
+    REQUIRE(cursor.step(ui::ImageRegionKey::Next));
+    CHECK(cursor.takeChange() == Near{"c"});
+    cursor.setSelected("a");
+    CHECK(cursor.current() == 2);  // the user moved, so the selection no longer leads
+
+    cursor.setRegions({at("c", 0), at("d", 10)});
+    CHECK(cursor.current() == 0);
+    cursor.setRegions({at("x", 0), at("y", 10)});
+    CHECK(cursor.current() == 0);  // its id is gone: the region in its place
+    CHECK(cursor.takeChange() == Near{"x"});
+    cursor.setRegions({at("x", 0), at("c", 10)});
+    CHECK(cursor.current() == 1);
+    CHECK(cursor.takeChange() == Near{"c"});
+
+    // The pointer's region is the near one until the keyboard moves again.
+    cursor.pointAt(std::pair{5.0, 5.0});
+    CHECK(cursor.takeChange() == Near{"x"});
+    cursor.pointAt(std::pair{6.0, 6.0});
+    CHECK_FALSE(cursor.takeChange().has_value());
+    cursor.pointAt(std::nullopt);
+    CHECK(cursor.takeChange() == Near{"c"});
+    cursor.setFocused(false);
+    CHECK(cursor.takeChange() == std::make_optional(Near{}));
+    cursor.pointAt(std::pair{5.0, 5.0});
+    CHECK(cursor.takeChange() == Near{"x"});
+    cursor.setReady(false);  // another picture: where the pointer was says nothing about it
+    CHECK(cursor.takeChange() == std::make_optional(Near{}));
+    cursor.setReady(true);
+    CHECK_FALSE(cursor.takeChange().has_value());
+}
+
+TEST_CASE("image: a document hears which region the pointer or the keyboard is on, and when none is",
+          "[ui][image][regions]") {
+    Harness h;
+    auto const screen = h.mount(
+        screenOf({"file:aaa"},
+                 std::string{kRegions} + R"(, "onRegionHover": [ { "set": "seen", "value": { "ref": "event" } } ])"));
+    int const page = h.byTestId("Image", "page0");
+    h.backend.hoverImage(page, std::pair{1.0, 1.0});
+    h.settle();
+    CHECK(h.text("seen") == "none");  // nothing is drawn yet
+    answer(h, 0);
+    h.backend.hoverImage(page, std::pair{1.0, 1.0});
+    h.settle();
+    CHECK(h.text("seen") == "a");
+    h.backend.hoverImage(page, std::pair{7.0, 7.0});
+    h.settle();
+    CHECK(h.text("seen") == "b");
+    h.backend.hoverImage(page, std::nullopt);
+    h.settle();
+    CHECK(readJson(*screen, R"({"ref": "seen"})") == "null");
 }

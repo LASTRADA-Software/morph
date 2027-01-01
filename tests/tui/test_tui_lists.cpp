@@ -167,6 +167,63 @@ TEST_CASE("tui lists: Esc closes a dropdown without choosing", "[tui][lists]") {
     CHECK(harness.focused(*select));
 }
 
+// Mutation: let OverlayList pick on Space while it has a search line -> a text with a space chooses instead.
+TEST_CASE("tui lists: a searched dropdown types into its search line and lists what matches", "[tui][lists][search]") {
+    Harness harness{30, 8};
+    auto const select = harness.make<DropdownSelectImpl>(nullptr);
+    std::vector<ui::Key> chosen;
+    select->setSearch(ui::SelectSearch::Client);
+    select->setOptions({{.key = key(1), .label = "C++", .group = "Languages", .detail = "42 uses"},
+                        {.key = key(2), .label = "Rust", .group = "Languages", .detail = "7 uses"},
+                        {.key = key(3), .label = "Any tag"}});
+    select->setSelected(key(2));
+    select->setOnSelect([&](ui::Key picked) { chosen.push_back(std::move(picked)); });
+    CHECK(harness.draw() == Rows{"[Rust ▾]"});
+    harness.focus(*select);
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(harness.draw() == Rows{"[Rust ▾]", "/", "    Any tag", "Languages (2)", "    C++                42 uses",
+                                 "▶ ✓ Rust                7 uses"});
+    for (std::string_view const letter : {"Y", " ", "T"}) {
+        static_cast<void>(harness.type(letter));
+    }
+    CHECK(select->list().searched() == "Y T");
+    CHECK(harness.draw() == Rows{"[Rust ▾]", "/ Y T", "▶   Any tag"});
+    static_cast<void>(harness.type("z"));
+    CHECK(harness.draw() == Rows{"[Rust ▾]", "/ Y Tz", "▶ No matches"});
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK(select->isOpen());
+    CHECK(chosen.empty());
+    static_cast<void>(harness.key(KeyCode::Backspace));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    CHECK_FALSE(select->isOpen());
+    CHECK(chosen == std::vector<ui::Key>{key(3)});
+    CHECK(harness.focused(*select));
+    CHECK(harness.draw() == Rows{"[Any tag ▾]"});
+}
+
+TEST_CASE("tui lists: a dropdown of several options keeps its list open and shows their order",
+          "[tui][lists][multiple]") {
+    Harness harness{30, 6};
+    auto const select = harness.make<DropdownSelectImpl>(nullptr);
+    std::vector<std::vector<ui::Key>> reports;
+    select->setMultiple(true);
+    select->setOptions(colours());
+    select->setOnChosen([&](std::vector<ui::Key> keys) { reports.push_back(std::move(keys)); });
+    static_cast<void>(harness.draw());
+    harness.focus(*select);
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.key(KeyCode::Down));
+    static_cast<void>(harness.key(KeyCode::Enter));
+    static_cast<void>(harness.key(KeyCode::Up));
+    static_cast<void>(harness.type(" "));
+    CHECK(select->isOpen());
+    CHECK(reports == std::vector<std::vector<ui::Key>>{{key(2)}, {key(2), key(1)}});
+    CHECK(harness.draw() == Rows{"[Green, Red ▾]", "▶ [2] Red", "  [1] Green"});
+    static_cast<void>(harness.key(KeyCode::Escape));
+    CHECK_FALSE(select->isOpen());
+    CHECK(harness.focused(*select));
+}
+
 TEST_CASE("tui lists: a menu is one list; Enter activates the highlighted item", "[tui][lists]") {
     Harness harness{20, 2};
     auto const menu = harness.make<MenuImpl>(nullptr);

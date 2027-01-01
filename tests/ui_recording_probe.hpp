@@ -174,6 +174,11 @@ public:
         int const widgetId = _backend.idOf(widget);
         std::string const kind = _backend.kindOf(widgetId);
         if (kind == "Select") {
+            bool const plain =
+                _backend.prop(widgetId, "search").empty() && _backend.prop(widgetId, "multiple").empty();
+            if (!plain) {
+                return _backend.selectList(widgetId).shownText();
+            }
             return markedLabel(widgetId);
         }
         if (std::string const spans = _backend.prop(widgetId, "spans"); !spans.empty()) {
@@ -395,6 +400,33 @@ public:
     }
     [[nodiscard]] bool hasFocus(ui::Widget const& widget) override {
         return _backend.focused() == _backend.idOf(widget);
+    }
+    void openSelect(ui::Widget& select) override {
+        if (_fault != Fault::DeadInput) {
+            _backend.open(_backend.idOf(select));
+        }
+    }
+    void searchSelect(ui::Widget& select, std::string_view text) override {
+        if (_fault != Fault::DeadInput) {
+            _backend.search(_backend.idOf(select), std::string{text});
+        }
+    }
+    void chooseListed(ui::Widget& select, std::size_t row) override {
+        ui::SelectList const& list = _backend.selectList(_backend.idOf(select));
+        if (_fault != Fault::DeadInput && row < list.rows().size() && !list.rows().at(row).heading) {
+            _backend.choose(_backend.idOf(select), list.options().at(list.rows().at(row).option).key);
+        }
+    }
+    [[nodiscard]] std::vector<std::string> listedRows(ui::Widget const& select) override {
+        ui::SelectList const& list = _backend.selectList(_backend.idOf(select));
+        std::vector<std::string> out;
+        for (std::size_t row = 0; row < list.rows().size(); ++row) {
+            ui::SelectRow const& at = list.rows().at(row);
+            std::size_t const place = at.heading ? 0 : list.placeOf(list.options().at(at.option).key);
+            out.push_back((at.heading ? "# " : "") + list.spoken(row) +
+                          (place > 0 ? " [" + std::to_string(place) + "]" : ""));
+        }
+        return out;
     }
     void chooseMenuEntry(ui::Widget& menu, std::vector<std::size_t> const& path) override {
         if (_fault != Fault::DeadInput) {

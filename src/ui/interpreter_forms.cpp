@@ -714,7 +714,7 @@ Node ScreenCore::lowerFormGrid(DocNode const& node, LowerCtx const& ctx, Element
 [[nodiscard]] std::expected<forms::detail::engine::Json, std::string> changeWire(std::string const& payload,
                                                                                  std::string_view type) {
     std::string_view text{payload};
-    if (type == "string") {
+    if (type == "string" || type == "file") {
         if (text.starts_with("s:")) {
             text.remove_prefix(2);
         }
@@ -728,7 +728,7 @@ Node ScreenCore::lowerFormGrid(DocNode const& node, LowerCtx const& ctx, Element
     if (!json) {
         return std::unexpected(std::string{"it is not JSON"});
     }
-    bool const fits = type == "json" || json->is_null() || (type == "bool" && json->is_boolean()) ||
+    bool const fits = type == "json" || type == "data" || json->is_null() || (type == "bool" && json->is_boolean()) ||
                       ((type == "int" || type == "number") && json->is_number()) ||
                       (type == "exact" && (json->is_number() || json->is_string()));
     if (!fits) {
@@ -775,8 +775,19 @@ namespace {
 
 }  // namespace
 
-// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a prop's name, then its declared type.
-CustomProp ScreenCore::componentProp(std::string const& prop, std::string const& type, std::function<Value()> read) {
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): a prop's name, its declared type, then its place.
+CustomProp ScreenCore::componentProp(RtScope& scope, std::string const& prop, std::string const& type,
+                                     std::string path, std::function<Value()> read) {
+    if (type == "file") {
+        // The scope owns the claim, so the file is kept while the component is given it.
+        auto& claim = scope.nodes.make<ImageClaim>(*this, std::weak_ptr<bool>{_alive});
+        return CustomProp{
+            .name = prop,
+            .value = slotProp<ImageSource>([this, path = std::move(path), read = std::move(read), claim = &claim] {
+                return imageSourceOf(read(), false, std::string{}, path, *claim);
+            }),
+        };
+    }
     if (type == "bool") {
         return CustomProp{
             .name = prop,
@@ -844,18 +855,20 @@ Node ScreenCore::fieldComponent(forms::FieldView const& view, DocNode const& ove
             continue;
         }
         std::function<Value()> read = formFilled(prop, state);
+        std::string path = overlay.path;
         if (!read) {
             ExprPtr given;
             for (DocNodePtr const& record : overlay.partList("props")) {
                 if (ExprPtr const expr = record->prop(prop)) {
                     given = expr;
+                    path = expr->path;
                 }
             }
             read = [scope = ctx.scope, bindings = ctx.bindings, given] {
                 return given ? evalIn(*scope, bindings.get(), given) : Value{};
             };
         }
-        spec.props.push_back(componentProp(prop, type, std::move(read)));
+        spec.props.push_back(componentProp(*ctx.scope, prop, type, std::move(path), std::move(read)));
     }
     spec.onEvent = [this, state, path = overlay.path, fieldSpec = &view.spec(),
                     valueType = component.props.at("value")](std::string const& event, std::string const& payload) {

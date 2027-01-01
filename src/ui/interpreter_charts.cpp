@@ -1377,7 +1377,12 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
                 expr = given;
             }
         }
-        if (type == "bool") {
+        if (type == "file") {
+            spec.props.push_back(componentProp(*ctx.scope, prop, type, expr ? expr->path : node.path,
+                                               [scope = ctx.scope, outer = ctx.bindings, expr] {
+                                                   return expr ? evalIn(*scope, outer.get(), expr) : Value{};
+                                               }));
+        } else if (type == "bool") {
             spec.props.push_back(CustomProp{.name = prop, .value = bindProp<bool>(ctx, expr, false, boolOf)});
         } else if (type == "number") {
             spec.props.push_back(CustomProp{
@@ -1411,8 +1416,15 @@ Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     if (std::ranges::none_of(kCarried, [&node](std::string_view key) { return givesKey(node, key); })) {
         return ui::custom(std::move(spec));
     }
-    Column around{.children = {ui::custom(std::move(spec))}};
+    Column around;
     commonOf(node, ctx, nullptr, around.common);
+    // The column takes the room the node's sizing gives, and the component all of the column's.
+    auto const filled = [](Sizing const& sizing) {
+        return sizing.kind == Sizing::Kind::Content ? Sizing::content() : Sizing::stretch();
+    };
+    spec.layout.width = filled(around.common.layout.width);
+    spec.layout.height = filled(around.common.layout.height);
+    around.children.push_back(ui::custom(std::move(spec)));
     return ui::column(std::move(around));
 }
 

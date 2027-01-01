@@ -11,6 +11,19 @@ API surface).
 
 ### Changed
 
+- **A `select` can be searched, grouped and choose several options.** `search` is
+  `client` or `server` (with `onSearch` and `selectedLabel`), an option may have a
+  `group` and a `detail`, and `multiple` makes `selected` and `event` the list of
+  chosen keys in order. A backend draws the list from `SelectList`; one without
+  these overrides refuses them.
+- **An image's regions are one Tab stop.** The arrows, Home and End move between
+  them, where each region was a stop of its own. `onRegionHover` reports the region
+  the pointer or the keyboard is on; an `ImageWidget` must implement
+  `setOnRegionHover`.
+- **A `custom` component can take a file and plain numbers, and fills its box.** A
+  prop of type `file` gets the fetched picture with its state, one of type `data` is
+  JSON with decimals as plain numbers, and a component whose node has a `sizing`
+  fills it; before, only the column around it did.
 - **`ProcedureContext::acquire` returns references** to handles the context keeps,
   as a `std::tuple<Acquired<Models>&...>`. `auto [a, b] = ...` and `std::get` work
   as before; a handle that is to outlive the context must be copied.

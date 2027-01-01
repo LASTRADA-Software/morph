@@ -1006,13 +1006,8 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
         Select spec;
         spec.options = slotProp<std::vector<SelectOption>>(
             [scope = ctx.scope, element] { return selectOptions(element->rows->get(), scope->formatting()); });
-        spec.selected = slotProp<std::optional<Key>>([read = kit.read("selected")] -> std::optional<Key> {
-            Value const selected = read();
-            return selected.isNull() ? std::nullopt : std::optional<Key>{keyOf(selected)};
-        });
-        spec.onSelect = [this, ctx, element, onChoose = node.event("onChoose"),
-                         onChange = node.event("onChange")](Key const& key) {
-            Value const chosen = optionValue(runtime().untracked([&] { return element->rows->get(); }), key);
+        auto const choose = [this, ctx, element, onChoose = node.event("onChoose"),
+                             onChange = node.event("onChange")](Value const& chosen) {
             // A choice is a select's commit, so it touches the select.
             session.asUser([&] {
                 if (element->bound == nullptr) {
@@ -1024,6 +1019,44 @@ std::optional<Node> ScreenCore::lowerWidget(DocNode const& node, LowerCtx const&
             runEvent(onChoose, ctx, chosen);
             runEvent(onChange, ctx, chosen);
         };
+        if (node.flag("multiple")) {
+            spec.multiple = true;
+            spec.chosen = slotProp<std::vector<Key>>([read = kit.read("selected")] { return chosenKeys(read()); });
+            spec.onChosen = [this, element, choose, read = kit.read("selected")](std::vector<Key> const& keys) {
+                choose(runtime().untracked([&] { return chosenValues(element->rows->get(), read(), keys); }));
+            };
+        } else {
+            spec.selected = slotProp<std::optional<Key>>([read = kit.read("selected")] -> std::optional<Key> {
+                Value const selected = read();
+                return selected.isNull() ? std::nullopt : std::optional<Key>{keyOf(selected)};
+            });
+            spec.onSelect = [this, element, choose](Key const& key) {
+                choose(optionValue(runtime().untracked([&] { return element->rows->get(); }), key));
+            };
+        }
+        if (std::string_view const search = node.name("search"); search == "client") {
+            spec.search = SelectSearch::Client;
+        } else if (search == "server") {
+            spec.search = SelectSearch::Server;
+            spec.onSearch = [this, ctx, onSearch = node.event("onSearch")](std::string const& text) {
+                runEvent(onSearch, ctx, Value{text});
+            };
+            if (ExprPtr const names = node.prop("selectedLabel")) {
+                spec.chosenLabels = bindProp<std::vector<std::string>>(
+                    ctx, names, {}, [many = spec.multiple](Value const& given, FormatContext const& formatting) {
+                        ValueList const* const list = many ? given.asList() : nullptr;
+                        std::vector<std::string> labels;
+                        if (list == nullptr) {
+                            labels.push_back(given.isNull() ? std::string{} : textOf(given, formatting));
+                            return labels;
+                        }
+                        for (Value const& label : *list) {
+                            labels.push_back(label.isNull() ? std::string{} : textOf(label, formatting));
+                        }
+                        return labels;
+                    });
+            }
+        }
         // A computed style of no known name is reported once and drawn as a dropdown; the loader refuses a constant
         // one.
         if (ExprPtr const style = node.prop("style")) {
@@ -1324,6 +1357,11 @@ std::optional<Node> ScreenCore::lowerDisplay(DocNode const& node, LowerCtx const
         if (Commands const* const onRegion = node.event("onRegion")) {
             spec.onRegion = [this, ctx, onRegion](std::string regionId) {
                 runEvent(onRegion, ctx, Value{std::move(regionId)});
+            };
+        }
+        if (Commands const* const onRegionHover = node.event("onRegionHover")) {
+            spec.onRegionHover = [this, ctx, onRegionHover](std::optional<std::string> regionId) {
+                runEvent(onRegionHover, ctx, regionId ? Value{*std::move(regionId)} : Value{});
             };
         }
         spec.onClick = kit.action("onClick");

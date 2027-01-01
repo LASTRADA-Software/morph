@@ -354,6 +354,46 @@ public:
         return target != nullptr && target->hasActiveFocus();
     }
 
+    // Types into the search line the open list gave the focus.
+    void searchSelect(ui::Widget& select, std::string_view text) override {
+        settle();
+        if (!base(select).read("listOpen").toBool() || _fault == Fault::DeadInput) {
+            return;
+        }
+        _scene.key(Qt::Key_A, Qt::ControlModifier);
+        _scene.enter(morph::qt_quick::detail::toQString(text));
+        settle();
+    }
+
+    // Moves the highlight there by the keys and chooses it with Enter.
+    void chooseListed(ui::Widget& select, std::size_t row) override {
+        settle();
+        detail::ItemBase const& field = base(select);
+        if (!field.read("listOpen").toBool() || _fault == Fault::DeadInput) {
+            return;
+        }
+        for (int steps = 0; steps < 20 && field.read("highlightedRow").toInt() != static_cast<int>(row); ++steps) {
+            _scene.key(field.read("highlightedRow").toInt() < static_cast<int>(row) ? Qt::Key_Down : Qt::Key_Up);
+        }
+        _scene.key(Qt::Key_Return);
+        settle();
+    }
+
+    [[nodiscard]] std::vector<std::string> listedRows(ui::Widget const& select) override {
+        detail::ItemBase const& field = base(select);
+        QVariantList const rows = field.read("rows").toList();
+        QVariantList const places = field.read("places").toList();
+        std::vector<std::string> out;
+        for (qsizetype at = 0; at < rows.size(); ++at) {
+            QVariantMap const row = rows.at(at).toMap();
+            int const place = places.value(at).toInt();
+            out.push_back((row.value(QStringLiteral("heading")).toBool() ? "# " : "") +
+                          detail::toUtf8(row.value(QStringLiteral("spoken")).toString()) +
+                          (place > 0 ? " [" + std::to_string(place) + "]" : ""));
+        }
+        return out;
+    }
+
     void chooseMenuEntry(ui::Widget& menu, std::vector<std::size_t> const& path) override {
         settle();
         auto const* const impl = dynamic_cast<detail::MenuImpl const*>(&menu);

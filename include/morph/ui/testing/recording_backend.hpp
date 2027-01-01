@@ -28,6 +28,8 @@
 #include "../backend.hpp"
 #include "../cell_format.hpp"
 #include "../hex_color.hpp"
+#include "../image_regions.hpp"
+#include "../select_list.hpp"
 #include "../text_cursor.hpp"
 #include "../tree.hpp"
 #include "../view.hpp"
@@ -606,6 +608,10 @@ struct Callbacks {
     std::function<void(Key)> select;
     /// @brief From `SelectWidget::setOnOpen`.
     Action open;
+    /// @brief From `SelectWidget::setOnChosen`.
+    std::function<void(std::vector<Key>)> chosen;
+    /// @brief From `SelectWidget::setOnSearch`.
+    std::function<void(std::string)> search;
     /// @brief From `TabsWidget::setOnSelect`.
     std::function<void(std::size_t)> index;
     /// @brief From `DateTimeInputWidget::setOnChange`.
@@ -618,6 +624,8 @@ struct Callbacks {
     std::function<void(std::string)> picked;
     /// @brief From `ImageWidget::setOnRegion`.
     std::function<void(std::string)> region;
+    /// @brief From `ImageWidget::setOnRegionHover`.
+    std::function<void(std::optional<std::string>)> regionHover;
     /// @brief From `TreeWidget::setOnToggle`.
     std::function<void(Key, bool)> treeToggle;
     /// @brief From `TreeWidget::setOnSelect`.
@@ -1336,11 +1344,13 @@ public:
     void setOnToggle(std::function<void(bool)> onToggle) override { callbacks().toggle = std::move(onToggle); }
 };
 
-/// @brief A fake `SelectWidget`: properties `style`, `options`, `selected`, `caption`, `captionShown`.
+/// @brief A fake `SelectWidget`: properties `style`, `options`, `selected`, `caption`, `captionShown`, and of a
+/// searched
+///        select or one that chooses several options `search`, `multiple`, `chosen` and `chosenLabels`.
 ///
-/// `selected` shows the option the widget marks: the requested key while the options contain it, else `none`. The
-/// requested key is kept, so options that bring it back mark it again; that re-marking is the widget's own doing and
-/// is not logged.
+/// `options` lists each as `<key>:<label>`, followed by `/<group>/<detail>` when it has either. `selected` shows the
+/// option the widget marks: the requested key while the options contain it, else `none`. The requested key is kept, so
+/// options that bring it back mark it again; that re-marking is the widget's own doing and is not logged.
 class FakeSelect final : public FakeField<SelectWidget> {
 public:
     using FakeField<SelectWidget>::FakeField;
@@ -1348,11 +1358,14 @@ public:
     /// @brief Records property `options`, and re-marks the requested key against them.
     /// @param options The options, in order.
     void setOptions(std::vector<SelectOption> const& options) override {
-        _options = options;
+        _list.setOptions(options);
         set("options", formatList(options, [](SelectOption const& option) {
-                return formatKey(option.key) + ":" + formatItem(option.label);
+                std::string const more = option.group.empty() && option.detail.empty()
+                                             ? std::string{}
+                                             : "/" + formatItem(option.group) + "/" + formatItem(option.detail);
+                return formatKey(option.key) + ":" + formatItem(option.label) + more;
             }));
-        if (_requested.has_value()) {
+        if (_requested) {
             store().setByUser(id(), "selected", marked());
         }
     }
@@ -1360,7 +1373,8 @@ public:
     /// @brief Requests the option with @p key, and records property `selected` as the option it marks.
     /// @param key The key, or `nullopt` for no selection.
     void setSelected(std::optional<Key> const& key) override {
-        _requested.emplace(key);
+        _requested = true;
+        _list.setChosen(key ? std::vector{*key} : std::vector<Key>{});
         set("selected", marked());
     }
 
@@ -1376,18 +1390,73 @@ public:
         set("captionShown", formatBool(shown));
     }
 
+    /// @brief Records property `search`.
+    /// @param search Who filters.
+    void setSearch(SelectSearch search) override {
+        _list.setSearch(search);
+        set("search", search == SelectSearch::None ? "None" : search == SelectSearch::Client ? "Client" : "Server");
+    }
+
+    /// @brief Stores the handler `RecordingBackend::search` calls.
+    /// @param onSearch The handler.
+    void setOnSearch(std::function<void(std::string)> onSearch) override { callbacks().search = std::move(onSearch); }
+
+    /// @brief Records property `chosenLabels`.
+    /// @param labels One text for each chosen key.
+    void setChosenLabels(std::vector<std::string> const& labels) override {
+        _list.setChosenLabels(labels);
+        set("chosenLabels", formatList(labels, [](std::string const& label) { return formatItem(label); }));
+    }
+
+    /// @brief Records property `multiple`.
+    /// @param multiple Whether several options can be chosen.
+    void setMultiple(bool multiple) override {
+        _list.setMultiple(multiple);
+        set("multiple", formatBool(multiple));
+    }
+
+    /// @brief Records property `chosen`.
+    /// @param keys The chosen keys, in order.
+    void setChosen(std::vector<Key> const& keys) override {
+        _list.setChosen(keys);
+        set("chosen", chosen());
+    }
+
+    /// @brief Stores the handler `RecordingBackend::choose` calls with `setMultiple`.
+    /// @param onChosen The handler.
+    void setOnChosen(std::function<void(std::vector<Key>)> onChosen) override {
+        callbacks().chosen = std::move(onChosen);
+    }
+
+    /// @brief What the select lists, and what is chosen.
+    /// @return The list.
+    [[nodiscard]] SelectList& list() noexcept { return _list; }
+
     /// @brief Whether one of the current options has @p key.
     /// @param key The key.
     /// @return True when an option has it.
     [[nodiscard]] bool offers(Key const& key) const {
-        return std::ranges::any_of(_options, [&key](SelectOption const& option) { return option.key == key; });
+        return std::ranges::any_of(_list.options(), [&key](SelectOption const& option) { return option.key == key; });
     }
 
-    /// @brief Marks the option the user chose, as the requested key; nothing is logged.
+    /// @brief Chooses the option the user chose, as `SelectList::choose` does; nothing is logged.
     /// @param key The key of one of the current options.
-    void chooseByUser(Key const& key) {
-        _requested.emplace(key);
-        store().setByUser(id(), "selected", marked());
+    /// @return Whether the open list shows it; one it does not show is not chosen.
+    [[nodiscard]] bool chooseByUser(Key const& key) {
+        auto const& rows = _list.rows();
+        auto const row = std::ranges::find_if(
+            rows, [&](SelectRow const& at) { return !at.heading && _list.options().at(at.option).key == key; });
+        if (row == rows.end()) {
+            return false;
+        }
+        static_cast<void>(_list.choose(static_cast<std::size_t>(std::distance(rows.begin(), row))));
+        _requested = true;
+        if (_list.multiple()) {
+            store().setByUser(id(), "chosen", chosen());
+        } else {
+            store().setByUser(id(), "selected", marked());
+        }
+        return true;
     }
 
     /// @brief The key of the option @p step places from the marked one, as Left and Right on a segmented select move.
@@ -1395,33 +1464,37 @@ public:
     /// @return The neighbour's key; with none marked, the first option's for a step forward and the last one's for a
     ///         step back; `nullopt` when the marked one is at that end.
     [[nodiscard]] std::optional<Key> neighbour(int step) const {
-        auto const found = _requested.has_value() && _requested->has_value()
-                               ? std::ranges::find(_options, **_requested, &SelectOption::key)
-                               : _options.end();
-        if (found == _options.end()) {
-            if (_options.empty()) {
+        std::vector<SelectOption> const& options = _list.options();
+        auto const found = _list.chosen().empty()
+                               ? options.end()
+                               : std::ranges::find(options, _list.chosen().front(), &SelectOption::key);
+        if (found == options.end()) {
+            if (options.empty()) {
                 return std::nullopt;
             }
-            return step > 0 ? _options.front().key : _options.back().key;
+            return step > 0 ? options.front().key : options.back().key;
         }
-        auto const index = std::distance(_options.begin(), found) + step;
-        if (index < 0 || index >= std::ssize(_options)) {
+        auto const index = std::distance(options.begin(), found) + step;
+        if (index < 0 || index >= std::ssize(options)) {
             return std::nullopt;
         }
-        return _options.at(static_cast<std::size_t>(index)).key;
+        return options.at(static_cast<std::size_t>(index)).key;
     }
 
 private:
     [[nodiscard]] std::string marked() const {
-        if (!_requested.has_value() || !_requested->has_value() || !offers(**_requested)) {
+        if (_list.chosen().empty() || !offers(_list.chosen().front())) {
             return "none";
         }
-        return formatKey(**_requested);
+        return formatKey(_list.chosen().front());
+    }
+    [[nodiscard]] std::string chosen() const {
+        return formatList(_list.chosen(), [](Key const& key) { return formatKey(key); });
     }
 
-    std::vector<SelectOption> _options;
-    // Engaged once `setSelected` ran or the user chose; the inner value is the requested key, or none.
-    std::optional<std::optional<Key>> _requested;
+    SelectList _list;
+    // Whether `setSelected` ran or the user chose: the property `selected` is recorded from then on.
+    bool _requested = false;
 };
 
 /// @brief A fake `MenuWidget`: property `items`, and `style`, `label`, `icon` and `emphasis` of a button-style menu.
@@ -1619,6 +1692,21 @@ private:
     std::int64_t _maximum = std::numeric_limits<std::int64_t>::max();
 };
 
+/// @brief A picture or a file as a property shows it.
+/// @param source The picture or the file.
+/// @return `Loading`, `Failed:<reason>`, or `Ready:<media type>:<byte count>`.
+[[nodiscard]] inline std::string formatSource(ImageSource const& source) {
+    switch (source.state) {
+        case ImageSource::State::Loading:
+            return "Loading";
+        case ImageSource::State::Failed:
+            return "Failed:" + formatText(source.reason);
+        case ImageSource::State::Ready:
+        default:
+            return "Ready:" + formatText(source.mediaType) + ":" + std::to_string(source.size());
+    }
+}
+
 /// @brief A fake `ImageWidget`: properties `source` (`Loading`, `Failed:<reason>`, or `Ready:<media type>:<byte
 ///        count>`), `alt`, `fit`, `scale`, `regions` (each `id@x,y,width,height`, then `:label` when it has one) and
 ///        `selected`.
@@ -1626,19 +1714,13 @@ class FakeImage final : public FakeLeaf<ImageWidget> {
 public:
     using FakeLeaf<ImageWidget>::FakeLeaf;
     void setSource(ImageSource const& source) override {
-        switch (source.state) {
-            case ImageSource::State::Loading:
-                set("source", "Loading");
-                break;
-            case ImageSource::State::Failed:
-                set("source", "Failed:" + formatText(source.reason));
-                break;
-            case ImageSource::State::Ready:
-            default:
-                set("source", "Ready:" + formatText(source.mediaType) + ":" + std::to_string(source.size()));
-                break;
-        }
+        // The picture that goes takes what was near on it along.
+        _cursor.setReady(false);
+        set("source", formatSource(source));
         _source = source;
+        tellNear();
+        _cursor.setReady(source.state == ImageSource::State::Ready);
+        tellNear();
     }
     void setAlt(std::string_view alt) override { set("alt", formatText(alt)); }
     void setFit(ImageFit fit) override {
@@ -1660,26 +1742,56 @@ public:
     }
     void setScale(double scale) override { set("scale", std::format("{}", scale)); }
     void setRegions(std::vector<ImageRegion> const& regions) override {
-        _regions = regions;
+        _cursor.setRegions(regions);
         set("regions", formatList(regions, [](ImageRegion const& region) {
                 std::string const text = formatItem(region.id) +
                                          std::format("@{},{},{},{}", region.x, region.y, region.width, region.height);
                 return region.label.empty() ? text : text + ":" + formatItem(region.label);
             }));
+        tellNear();
     }
-    void setSelectedRegion(std::string_view regionId) override { set("selected", formatText(regionId)); }
+    void setSelectedRegion(std::string_view regionId) override {
+        set("selected", formatText(regionId));
+        _cursor.setSelected(regionId);
+        tellNear();
+    }
     void setOnRegion(std::function<void(std::string)> onRegion) override { callbacks().region = std::move(onRegion); }
+    void setOnRegionHover(std::function<void(std::optional<std::string>)> onRegionHover) override {
+        callbacks().regionHover = std::move(onRegionHover);
+    }
+    void focus() override {
+        FakeLeaf<ImageWidget>::focus();
+        callbacks().focusOut = [this] {
+            _cursor.setFocused(false);
+            tellNear();
+        };
+        _cursor.setFocused(true);
+        tellNear();
+    }
+    /// @brief Whether the keyboard comes here: the image has a handler.
+    /// @return It.
+    [[nodiscard]] bool takesFocus() { return callbacks().region || callbacks().regionHover || callbacks().click; }
     void setOnClick(Action onClick) override { callbacks().click = std::move(onClick); }
 
     /// @brief The regions last set.
     /// @return Them, in order.
-    [[nodiscard]] std::vector<ImageRegion> const& regions() const noexcept { return _regions; }
+    [[nodiscard]] std::vector<ImageRegion> const& regions() const noexcept { return _cursor.regions(); }
+    /// @brief Which region the keyboard and the pointer are on, for the gestures that move them.
+    /// @return It; `tellNear` reports what a change to it brought near.
+    [[nodiscard]] ImageRegionCursor& cursor() noexcept { return _cursor; }
+    /// @brief Calls `onRegionHover` when what is near changed.
+    void tellNear() {
+        auto const change = _cursor.takeChange();
+        if (auto const handler = callbacks().regionHover; change && handler) {
+            handler(*change);
+        }
+    }
     /// @brief The source last set.
     /// @return It.
     [[nodiscard]] ImageSource const& source() const noexcept { return _source; }
 
 private:
-    std::vector<ImageRegion> _regions;
+    ImageRegionCursor _cursor;
     ImageSource _source;
 };
 
@@ -2566,7 +2678,8 @@ private:
     bool _multiple = false;
 };
 
-/// @brief A fake loaded `CustomWidget`: property `component`, and each prop as `prop.<name>`.
+/// @brief A fake loaded `CustomWidget`: property `component`, and each prop as `prop.<name>`, a `file` prop as
+///        `formatSource` writes it.
 class FakeCustom final : public FakeLeaf<CustomWidget> {
 public:
     using FakeLeaf<CustomWidget>::FakeLeaf;
@@ -2578,6 +2691,9 @@ public:
     }
     void setNumberProp(std::string_view name, double value) override {
         set("prop." + std::string{name}, std::format("{}", value));
+    }
+    void setFileProp(std::string_view name, ImageSource const& file) override {
+        set("prop." + std::string{name}, formatSource(file));
     }
     void setOnEvent(std::function<void(std::string event, std::string payload)> onEvent) override {
         callbacks().component = std::move(onEvent);
@@ -4450,11 +4566,44 @@ public:
                                    ", which shows its options and has no list to open"};
         }
         if (reachable(record) && !flagIs(record, "readonly", true)) {
-            invoke(record.callbacks.open);
+            auto& list = dynamic_cast<detail::FakeSelect&>(*record.widget).list();
+            auto const onOpen = record.callbacks.open;
+            auto const onSearch = record.callbacks.search;
+            if (list.open() && list.search() == SelectSearch::Server) {
+                invoke(onSearch, std::string{});
+            }
+            invoke(onOpen);
         }
     }
 
-    /// @brief Chooses an option of a select: it marks the option, then `onSelect` gets the key.
+    /// @brief Types into the search line of a select's open list, as a user would: the line then holds @p text.
+    /// @param widgetId The select.
+    /// @param text What the line holds afterwards.
+    /// @throws std::logic_error when the widget is not a select, or has no search line.
+    void search(int widgetId, std::string text) {
+        detail::Record const& record = expectKind(widgetId, "search", {"Select"});
+        auto& list = dynamic_cast<detail::FakeSelect&>(*record.widget).list();
+        if (list.search() == SelectSearch::None) {
+            throw std::logic_error{"RecordingBackend: search of Select#" + std::to_string(widgetId) +
+                                   ", which has no search line"};
+        }
+        if (reachable(record) && !flagIs(record, "readonly", true) && list.setSearched(std::move(text)) &&
+            list.search() == SelectSearch::Server) {
+            invoke(record.callbacks.search, list.searched());
+        }
+    }
+
+    /// @brief What a select's list shows, as `SelectList` lists it.
+    /// @param widgetId The select.
+    /// @return The list, with the rows, the highlight, the chosen keys and the text of the closed field.
+    /// @throws std::logic_error when the widget is not a select.
+    [[nodiscard]] SelectList const& selectList(int widgetId) {
+        return dynamic_cast<detail::FakeSelect&>(*expectKind(widgetId, "selectList", {"Select"}).widget).list();
+    }
+
+    /// @brief Chooses an option of a select: it marks the option, then `onSelect` gets the key. In a select of several
+    ///        options it adds the option, or takes it out, and `onChosen` gets every chosen key. An option the search
+    ///        text leaves out of the list is not chosen.
     /// @param widgetId The select.
     /// @param key The key of one of its current options.
     /// @throws std::logic_error when the widget is not a select, or none of its options has @p key: a user can only
@@ -4467,8 +4616,14 @@ public:
                                    std::to_string(widgetId) + " does not offer"};
         }
         if (reachable(record) && !flagIs(record, "readonly", true)) {
-            select.chooseByUser(key);
-            invoke(record.callbacks.select, std::move(key));
+            if (!select.chooseByUser(key)) {
+                return;
+            }
+            if (select.list().multiple()) {
+                invoke(record.callbacks.chosen, select.list().chosen());
+            } else {
+                invoke(record.callbacks.select, std::move(key));
+            }
         }
     }
 
@@ -5359,12 +5514,13 @@ public:
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the point's horizontal place, then its vertical
     std::optional<std::string> pressImage(int widgetId, double x, double y) {
         detail::Record const* const record = actionable(widgetId, "pressImage", {"Image"});
-        auto const* const image = record != nullptr ? dynamic_cast<detail::FakeImage const*>(record->widget) : nullptr;
+        auto* const image = record != nullptr ? dynamic_cast<detail::FakeImage*>(record->widget) : nullptr;
         if (image == nullptr || image->source().state != ImageSource::State::Ready) {
             return std::nullopt;
         }
         if (std::optional<std::size_t> const hit = imageRegionAt(image->regions(), x, y)) {
             std::string region = image->regions().at(*hit).id;
+            image->cursor().setCurrent(*hit);
             invoke(record->callbacks.region, std::string{region});
             return region;
         }
@@ -5392,6 +5548,63 @@ public:
             return;
         }
         invoke(record->callbacks.region, std::string{regionId});
+    }
+
+    /// @brief Presses a key on an image that has the focus, as every backend takes it: an arrow, Home or End moves to
+    ///        another region, as `imageRegionStep` says, and Enter or Space reports the current one, or a click when
+    ///        there is none.
+    /// @param widgetId The image.
+    /// @param chord The key: `Left`, `Right`, `Up`, `Down`, `Home`, `End`, `Enter` or `Space`.
+    /// @return True when the key did something; otherwise it is the container's.
+    /// @throws std::logic_error when the widget is not an image.
+    bool pressImageKey(int widgetId, std::string_view chord) {
+        detail::Record const* const record = actionable(widgetId, "pressImageKey", {"Image"});
+        auto* const image = record != nullptr ? dynamic_cast<detail::FakeImage*>(record->widget) : nullptr;
+        if (image == nullptr || !image->takesFocus()) {
+            return false;
+        }
+        if (_store->focused() != widgetId) {
+            image->focus();
+        }
+        if (chord == "Enter" || chord == "Space") {
+            std::optional<std::size_t> const at = image->cursor().current();
+            if (at && record->callbacks.region) {
+                invoke(record->callbacks.region, std::string{image->regions().at(*at).id});
+                return true;
+            }
+            if (!at && record->callbacks.click && image->source().state == ImageSource::State::Ready) {
+                invoke(record->callbacks.click);
+                return true;
+            }
+            return false;
+        }
+        static constexpr auto kChords = std::to_array<std::pair<std::string_view, ImageRegionKey>>({
+            {"Left", ImageRegionKey::Previous},
+            {"Right", ImageRegionKey::Next},
+            {"Up", ImageRegionKey::Above},
+            {"Down", ImageRegionKey::Below},
+            {"Home", ImageRegionKey::First},
+            {"End", ImageRegionKey::Last},
+        });
+        for (auto const& [name, key] : kChords) {
+            if (name == chord && image->cursor().step(key)) {
+                image->tellNear();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /// @brief Moves the pointer over a picture, or off it.
+    /// @param widgetId The image.
+    /// @param point The point, across and down in the picture's pixels; none when the pointer leaves.
+    /// @throws std::logic_error when the widget is not an image.
+    void hoverImage(int widgetId, std::optional<std::pair<double, double>> const& point) {
+        detail::Record const* const record = actionable(widgetId, "hoverImage", {"Image"});
+        if (auto* const image = record != nullptr ? dynamic_cast<detail::FakeImage*>(record->widget) : nullptr) {
+            image->cursor().pointAt(point);
+            image->tellNear();
+        }
     }
 
     /// @brief Presses a key on a tree, as its focused row would take it: focus moves, rows open or close, a row is
@@ -5596,6 +5809,9 @@ private:
         if (record.kind == "Checkbox" && chord == "Space") {
             toggle(widgetId);
             return true;
+        }
+        if (record.kind == "Image") {
+            return pressImageKey(widgetId, chord);
         }
         if (record.kind == "Tree") {
             static constexpr auto kChords = std::to_array<std::pair<std::string_view, TreeKey>>({

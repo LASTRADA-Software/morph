@@ -92,14 +92,21 @@ std::unique_ptr<CustomWidget> Backend::createCustom(ui::ContainerWidget* parent,
     }
     // From here the item belongs to its widget, and Qt's parents hold it until the widget deletes it.
     QQmlEngine::setObjectOwnership(object.release(), QQmlEngine::CppOwnership);
-    // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the item is the relay's QObject parent and deletes it.
-    auto* const relay = new detail::Relay{item};
-    if (item->metaObject()->indexOfProperty("host") >= 0) {
-        item->setProperty("host", QVariant::fromValue<QObject*>(relay));
+    detail::Context::Made made{.item = item, .relay = nullptr};
+    if (request.sized && item->metaObject()->indexOfProperty("widthKind") < 0) {
+        // A plain item declares no sizing, so a box that does holds it.
+        made = _context->make(QStringLiteral("MorphCustom"),
+                              {{QStringLiteral("component"), QVariant::fromValue<QQuickItem*>(item)}});
+        item->setParent(made.item);
+    } else {
+        // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the item is the relay's QObject parent and deletes it.
+        made.relay = new detail::Relay{item};
+        item->setParent(_context->owner());
     }
-    item->setParent(_context->owner());
-    return std::make_unique<detail::CustomImpl>(*_context, detail::Context::Made{.item = item, .relay = relay},
-                                                parent);
+    if (item->metaObject()->indexOfProperty("host") >= 0) {
+        item->setProperty("host", QVariant::fromValue<QObject*>(made.relay));
+    }
+    return std::make_unique<detail::CustomImpl>(*_context, made, *item, parent);
 }
 
 std::unique_ptr<ui::TextWidget> Backend::createText(ui::ContainerWidget* parent) {

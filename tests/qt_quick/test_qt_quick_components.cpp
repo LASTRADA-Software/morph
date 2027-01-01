@@ -5,12 +5,16 @@
 // for and a missing prop each leave the fallback in its place and are reported once; a restyle whose component
 // lacks the kind's properties is refused when it is mapped.
 
+#include <QBuffer>
 #include <QByteArray>
 #include <QCryptographicHash>
 #include <QFile>
+#include <QImage>
 #include <QQuickItem>
+#include <QSize>
 #include <QTemporaryDir>
 #include <QUrl>
+#include <QVariantMap>
 #include <catch2/catch_test_macros.hpp>
 #include <functional>
 #include <memory>
@@ -592,4 +596,102 @@ TEST_CASE("qt_quick components: a host component loads again in an engine made w
         scene.reset();
     }
     CHECK(components.failures().empty());
+}
+
+namespace {
+
+constexpr char const* kPlate = R"(import QtQuick
+Item {
+    property var host: null
+    property var photo: null
+    implicitWidth: 100
+    implicitHeight: 20
+}
+)";
+
+std::string pngOf(int width, int height) {
+    QImage image{width, height, QImage::Format_Mono};
+    image.fill(0);
+    QByteArray bytes;
+    QBuffer buffer{&bytes};
+    REQUIRE(buffer.open(QIODevice::WriteOnly));
+    REQUIRE(image.save(&buffer, "PNG"));
+    return bytes.toStdString();
+}
+
+// A column of the window's size that holds the component in the box @p layout gives it.
+ui::Node plateIn(ui::LayoutHints layout) {
+    return ui::column(
+        {.children = {ui::custom(
+             {.name = "Plate", .fallback = ui::text({.text = "fallback"}), .props = {}, .layout = layout})},
+         .common = {.layout = {.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()}}});
+}
+
+}  // namespace
+
+// Mutations: skip the 64-megapixel check for a component's file; fail a file that is no picture; leave `url` empty.
+TEST_CASE("qt_quick components: a file prop is a map of its state, URL, type and reason", "[qt_quick]") {
+    Components components{[](ComponentFailure const&) {}};
+    components.addBundle("Plate", kPlate, digestOf(kPlate));
+    Scene scene{morph::qt_quick::BackendOptions{.components = &components}};
+    Shown const shown = show(scene, CustomRequest{.name = "Plate", .props = {"photo"}});
+    REQUIRE(shown.custom != nullptr);
+    QQuickItem const& item = Scene::itemOf(*shown.custom);
+    auto const give = [&](ui::ImageSource const& source) {
+        shown.custom->setFileProp("photo", source);
+        return item.property("photo").toMap();
+    };
+    auto const ready = [](std::string bytes, std::string type) {
+        return ui::ImageSource{.state = ui::ImageSource::State::Ready,
+                               .bytes = ui::imageBytes(std::move(bytes)),
+                               .mediaType = std::move(type)};
+    };
+    CHECK(give({}).value("state") == QStringLiteral("loading"));
+
+    QVariantMap const picture = give(ready(pngOf(4, 2), "image/png"));
+    CHECK(picture.value("state") == QStringLiteral("ready"));
+    CHECK(picture.value("type") == QStringLiteral("image/png"));
+    CHECK(picture.value("url").toString().startsWith(QStringLiteral("data:image/png;base64,")));
+
+    QVariantMap const failed = give({.state = ui::ImageSource::State::Failed, .reason = "gone"});
+    CHECK(failed.value("state") == QStringLiteral("failed"));
+    CHECK(failed.value("reason") == QStringLiteral("gone"));
+    CHECK(failed.value("url").toString().isEmpty());
+
+    QVariantMap const text = give(ready("a,b", "text/csv"));
+    CHECK(text.value("state") == QStringLiteral("ready"));
+    CHECK(text.value("url") == QStringLiteral("data:text/csv;base64,YSxi"));
+
+    CHECK(give(ready("not a picture", "image/png")).value("state") == QStringLiteral("failed"));
+    CHECK(give(ready("", "text/csv")).value("state") == QStringLiteral("failed"));
+    for (char const* const type : {"image/png", "", "application/x-plate"}) {
+        CAPTURE(type);
+        QVariantMap const large = give(ready(pngOf(10'000, 6'401), type));
+        CHECK(large.value("state") == QStringLiteral("failed"));
+        CHECK(large.value("reason").toString().contains(QStringLiteral("over 64 megapixels")));
+    }
+}
+
+// Mutations: load the component without its box (a plain item keeps 100 by 20 whatever its node's sizing); fill an
+// axis that is content.
+TEST_CASE("qt_quick components: a plain component fills the axes its box has room on", "[qt_quick]") {
+    std::vector<ComponentFailure> reported;
+    Components components{[&reported](ComponentFailure const& failure) { reported.push_back(failure); }};
+    components.addBundle("Plate", kPlate, digestOf(kPlate));
+    Scene scene{morph::qt_quick::BackendOptions{.components = &components}};
+    auto const sizeOf = [&scene](ui::LayoutHints layout) {
+        ui::Mounted const view{scene.runtime(), scene.backend(), plateIn(layout)};
+        scene.settle();
+        QQuickItem const* const plate = findItem(scene.window().contentItem(), [](QQuickItem const& item) {
+            return item.metaObject()->indexOfProperty("photo") >= 0;
+        });
+        REQUIRE(plate != nullptr);
+        return plate->size().toSize();
+    };
+    QSize const whole = scene.window().contentItem()->size().toSize();
+    CHECK(sizeOf({}) == QSize{100, 20});
+    CHECK(sizeOf({.width = ui::Sizing::stretch(), .height = ui::Sizing::stretch()}) == whole);
+    CHECK(sizeOf({.width = ui::Sizing::stretch()}) == QSize{whole.width(), 20});
+    CHECK(sizeOf({.height = ui::Sizing::stretch()}) == QSize{100, whole.height()});
+    CHECK(reported.empty());
 }

@@ -31,11 +31,14 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   parameters (a TextInput's mode, a stack's, scroll area's or splitter's axis, a DateTimeInput's
   mode and display zone, a Select's style, a FilePicker's mode, a Drawer's side) are factory
   arguments.
-- `createCustom(parent, {name, props, minVersion})` is the one factory that may return null, and is
+- `createCustom(parent, {name, props, minVersion, sized})` is the one factory that may return null, and is
   not pure: null means the backend did not load the component, and the mount shows the node's
   fallback instead. A backend that loads no components keeps the default, which returns null; one
   that loads a component returns a `CustomWidget`, whose props are set by name (`setTextProp`,
-  `setBoolProp`, `setNumberProp`) and whose events go to the handler given to `setOnEvent`.
+  `setBoolProp`, `setNumberProp`, `setFileProp`) and whose events go to the handler given to `setOnEvent`.
+  With `sized` the mount calls `setLayout` once: the component fills its box on an axis that is not content and keeps
+  its natural size on one that is. A file it is given is held to what an `ImageWidget` is: one over
+  `kMaxImagePixels`, or an `image/*` whose size cannot be read, reaches the component as failed with the reason.
 - `createSpotlight(parent)` makes a `SpotlightWidget` ([The spotlight](#the-spotlight)). Its default throws
   `std::logic_error`: a backend that draws no spotlight cannot run a guided tour, and says so.
 - **A new widget is visible, enabled, content-sized, not draggable and not a drop target, and has
@@ -70,6 +73,20 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   also one with no options to show. The default does nothing, and a radio group is never opened. Like hovering it
   is a hint, used to fetch again options whose fetch failed. Qt Quick reports the combo box's popup opening; the
   TUI reports the list opening, or the attempt to open it when there are no options.
+- **Searching a select, and choosing several.** What a dropdown's list shows is decided in `SelectList`
+  (`ui/select_list.hpp`), which every backend draws from: options gathered by `group`, the matches of the search text in
+  label and detail, the highlight and where a key moves it, the chosen keys in order, and the text of the closed field.
+  - `setSearch` gives the open list a search line, named after the field. Opening puts the focus there with an empty
+    text. Up, Down, Page Up and Page Down move the highlight past the headings and stop at the ends; Enter chooses;
+    Escape closes and gives the field the focus back.
+  - `SelectSearch::Client` lists what contains the text. `SelectSearch::Server` lists every option it is given and calls
+    `setOnSearch` after each edit, and on opening when the last text was not empty. Options that arrive while the list is
+    open keep the text and the highlighted option. A chosen key they lack shows the label it was last seen with, else
+    the one `setChosenLabels` gave.
+  - The matches are marked by more than colour, whoever filters.
+  - With `setMultiple`, choosing adds an option at the end or takes it out, calls `setOnChosen` with every chosen key,
+    and leaves the list open, where each chosen option shows its place.
+  - `setSearch` and `setMultiple` of a backend without them throw `std::logic_error`.
 - **Chords.** `setKeys(chords, onChord)` declares the chords ([`chords.md`](chords.md) says which strings are chords) a widget handles while focus is inside
   it, and `onChord` receives the chord pressed. A widget that declares `Tab` or `Shift+Tab` receives them instead
   of focus moving: a grid walks its cells with them, and moves focus along the chain itself at its ends. A chord pressed while focus is inside several
@@ -407,7 +424,7 @@ child does. Across, a child its maximum stops from filling is placed by its alig
 | `ButtonWidget` | `setLabel`, `setEmphasis`, `setIcon` (once, for a button with an icon), `setStyle` (once, for an item), `setShape`, `setSize`, `setMono` (each once, only for a non-default value), `setSelected`, `content()` (an item's content, asked for only when it has some) | `setOnClick` (Enter, Space or a click) |
 | `TextInputWidget` | `setText` (with the text shown, it keeps the cursor), `setCursor(offset)` (moves the cursor to a byte offset, clamped to the text's end, and an offset inside a UTF-8 sequence back to the start of that code point (a "character" in this contract is a code point); it clears the selection, runs no handler, and neither moves focus nor scrolls), `revealCursor()` (scrolls the scrolling containers around the field so that the cursor's line is in view; best effort, the default does nothing, and `Mounted::placeCursor` calls it after focusing: on Qt Quick it reaches a `Scroll` or a scrolling `Slot` around a multi-line field; on the terminal, a vertical `Scroll` or scrolling `Slot`, which follow focus to the field as a whole and are then moved to the cursor's line; a single-line field has no line to reveal and does nothing; a scroll the toolkit hosts outside these containers is not reached), `setPlaceholder`, `setUnit` (the unit shown, muted, at the trailing edge inside the field; single-line and password only), `setPrefix` (the prefix shown, muted, at the leading edge inside the field, after the icon, and announced before the field's description; single-line and password only), `setMono` (once, only for `true`: the text and the placeholder in the `mono` role's face), `setWrap` (once, only for `false` and only on a multiline input: a line longer than the field stays whole and the field scrolls sideways; the terminal shows each line as written and draws nothing new), `setAlign` (once, only for `Center` or `End`; single-line and password only: where the text sits; `End` draws digits at one width each), `setDecimals` (a number's entry places, for a backend or kit to read; single-line and password only), `setIcon` (an icon of the theme's icon set, drawn at the leading edge; single-line and password only, called once), `setCaption(label, shown)` (the field's label, and whether the input draws it as a visible caption above its control), `setEmphasis` (once, only for `Prominent`: drawn as the focal control, on Qt Quick larger and outlined in the accent, on the terminal bold) | `setOnChange` (the whole new text after each user edit), `setOnSubmit` (Enter in single-line mode), `setOnCommit` (Enter, before the submit, or focus leaving the field after an edit) |
 | `CheckboxWidget` | `setLabel`, `setChecked` | `setOnToggle(bool)` |
-| `SelectWidget` | `setOptions`, `setSelected(optional<Key>)`, `setCaption(label, shown)`; a dropdown's list opens under the field, at the field's start when it fits in the window, else ending at the field's end, and always inside the window | `setOnSelect(Key)`, `setOnOpen()` (optional, see below) |
+| `SelectWidget` | `setOptions`, `setSelected(optional<Key>)`, `setSearch`, `setMultiple`, `setChosen(vector<Key>)`, `setChosenLabels`, `setCaption(label, shown)`; a dropdown's list opens under the field, at the field's start when it fits in the window, else ending at the field's end, and always inside the window | `setOnSelect(Key)`, `setOnChosen(vector<Key>)`, `setOnSearch(text)`, `setOnOpen()` (optional, see below) |
 | `MenuWidget` | `setItems(entries)`, `setTrigger(MenuTrigger{label, icon, emphasis})` (a button-style menu's); a popup opens under its control, at the control's start when it fits in the window, else ending at the control's end, and always inside the window | `setOnActivate(path)` |
 | `StackWidget` | `setGap`, `setAlign(Align)`, `setJustify(Justify)`, `setWrap(bool)`, `setDivided(bool)`, `setPadding(Padding)` (the vertical step above and below, the horizontal step at the sides; once, before any child, only for a padded stack; the stack's natural size includes the inset), `setActionRow()` (only for a row of actions, once before the first child: an overlay's footer actions and an `actionBar`; a backend that reads the theme's `actions.gap` spaces the children by it while it is above 0, in place of `gap`, which is spacing step 2; the terminal reads no dimension and keeps `gap`; a table's row view ignores it), `setHeadBar(bool)` (any time, default false; the shell frame sets it true on its top bar while expanded and false while compact: a backend that reads `head.paddingY` then draws the bar's gap, the space above and below its line, as that token when it is above 0; the terminal and a table's row view ignore it), `setPassesBleed(bool)` (only with true, once before the first child, for the column the interpreter inserts around a list of nodes: a child of the stack that bleeds reaches past the padding of the stack's own container, a panel's or a tab page's, as if the child were that container's; a table's row view ignores it), `setSelected(bool)` (only for a stack that gives `selected`, at mount and on every change: while true the stack draws the accent's 3 px bar at its leading edge, down its height, over its surface and under its children, inside its leading padding; the first call, possibly false, marks the stack selectable, so a backend that reserves room for the bar reserves it from then on whether or not the stack is selected; a table's row view takes the call as a no-op) | — |
 | `GridWidget` | `setColumns` (at least one), `setTracks(tracks)` (at least one, in place of `setColumns`), `setMinColumnWidth(units)` (once, before any child, only for a grid without tracks that gives a least width), `setGap`, `setSpan(child, span)`, `setAlign(Align)` | — |
@@ -450,7 +467,7 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `FilePickerWidget` | `setPath` | `setOnPicked(path)` |
 | `ColorInputWidget` | `setValue(text)` (`#rrggbb`, or empty for none), `setSwatches(swatches)` (each `{color, label}`), `setCaption(label, shown)` | `setOnChange(colour)`, `setOnCommit(colour)` (Enter or the field losing focus after an edit, or a swatch's press; it runs after `onChange` for the same colour). The hex field reads `#rrggbb` or `rrggbb` in either case (`parseHexColor`), shows the colour as `#rrggbb` in lower case and reports it; any other text reports nothing, stays in the field, and shows the message `notAColorMessage` gives ("not a colour: `#12`") under it until a colour is entered or the application sets a value. Qt Quick draws a preview square, the hex field and a row of swatch buttons, each named by its label, else its hex. The terminal draws the hex field with a `!` mark while its text is not a colour, the name of the swatch the colour matches after the text, and steps through the swatches with Up and Down |
 | `TreeWidget` (a container) | `setRows(vector<TreeRow>)` (one per child, in the children's order), `setSelected(optional<Key>)`, `setLabel`, `setMovable` | `setOnToggle(key, open)`, `setOnSelect(key)`, `setOnMove(key, target, position)`; see [Trees](#trees) |
-| `ImageWidget` | `setSource(ImageSource)` (`Loading`, `Ready` with the bytes and media type, or `Failed` with a reason), `setAlt` (empty marks the picture decorative), `setFit(ImageFit)` and `setScale` (the mount calls them only for a fit other than `Contain` and a scale that is bound or not 1), `setRegions`, `setSelectedRegion` | `setOnRegion(id)`, `setOnClick()`; see [Images](#images) |
+| `ImageWidget` | `setSource(ImageSource)` (`Loading`, `Ready` with the bytes and media type, or `Failed` with a reason), `setAlt` (empty marks the picture decorative), `setFit(ImageFit)` and `setScale` (the mount calls them only for a fit other than `Contain` and a scale that is bound or not 1), `setRegions`, `setSelectedRegion` | `setOnRegion(id)`, `setOnRegionHover(id or nothing)`, `setOnClick()`; see [Images](#images) |
 | `BannerWidget` | `setTone`, `setText`, `setSpans`, `setActionLabel`, `setDismissible` (once), `setActionStyle(style, stretch)` (once, only for a style that is not `Ghost` or a stretched action: a `Link` draws the action inside the message at the span marked `action`, else after it, and stays a button to assistive technology; a `Button` is framed; a stretched action takes a line of its own, as wide as the banner) | `setOnAction`, `setOnDismiss` |
 | `BadgeWidget` | `setTone`, `setText`, `setIcon` (once), `setStyle` (once, only for `Outline`), `setShape` (once, only for `Round`), `setMono` (once, only for `true`) | `setOnRemove(onRemove, label)`: only for a removable badge, which then draws a remove control after its text (the framework icon `close`) named `label`, and takes the focus; Delete, Backspace, Enter or Space on it, or a click on its control, calls `onRemove`. A badge without it takes no focus |
 | `ProgressWidget` | `setValue(optional<double>)`, `setLabel` | — |
@@ -462,7 +479,7 @@ The backend never reorders rows for a sort: it shows `setSort`, and what a click
 | `SplitterWidget` | `setSizes(vector<int>)` | `setOnResize(sizes)` (at the end of a drag, and after each key that moves a handle) |
 | `CollapsibleWidget` | `setTitle`, `setHeader(child)` (at most once), `setOpen` | `setOnToggle(open)`, with the state the user asked for |
 | `DropZoneWidget` | `setAccept(extensions)`, `setMultiple` (both once) | `setOnDrop(paths)` |
-| `CustomWidget` | `setTextProp(name, text)`, `setBoolProp(name, bool)`, `setNumberProp(name, double)` | `setOnEvent(event, payload)` |
+| `CustomWidget` | `setTextProp(name, text)`, `setBoolProp(name, bool)`, `setNumberProp(name, double)`, `setFileProp(name, ImageSource)` | `setOnEvent(event, payload)` |
 | `PageWidget` (a `ContainerWidget`) | — (made by `createPage(parent, PageGeometry)`; the geometry is a factory argument) | — |
 | `PageRegionWidget` (a `ContainerWidget`) | — (made by `createPageRegion(parent, RegionGeometry)`) | — |
 
@@ -699,19 +716,35 @@ host and hands the widget an `ImageSource`.
   picture's own size. `setScale` multiplies the size `Width` and `None` give. A terminal has no pixels and draws
   neither.
 - **Regions.** A region is a transparent hit area over the fitted picture, placed in the picture's own pixels, so it
-  follows the fit and the scale. The selected one is outlined as focus is. Each is focusable in list order and named
-  by its label, else its id; Enter or Space on a focused one calls `onRegion` with its id. A press on the picture
+  follows the fit and the scale. Each is a button to assistive technology, named by its label, else its id, inside a
+  group named by the alternative text. A press on the picture
   calls `onRegion` with the id of the topmost region that holds the point (`imageRegionAt`: a later region lies over
   an earlier one, and a region's left and top edges are in it and its right and bottom edges are out), and `onClick`
   when none does. A press does nothing until the source is `Ready`, in every backend.
+- **Keys.** An image with regions and a region handler is one Tab stop, however many regions it has; `ImageRegionCursor`
+  holds which region is current and `imageRegionStep` decides where a key goes, so every backend agrees. Tab comes to
+  the region that was current last, else the selected one, else the first. Left and Right go to the previous and the
+  next region in list order, Up and Down to the nearest one above or below by their centres, Home and End to the first
+  and the last; Enter or Space calls `onRegion` with the current one. A region a cover fit cuts off is passed over. A
+  key with nowhere to go is left to the containers, so a scroll around the picture can take it. The current region is
+  scrolled into view, and is kept by its id when the list is replaced; once its id is gone, the one in its place in the
+  list is current. With regions, a press that hits none of them is the pointer's and assistive technology's alone.
+- **Near.** `setOnRegionHover` is told the id of the region the pointer or the keyboard came to last, once per change,
+  and nothing once neither is on one: when the pointer leaves, when the focus goes, and when the picture is replaced.
+  It is told nothing before the picture is ready. The mount runs the document's handler on the owner's next turn, so a
+  setter may call it. It is a hint: nothing may be reachable through it alone.
+- **Look.** With a region handler the backend outlines the topmost region under the pointer thinly and shows the
+  pointing hand. The selected region's outline is thick, and the focus adds a ring of its own, so the three are told
+  apart by form and not by colour alone.
 - **Alternative text.** An empty alternative text marks the picture decorative: assistive technology skips it.
 - **Terminal.** `[image: alt]` on a first row, muted `[loading: alt]` while it loads and `[image failed: alt
   (reason)]` after a failure; once ready, the regions as a list of buttons below it, one `[label]` a row, `*` before the
-  selected one and `>` before the one the cursor is on. Up and Down move the cursor; Enter, Space or a click on a row
+  selected one and `>` before the one the cursor is on. Up and Left go a row up, Down and Right a row down, whatever the regions' places in the picture, Home and End to the first and the last; Enter, Space or a click on a row
   calls `onRegion` (with no region handler, nothing), and a click on the first row, or Enter with no regions, calls `onClick`; neither does anything until the picture is ready, and a press on a region row never falls back to `onClick`.
 - **RecordingBackend.** Properties `source` (`Loading`, `Failed:<reason>`, `Ready:<media type>:<byte count>`), `alt`,
   `fit`, `scale`, `regions` (each `id@x,y,width,height`, then `:label`) and `selected`. `pressImage(id, x, y)` presses a
   point as a pointer would and answers the region reported, `activateRegion(id, region)` activates one as Enter would.
+  `press(id, chord)` and `pressImageKey(id, chord)` take the keys above and `hoverImage(id, point)` moves the pointer.
 
 ## The popover
 
@@ -786,7 +819,7 @@ The headless reference backend and the test double for everything above the cont
   `a11yRole`, `testId`, `tooltip`, `surface` and `keys` when their setters run; text and the seven
   inputs record `readonly`, `required`, `errors`, `stale`, `description` and `tone`; and each kind its own: `text`, `spans`, `role` (Text); `label`, `emphasis`, `icon`, `style`, `selected` (Button); `mode`, `text`, `placeholder`,
   `unit`, `decimals`, `icon`, `emphasis`, `caption`, `captionShown` (TextInput); `label`, `checked` (Checkbox); `style` (`Dropdown`, `Radio` or `Segmented`), `options`, `selected` (Select, where
-  `selected` is the option it marks, else `none`); `items` (Menu, as below), and a button-style menu's `style=Button` (at creation), `label`, `icon` and `emphasis`; `gap`, `align`, `justify`, `padding` (Column, Row); `columns`,
+  `selected` is the option it marks, else `none`, and an option with a group or a detail is `<key>:<label>/<group>/<detail>`), `search`, `multiple`, `chosen`, `chosenLabels` (a Select that has them); `items` (Menu, as below), and a button-style menu's `style=Button` (at creation), `label`, `icon` and `emphasis`; `gap`, `align`, `justify`, `padding` (Column, Row); `columns`,
   `tracks` (each width, then `;align=` where it is not `start`), `gap`, `align`, and `span` on a child (Grid); `title`, `padding`, `collapsible`, `collapsed` (Panel);
   `axis` (Scroll); `tabs`, `selected`, `barShown` (Tabs); `open`, `title`, `description` (Dialog); `active`, `label` (Busy);
   `columns` (each `label:width`, then `;align=` and `;valign=` for a place other than the default),
@@ -1170,6 +1203,16 @@ Each case is named by the rule it checks:
     without an anchor starts at the row the arrow leaves.
 78. A read-only check box, slider and segmented select report nothing when clicked and when Right is pressed, and
     report one change each once editable.
+79. On an image with three regions one above the other, Enter reports the first, Down and End go on and Enter reports
+    each, Down at the last and Up at the first reach the container's chord, the current region stays current by its id
+    when the list is replaced, and `onRegionHover` hears each region the keyboard comes to once.
+80. A searched select lists its options by group, then those whose label or detail has the text in any case, then none;
+    the option chosen from what it lists is reported, and the next opening starts without a text.
+81. A select the server searches shows the text given for a chosen key its options lack, reports the text typed, filters
+    nothing, shows the answer in the open list and the label of a choice a later answer lacks, and reports the empty text
+    when it is opened again.
+82. A select of several options reports every chosen key in the order chosen, one its options lack among them, keeps its
+    list open with each option's place, and takes out an option chosen twice.
 
 Cases 55 and 56 read bounds, so they are among `layoutConformanceCases()`; every other one is in `conformanceCases()`.
 

@@ -15,8 +15,60 @@ MorphField {
     // The option shown as chosen, or -1.
     property int marked: -1
 
+    // Whether the drop-down needs the picker: it is searched, chooses several options, or an option has a group or a
+    // detail. It stays so once it is.
+    property bool rich: false
+    // Untyped, because a property typed with a type declared in QML refuses an object of an engine other than the newest
+    // (module_types.hpp).
+    property var picker: null
+    // What the picker shows; see there.
+    property string shown: ""
+    property var rows: []
+    property var places: []
+    property int highlightedRow: -1
+    property int listed: 0
+    property bool searched: false
+    property bool multiple: false
+    onRichChanged: {
+        if (!root.rich || root.picker !== null)
+            return
+        const focused = combo.activeFocus
+        combo.popup.close()
+        root.picker = pickerComponent.createObject(root)
+        if (focused)
+            root.picker.forceActiveFocus()
+    }
+    function closeList() {
+        root.picker?.closeList()
+    }
+
+    Component {
+        id: pickerComponent
+
+        MorphSelectPicker {
+            field: root
+            width: root.controlWidth
+            shown: root.shown
+            rows: root.rows
+            places: root.places
+            highlightedRow: root.highlightedRow
+            listed: root.listed
+            searched: root.searched
+            multiple: root.multiple
+            onOpening: root.fire("opening", 0)
+            onOpened: root.fire("open", 0)
+            onSearchEdited: text => root.fire("search", text)
+            onMoved: (move, shown) => root.fire("move", [move, shown])
+            onJumped: text => root.fire("jump", text)
+            onPicked: row => {
+                if (!root.readOnly)
+                    root.fire("pick", row)
+            }
+        }
+    }
+
     // Whether the drop-down's list is open, and the option highlighted in it.
-    readonly property bool listOpen: combo.popup.visible
+    readonly property bool listOpen: root.picker !== null ? root.picker.listOpen : combo.popup.visible
     readonly property int highlightedOption: combo.highlightedIndex
     // Moves the open list's highlight to option `index`: new options keep it on the option it was on.
     function highlight(index: int) {
@@ -51,13 +103,13 @@ MorphField {
         root.fire("select", index)
     }
 
-    control: root.segmented ? segments : root.radio ? radios : combo
+    control: root.segmented ? segments : root.radio ? radios : root.picker ?? combo
     accessibleItem: control
     // A radio group's focus is on an option: the marked one, else the first.
     focusTarget: root.radio && radioButtons.count > 0 ? radioButtons.itemAt(Math.max(0, root.marked)) ?? radios : control
     // A drop-down the document names no name reads the option it shows; a radio group or a segmented control is a
     // group of its options (Qt has no radio-group role).
-    defaultName: root.radio || root.segmented ? "" : combo.displayText
+    defaultName: root.radio || root.segmented ? "" : root.picker !== null ? root.shown : combo.displayText
     defaultRole: root.radio || root.segmented ? Accessible.Grouping : Accessible.ComboBox
 
     // Left and Right on a segmented select choose the previous or the next option, and stop at the ends; with none
@@ -102,7 +154,7 @@ MorphField {
         // An option is a row of the control height less 2 px; the list shows at most `maxRows` of them.
         readonly property real optionHeight: Theme.targetHeight - 2
         readonly property int maxRows: 8
-        visible: !root.radio && !root.segmented
+        visible: !root.radio && !root.segmented && root.picker === null
         // The value and the chevron place themselves; the style's own padding would add to their insets.
         padding: 0
         leftPadding: 0
@@ -233,7 +285,7 @@ MorphField {
         Accessible.name: root.accessibleName
         Accessible.description: root.accessibleDescription
         // A hidden item is still in the accessibility tree: only the presentation shown is the widget's node.
-        Accessible.ignored: root.radio || root.segmented
+        Accessible.ignored: root.radio || root.segmented || root.picker !== null
         onActivated: index => root.choose(index)
 
         // Reported also with no options, so a failed fetch of them can be retried when the user asks for them.

@@ -640,6 +640,87 @@ TEST_CASE(
     CHECK(impl.marked() == 1);
 }
 
+// Mutation: leave `searchLine.forceActiveFocus` out of the picker's `onOpened` -> what is typed goes nowhere.
+TEST_CASE("qt_quick widgets: a searched select takes what is typed, marks it, and gives the focus back",
+          "[qt_quick][select]") {
+    Scene scene;
+    auto select = scene.backend().createSelect(nullptr, ui::SelectStyle::Dropdown);
+    std::vector<ui::Key> chosen;
+    select->setSearch(ui::SelectSearch::Client);
+    select->setOnSelect([&chosen](ui::Key key) { chosen.push_back(std::move(key)); });
+    select->setAccessibleName("Tag");
+    std::vector<ui::SelectOption> options;
+    for (std::int64_t at = 0; at < 1000; ++at) {
+        options.push_back({.key = at, .label = "tag " + std::to_string(at), .group = "g", .detail = "<b>x</b>"});
+    }
+    select->setOptions(options);
+    scene.settle();
+    auto& impl = dynamic_cast<detail::SelectImpl&>(*select);
+    QQuickItem& field = Scene::controlOf(*select);
+    scene.click(field);
+    REQUIRE(impl.read("listOpen").toBool());
+    REQUIRE(QTest::qWaitFor([&] { return scene.window().activeFocusItem() != &field; }, 2000));
+    CHECK(scene.window().activeFocusItem()->objectName() == QStringLiteral("search"));
+    scene.enter(QStringLiteral("TAG 99"));
+    scene.settle();
+    CHECK(impl.list().listed() == 11);  // 99 and 990 to 999
+    QVariantMap const first = impl.read("rows").toList().at(1).toMap();
+    CHECK(first.value(QStringLiteral("labelRuns")).toList().at(0).toMap().value(QStringLiteral("strong")).toBool());
+    CHECK(first.value(QStringLiteral("spoken")).toString() == QStringLiteral("tag 99, <b>x</b>, g"));
+    scene.key(Qt::Key_Down);
+    scene.key(Qt::Key_Return);
+    scene.settle();
+    CHECK(chosen == std::vector<ui::Key>{ui::Key{std::int64_t{990}}});
+    CHECK_FALSE(impl.read("listOpen").toBool());
+    CHECK(field.hasActiveFocus());
+    CHECK(impl.shownText() == "tag 990");
+
+    // Escape closes the list and chooses nothing; opening starts from an empty text.
+    scene.key(Qt::Key_Down);
+    scene.settle();
+    REQUIRE(impl.read("listOpen").toBool());
+    CHECK(impl.list().listed() == 1000);
+    scene.key(Qt::Key_Escape);
+    scene.settle();
+    CHECK_FALSE(impl.read("listOpen").toBool());
+    CHECK(field.hasActiveFocus());
+    CHECK(chosen.size() == 1);
+
+    select->setReadOnly(true);
+    scene.click(field);
+    CHECK_FALSE(impl.read("listOpen").toBool());
+}
+
+// Mutation: make the picker by `_list.rich()` alone in `showList` -> the list turns plain when the details go, and the
+// focus with it.
+TEST_CASE("qt_quick widgets: a select whose options get groups changes to the list that draws them, and stays so",
+          "[qt_quick][select]") {
+    Scene scene;
+    auto select = scene.backend().createSelect(nullptr, ui::SelectStyle::Dropdown);
+    select->setOptions({{.key = std::int64_t{1}, .label = "One"}});
+    select->setSelected(ui::Key{std::int64_t{1}});
+    scene.settle();
+    auto& impl = dynamic_cast<detail::SelectImpl&>(*select);
+    CHECK_FALSE(impl.read("rich").toBool());
+    Scene::controlOf(*select).forceActiveFocus();
+    select->setOptions({{.key = std::int64_t{1}, .label = "One", .group = "Numbers"},
+                        {.key = std::int64_t{2}, .label = "Two", .group = "Numbers"}});
+    scene.settle();
+    CHECK(impl.read("rich").toBool());
+    CHECK(impl.shownText() == "One");
+    CHECK(Scene::controlOf(*select).hasActiveFocus());
+    // Without a search line a letter goes to the option that starts with it.
+    scene.key(Qt::Key_Space);
+    scene.settle();
+    REQUIRE(impl.read("listOpen").toBool());
+    scene.enter(QStringLiteral("t"));
+    CHECK(impl.read("highlightedRow").toInt() == 2);
+    select->setOptions({{.key = std::int64_t{1}, .label = "Uno"}});
+    scene.settle();
+    CHECK(impl.read("rich").toBool());
+    CHECK(impl.shownText() == "Uno");
+}
+
 // Mutation: drop MorphSelect's indicator: override -> the Basic style's stock arrow shows instead.
 TEST_CASE("qt_quick widgets: a dropdown's indicator is themed, and flips with the popup", "[qt_quick]") {
     Scene scene;
@@ -1586,8 +1667,41 @@ TEST_CASE(
     REQUIRE(regions.size() == 2);
     CHECK(regions.front()->property("border").isValid());
     events.clear();
-    base(*image).call("activate", QStringLiteral("a"));
+    base(*image).call("activate", 0);
     CHECK(events == std::vector<std::string>{"region a"});
+}
+
+TEST_CASE("qt_quick widgets: a picture with many regions is one Tab stop, and the arrows go through them",
+          "[qt_quick][image]") {
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto image = scene.backend().createImage(column.get());
+    auto button = scene.backend().createButton(column.get());
+    button->setLabel("after");
+    std::vector<std::string> events;
+    image->setOnRegion([&events](std::string const& regionId) { events.push_back(regionId); });
+    std::vector<ui::ImageRegion> regions;
+    for (int at = 0; at < 500; ++at) {
+        regions.push_back({.id = "r" + std::to_string(at),
+                           .x = static_cast<double>(at % 25),
+                           .y = static_cast<double>(at / 25),
+                           .width = 1,
+                           .height = 1});
+    }
+    image->setRegions(regions);
+    image->setSource(
+        {.state = ui::ImageSource::State::Ready, .bytes = ui::imageBytes(pngBytes(25, 20)), .mediaType = "image/png"});
+    scene.settle();
+    QQuickItem& item = Scene::itemOf(*image);
+    REQUIRE(QTest::qWaitFor([&] { return item.property("shown").toBool(); }, 5000));
+    item.forceActiveFocus();
+    scene.key(Qt::Key_Right);
+    scene.key(Qt::Key_Down);
+    scene.key(Qt::Key_Return);
+    CHECK(events == std::vector<std::string>{"r26"});
+    scene.key(Qt::Key_Tab);
+    CHECK_FALSE(item.hasActiveFocus());
+    CHECK(morph::qt_quick::detail::baseOf(*button)->focusTarget()->hasActiveFocus());
 }
 
 TEST_CASE("qt_quick widgets: a width fit with a zoom is as wide as it is drawn, and a cover fit cuts what overflows",

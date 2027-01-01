@@ -414,6 +414,44 @@ public:
     }
 
     // Backspace back to the top level, then a click on each level's row: a submenu's opens it, a leaf's chooses it.
+    void searchSelect(ui::Widget& select, std::string_view text) override {
+        auto const* const popup = WidgetBase::of(select).openPopup();
+        if (popup == nullptr) {
+            return;
+        }
+        send(key(core::tui::KeyEvent{
+            .key = core::tui::keyCodeFromCodepoint(U'u'), .modifiers = Modifier::Ctrl, .codepoint = U'u'}));
+        send(core::tui::PasteEvent{.text = std::string{text}});
+        settle();
+    }
+
+    void chooseListed(ui::Widget& select, std::size_t row) override {
+        auto const* const popup = WidgetBase::of(select).openPopup();
+        if (popup == nullptr) {
+            return;
+        }
+        auto const& list = dynamic_cast<morph::tui::detail::DropdownSelectImpl const&>(WidgetBase::of(select)).list();
+        auto const area = popup->screenBounds();
+        int const line = area.y + static_cast<int>(row) + (list.search() == ui::SelectSearch::None ? 0 : 1);
+        send(core::tui::MouseEvent{
+            .type = core::tui::MouseEvent::Type::Press, .button = 0, .x = area.x + 1, .y = line + 1});
+        send(core::tui::MouseEvent{
+            .type = core::tui::MouseEvent::Type::Release, .button = 0, .x = area.x + 1, .y = line + 1});
+        settle();
+    }
+
+    [[nodiscard]] std::vector<std::string> listedRows(ui::Widget const& select) override {
+        auto const& list = dynamic_cast<morph::tui::detail::DropdownSelectImpl const&>(WidgetBase::of(select)).list();
+        std::vector<std::string> out;
+        for (std::size_t row = 0; row < list.rows().size(); ++row) {
+            ui::SelectRow const& at = list.rows().at(row);
+            std::size_t const place = at.heading ? 0 : list.placeOf(list.options().at(at.option).key);
+            out.push_back((at.heading ? "# " : "") + list.spoken(row) +
+                          (place > 0 ? " [" + std::to_string(place) + "]" : ""));
+        }
+        return out;
+    }
+
     void chooseMenuEntry(ui::Widget& menu, std::vector<std::size_t> const& path) override {
         settle();
         // A button-style menu: a click on the trigger opens the list, from its top, and each index is a click on that

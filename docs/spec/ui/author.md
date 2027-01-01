@@ -108,7 +108,7 @@ case, the rows of a `forEach` or `table` — takes a builder function that recei
 | `title`, `identity`, `dirty`, `onMount`, `onUnmount`, `onClose`, `onSave`, `onBackendChange`, `key(chord, commands)`, `showErrors`, `prefetch(query)` | The screen's own keys |
 | `leadPlacement(expr)`, `titleRole(expr)`, `headSurface(expr)`, `pageSurface(expr)` | Where the head's lead sits (`"below"`, `"inline"` or `"end"`; a literal is checked at load), the text role of the head's title (`"heading"`, or `"headline"`; a literal is checked at load), the surface the shell draws its top bar on while the screen is shown (a surface name, `null` for none), and the surface it draws the page area on (a surface name, `null` for `page`) |
 | `subtitle(expr)`, `status(HeadBadgeOptions)`, `action(ActionButtonOptions)`, `menu(MenuItem)`, `menuLabel(expr)`, `tool(HeadSearchOptions)`, `tool(HeadSelectOptions)` | The screen's head: its subtitle, and a status badge, an action, an entry of its own menu or a tool appended in order; the menu trigger's accessible name. `ActionButtonOptions{id, label, icon, iconOnly, emphasis, enabled, visible, onClick}` draws `icon` alone while its `iconOnly` condition holds (it needs an `icon`), `HeadSearchOptions{id, label, value, placeholder, onChange, onSubmit, width, visible, enabled}` and `HeadSelectOptions{id, label, options, selected, onChoose, width, visible, enabled}` write a `headTool` of their kind; a `width` of 0 writes none |
-| `component(name, {.qml \| .host + .version, .props, .events, .fallback})` | `components.name`, returning the `ComponentRef` `custom` names |
+| `component(name, {.qml \| .host + .version, .props, .events, .fallback})` | `components.name`, returning the `ComponentRef` `custom` names; a prop's type is a `PropType` (`String`, `Bool`, `Int`, `Exact`, `Number`, `Json`, `Data`, `File`) |
 | `columnsPoint`, `arrangePoint`, `choicePoint`, `valuePoint<T>`, `point(name, "layout" \| "saved")` | `customize.name`, returning the `Point` `customize`, `resetPrefs` and `pref` name; a `valuePoint` with a null fallback writes no `default` |
 
 - **Actions are types.** A query, evaluation, mutation, `form`, `dataTable`, `collection` or
@@ -233,6 +233,8 @@ expression of one),
 - **`textInput`** takes `TextInputOptions{value, label, placeholder, mode, icon, unit, decimals, emphasis, prefix, mono, wrap, align,
   commitOn, onChange, onCommit, onSubmit}`; `prefix` is an expression, and `mono`, `wrap` (`false` writes `wrap: false`)
   and `align` (`Align::Start`, `Center`, `End`; absent writes no key) are written only when given.
+- **`select`** takes `SelectOptions{options, selected, label, style, onStale, onChoose, onChange, multiple, search,
+  selectedLabel, onSearch}`: `search` is a `SelectSearch`, and its `None` and a false `multiple` write no key.
 - **`column`, `row` and `grid`** take their children and `ContainerOptions{gap, padding (a column or row; a step, or `padding(vertical, horizontal)`), pageEdge (a column or row), selected (a column or row: a condition), columns, tracks, minColumnWidth (a grid: a literal number of units, the least width of a column), align, justify, wrap, divided}`; an
   absent `align` or `justify` is left out, and a present one is written by name (`"center"`). A `grid` given an option
   only a row or column has (`padding`, `wrap`, `divided`, `pageEdge`, `headJoined`) throws `AuthoringError`: the loader

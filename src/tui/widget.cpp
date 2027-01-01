@@ -50,6 +50,20 @@ public:
     [[nodiscard]] EventResult onEvent(::core::tui::InputEvent const& event) override {
         return owner().dispatch(event);
     }
+    void onFocus() override {
+        if (hasOwner()) {
+            owner().focusMoved(true);
+        }
+    }
+    void onBlur() override {
+        if (hasOwner()) {
+            owner().focusMoved(false);
+        }
+    }
+
+private:
+    // None while the widget is being destroyed, which drops the focus.
+    [[nodiscard]] bool hasOwner() const { return owner().context().ownerOf(this) != nullptr; }
 };
 
 }  // namespace

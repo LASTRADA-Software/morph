@@ -29,6 +29,46 @@ namespace morph::qt_quick::detail {
 
 namespace {
 
+/// Why the toolkit must not decode the picture in @p encoded: it is over `ui::kMaxImagePixels`, or, when it @p must be
+/// a picture, its size cannot be read. Empty for bytes it may decode.
+QString refusedPicture(std::string const& encoded, bool must) {
+    QByteArray const bytes = QByteArray::fromRawData(encoded.data(), static_cast<qsizetype>(encoded.size()));
+    // The decoder refuses what needs more memory than the limit: 64 megapixels at four bytes each is 256 MiB, so the
+    // limit is lowered to that where it is higher or off. It is the toolkit's one global limit, which the picture an
+    // Image item decodes is held to as well.
+    constexpr int kLimitMiB = 256;
+    if (int const limit = QImageReader::allocationLimit(); limit == 0 || limit > kLimitMiB) {
+        QImageReader::setAllocationLimit(kLimitMiB);
+    }
+    // The size is read from the header, so a picture too large to decode is refused before any pixel is, and one
+    // whose header cannot be read is refused too: nothing says how large it is.
+    QBuffer buffer;
+    buffer.setData(bytes);
+    buffer.open(QIODevice::ReadOnly);
+    QSize const size = QImageReader{&buffer}.size();
+    if (!size.isValid()) {
+        return must ? QStringLiteral("the picture is not an image the toolkit can read") : QString{};
+    }
+    if (static_cast<std::uint64_t>(size.width()) * static_cast<std::uint64_t>(size.height()) > ui::kMaxImagePixels) {
+        return QStringLiteral("the picture is %1 x %2 pixels, over 64 megapixels")
+            .arg(size.width())
+            .arg(size.height());
+    }
+    return {};
+}
+
+/// The type the bytes of @p source are served as: its media type, or `application/octet-stream` when it is not known.
+QString servedType(ui::ImageSource const& source) {
+    return source.mediaType.empty() ? QStringLiteral("application/octet-stream") : toQString(source.mediaType);
+}
+
+/// The bytes of @p source, which has some, as a `data:` URL.
+QUrl dataUrlOf(ui::ImageSource const& source) {
+    QByteArray const bytes =
+        QByteArray::fromRawData(source.bytes->data(), static_cast<qsizetype>(source.bytes->size()));
+    return QUrl{QStringLiteral("data:%1;base64,%2").arg(servedType(source), QString::fromLatin1(bytes.toBase64()))};
+}
+
 /// A relay handler that calls @p action.
 std::function<void(QVariant const&)> actionHandler(ui::Action action) {
     return [action = std::move(action)](QVariant const&) {
@@ -339,6 +379,36 @@ void ProgressImpl::setValue(std::optional<double> value) {
 
 void ProgressImpl::setLabel(std::string_view label) { write("label", toQString(label)); }
 
+namespace {
+
+/// A point QML hands over as a list of its two places; none for anything else.
+std::optional<std::pair<double, double>> pointOf(QVariant const& point) {
+    QVariantList const place = point.toList();
+    return place.size() == 2 ? std::optional{std::pair{place.at(0).toDouble(), place.at(1).toDouble()}} : std::nullopt;
+}
+
+/// The step a key makes through a picture's regions.
+std::optional<ui::ImageRegionKey> regionKeyOf(int key) {
+    switch (key) {
+        case Qt::Key_Left:
+            return ui::ImageRegionKey::Previous;
+        case Qt::Key_Right:
+            return ui::ImageRegionKey::Next;
+        case Qt::Key_Up:
+            return ui::ImageRegionKey::Above;
+        case Qt::Key_Down:
+            return ui::ImageRegionKey::Below;
+        case Qt::Key_Home:
+            return ui::ImageRegionKey::First;
+        case Qt::Key_End:
+            return ui::ImageRegionKey::Last;
+        default:
+            return std::nullopt;
+    }
+}
+
+}  // namespace
+
 ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
     : ItemWidget{context, QStringLiteral("MorphImage"), parent} {
     relay().on(QStringLiteral("click"), [this](QVariant const&) {
@@ -348,11 +418,35 @@ ImageImpl::ImageImpl(Context& context, ui::ContainerWidget* parent)
         }
     });
     relay().on(QStringLiteral("press"), [this](QVariant const& point) { pressed(point); });
-    relay().on(QStringLiteral("region"), [this](QVariant const& regionId) {
-        // A copy: the handler may destroy this widget, and with it the stored handler.
-        if (auto const onRegion = _onRegion) {
-            onRegion(toUtf8(regionId.toString()));
+    // A region assistive technology pressed, by its index.
+    relay().on(QStringLiteral("region"), [this](QVariant const& index) {
+        if (auto const at = static_cast<std::size_t>(index.toInt()); at < _cursor.regions().size()) {
+            pressRegion(at);
         }
+    });
+    relay().on(QStringLiteral("drawing"), [this](QVariant const& drawing) { drawnAs(drawing); });
+    relay().on(QStringLiteral("focused"), [this](QVariant const& focused) {
+        _cursor.setFocused(focused.toBool());
+        showCursor();
+    });
+    // Whether a key moved to another region; one with nowhere to go is the container's.
+    relay().answer(QStringLiteral("regionKey"), [this](QVariant const& key) {
+        std::optional<ui::ImageRegionKey> const named = regionKeyOf(key.toInt());
+        bool const moved = named && _cursor.step(*named);
+        if (moved) {
+            showCursor();
+        }
+        return moved;
+    });
+    // A press about to take the focus: the region under it is the one the focus comes to.
+    relay().answer(QStringLiteral("aim"), [this](QVariant const& point) {
+        auto const at = pointOf(point);
+        std::optional<std::size_t> const hit =
+            at ? ui::imageRegionAt(_cursor.regions(), at->first, at->second) : std::nullopt;
+        if (hit) {
+            _cursor.setCurrent(*hit);
+        }
+        return hit.has_value();
     });
 }
 
@@ -379,34 +473,12 @@ void ImageImpl::setSource(ui::ImageSource const& source) {
         failure(QStringLiteral("the picture has no bytes"));
         return;
     }
-    QByteArray const bytes =
-        QByteArray::fromRawData(source.bytes->data(), static_cast<qsizetype>(source.bytes->size()));
-    // The decoder refuses what needs more memory than the limit: 64 megapixels at four bytes each is 256 MiB, so the
-    // limit is lowered to that where it is higher or off. It is the toolkit's one global limit, which the picture the
-    // Image item decodes is held to as well.
-    constexpr int kLimitMiB = 256;
-    if (int const limit = QImageReader::allocationLimit(); limit == 0 || limit > kLimitMiB) {
-        QImageReader::setAllocationLimit(kLimitMiB);
-    }
-    // The size is read from the header, so a picture too large to decode is refused before any pixel is, and one
-    // whose header cannot be read is refused too: nothing says how large it is.
-    QBuffer buffer;
-    buffer.setData(bytes);
-    buffer.open(QIODevice::ReadOnly);
-    QSize const size = QImageReader{&buffer}.size();
-    if (!size.isValid()) {
-        failure(QStringLiteral("the picture is not an image the toolkit can read"));
+    if (QString const refusal = refusedPicture(*source.bytes, true); !refusal.isEmpty()) {
+        failure(refusal);
         return;
     }
-    if (static_cast<std::uint64_t>(size.width()) * static_cast<std::uint64_t>(size.height()) > ui::kMaxImagePixels) {
-        failure(
-            QStringLiteral("the picture is %1 x %2 pixels, over 64 megapixels").arg(size.width()).arg(size.height()));
-        return;
-    }
-    QString const type =
-        source.mediaType.empty() ? QStringLiteral("application/octet-stream") : toQString(source.mediaType);
     write("failure", QString{});
-    write("sourceUrl", QUrl{QStringLiteral("data:%1;base64,%2").arg(type, QString::fromLatin1(bytes.toBase64()))});
+    write("sourceUrl", dataUrlOf(source));
     write("phase", QStringLiteral("ready"));
 }
 
@@ -417,7 +489,6 @@ void ImageImpl::setFit(ui::ImageFit fit) { write("fit", static_cast<int>(fit)); 
 void ImageImpl::setScale(double scale) { write("zoom", scale); }
 
 void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
-    _regions = regions;
     QVariantList list;
     list.reserve(static_cast<qsizetype>(regions.size()));
     for (ui::ImageRegion const& region : regions) {
@@ -430,14 +501,25 @@ void ImageImpl::setRegions(std::vector<ui::ImageRegion> const& regions) {
         entry.insert(QStringLiteral("label"), toQString(region.label));
         list.append(entry);
     }
+    _cursor.setRegions(regions);
     write("regions", list);
+    showCursor();
 }
 
-void ImageImpl::setSelectedRegion(std::string_view regionId) { write("selectedRegion", toQString(regionId)); }
+void ImageImpl::setSelectedRegion(std::string_view regionId) {
+    write("selectedRegion", toQString(regionId));
+    _cursor.setSelected(regionId);
+    showCursor();
+}
 
 void ImageImpl::setOnRegion(std::function<void(std::string)> onRegion) {
     _onRegion = std::move(onRegion);
     write("regionsPressable", static_cast<bool>(_onRegion));
+}
+
+void ImageImpl::setOnRegionHover(std::function<void(std::optional<std::string>)> onRegionHover) {
+    _onRegionHover = std::move(onRegionHover);
+    write("regionsWatched", static_cast<bool>(_onRegionHover));
 }
 
 void ImageImpl::setOnClick(ui::Action onClick) {
@@ -447,19 +529,55 @@ void ImageImpl::setOnClick(ui::Action onClick) {
 
 std::string ImageImpl::shownText() const { return toUtf8(read("alt").toString()); }
 
-// The change handler may destroy the widget, so nothing is touched after a handler runs.
+// A handler may destroy the widget, so nothing is touched after one runs.
 void ImageImpl::pressed(QVariant const& point) {
-    QVariantList const place = point.toList();
-    if (place.size() != 2) {
+    auto const at = pointOf(point);
+    if (!at) {
         return;
     }
-    std::optional<std::size_t> const hit = ui::imageRegionAt(_regions, place.at(0).toDouble(), place.at(1).toDouble());
-    if (hit) {
-        if (auto const onRegion = _onRegion) {
-            onRegion(_regions.at(*hit).id);
-        }
+    if (auto const hit = ui::imageRegionAt(_cursor.regions(), at->first, at->second)) {
+        pressRegion(*hit);
     } else if (auto const onClick = _onClick) {
         onClick();
+    }
+}
+
+void ImageImpl::pressRegion(std::size_t index) {
+    _cursor.setCurrent(index);
+    std::string const regionId = _cursor.regions().at(index).id;
+    std::weak_ptr<bool> const alive{_alive};
+    showCursor();
+    if (alive.expired()) {
+        return;
+    }
+    if (auto const onRegion = _onRegion) {
+        onRegion(regionId);
+    }
+}
+
+void ImageImpl::drawnAs(QVariant const& drawing) {
+    QVariantMap const now =
+        (drawing.metaType() == QMetaType::fromType<QJSValue>() ? drawing.value<QJSValue>().toVariant() : drawing)
+            .toMap();
+    QVariantList const cut = now.value(QStringLiteral("cut")).toList();
+    if (cut.size() == 4) {
+        _cursor.setDrawn(ui::ImageCut{.x = cut.at(0).toDouble(),
+                                      .y = cut.at(1).toDouble(),
+                                      .width = cut.at(2).toDouble(),
+                                      .height = cut.at(3).toDouble()});
+    }
+    _cursor.setReady(now.value(QStringLiteral("shown")).toBool());
+    _cursor.pointAt(pointOf(now.value(QStringLiteral("point"))));
+    showCursor();
+}
+
+void ImageImpl::showCursor() {
+    auto const indexOf = [](std::optional<std::size_t> index) { return index ? static_cast<int>(*index) : -1; };
+    write("currentRegion", indexOf(_cursor.current()));
+    write("pointedRegion", indexOf(_cursor.pointed()));
+    auto const change = _cursor.takeChange();
+    if (auto const onRegionHover = _onRegionHover; change && onRegionHover) {
+        onRegionHover(*change);
     }
 }
 
@@ -610,23 +728,48 @@ std::string EmptyStateImpl::shownText() const { return toUtf8(read("title").toSt
 
 // ── Custom ────────────────────────────────────────────────────────────────
 
-CustomImpl::CustomImpl(Context& context, Context::Made made, ui::ContainerWidget* parent)
-    : ItemWidget{context, made, parent} {}
+CustomImpl::CustomImpl(Context& context, Context::Made made, QQuickItem& component, ui::ContainerWidget* parent)
+    : ItemWidget{context, made, parent}, _component{&component} {}
+
+void CustomImpl::give(std::string_view name, QVariant const& value) const {
+    std::string const property{name};
+    // `createCustom` refused a component that does not declare every prop.
+    if (_component != nullptr && _component->property(property.c_str()) != value) {
+        _component->setProperty(property.c_str(), value);
+    }
+}
 
 // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the signature of CustomWidget::setTextProp, overridden.
-void CustomImpl::setTextProp(std::string_view name, std::string_view value) {
-    std::string const property{name};
-    write(property.c_str(), toQString(value));
-}
+void CustomImpl::setTextProp(std::string_view name, std::string_view value) { give(name, toQString(value)); }
 
-void CustomImpl::setBoolProp(std::string_view name, bool value) {
-    std::string const property{name};
-    write(property.c_str(), value);
-}
+void CustomImpl::setBoolProp(std::string_view name, bool value) { give(name, value); }
 
-void CustomImpl::setNumberProp(std::string_view name, double value) {
-    std::string const property{name};
-    write(property.c_str(), value);
+void CustomImpl::setNumberProp(std::string_view name, double value) { give(name, value); }
+
+void CustomImpl::setFileProp(std::string_view name, ui::ImageSource const& file) {
+    using State = ui::ImageSource::State;
+    QString state = QStringLiteral("loading");
+    QString reason;
+    QString url;
+    QString type;
+    if (file.state == State::Failed) {
+        state = QStringLiteral("failed");
+        reason = toQString(file.reason);
+    } else if (file.state == State::Ready) {
+        // A file need not be a picture, but one that says it is one is held to what an image is.
+        reason = !file.bytes || file.bytes->empty()
+                     ? QStringLiteral("the file has no bytes")
+                     : refusedPicture(*file.bytes, file.mediaType.starts_with("image/"));
+        state = reason.isEmpty() ? QStringLiteral("ready") : QStringLiteral("failed");
+        if (reason.isEmpty()) {
+            url = dataUrlOf(file).toString();
+            type = servedType(file);
+        }
+    }
+    give(name, QVariantMap{{QStringLiteral("state"), state},
+                           {QStringLiteral("url"), url},
+                           {QStringLiteral("type"), type},
+                           {QStringLiteral("reason"), reason}});
 }
 
 void CustomImpl::setOnEvent(std::function<void(std::string event, std::string payload)> onEvent) {

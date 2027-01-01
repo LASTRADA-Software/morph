@@ -1417,6 +1417,8 @@ void Mounter::bindCustomProp(reactive::Scope& scope, CustomWidget& widget, Custo
         bind(scope, *flag, [&widget, name](bool value) { widget.setBoolProp(name, value); });
     } else if (auto const* const number = std::get_if<Prop<double>>(&prop.value)) {
         bind(scope, *number, [&widget, name](double value) { widget.setNumberProp(name, value); });
+    } else if (auto const* const file = std::get_if<Prop<ImageSource>>(&prop.value)) {
+        bind(scope, *file, [&widget, name](ImageSource const& value) { widget.setFileProp(name, value); });
     }
 }
 
@@ -1465,13 +1467,17 @@ Widget& Mounter::mountKind(reactive::Scope& scope, ActionBar const& spec, Contai
 }
 
 Widget& Mounter::mountKind(reactive::Scope& scope, Custom const& spec, ContainerWidget* parent) {
-    CustomRequest request{.name = spec.name, .props = {}, .minVersion = spec.minVersion};
+    CustomRequest request{
+        .name = spec.name, .props = {}, .minVersion = spec.minVersion, .sized = spec.layout != LayoutHints{}};
     request.props.reserve(spec.props.size());
     for (CustomProp const& prop : spec.props) {
         request.props.push_back(prop.name);
     }
     if (std::unique_ptr<CustomWidget> loaded = _backend->createCustom(parent, request)) {
         CustomWidget& widget = scope.adopt(std::move(loaded));
+        if (request.sized) {
+            widget.setLayout(spec.layout);
+        }
         for (CustomProp const& prop : spec.props) {
             bindCustomProp(scope, widget, prop);
         }
@@ -1609,6 +1615,19 @@ Widget& Mounter::mountKind(reactive::Scope& scope, Image const& spec, ContainerW
              [&widget](std::string const& regionId) { widget.setSelectedRegion(regionId); });
     }
     widget.setOnRegion(event(spec.onRegion));
+    if (spec.onRegionHover) {
+        // A new picture may take the region near the pointer away while a binding writes it, so the handler runs on
+        // the owner's next turn.
+        auto const alive = scope.make<std::shared_ptr<bool>>(std::make_shared<bool>(true));
+        widget.setOnRegionHover([this, handler = event(spec.onRegionHover),
+                                 weak = std::weak_ptr{alive}](std::optional<std::string> const& regionId) {
+            _rt->owner().post([handler, weak, regionId] {
+                if (!weak.expired()) {
+                    handler(regionId);
+                }
+            });
+        });
+    }
     widget.setOnClick(event(spec.onClick));
     return widget;
 }

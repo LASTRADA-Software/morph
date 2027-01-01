@@ -176,6 +176,8 @@ public:
     [[nodiscard]] virtual bool focusesOnPress() const { return wantsFocus(); }
     /// Whether Tab reaches this container after the widgets in it instead of before them.
     [[nodiscard]] virtual bool focusesLast() const { return false; }
+    /// The focus came to the widget's own view (@p focused) or left it.
+    virtual void focusMoved(bool focused) { static_cast<void>(focused); }
     /// The row of this widget, below its top, that a scroll around it keeps in view while it has the focus and is
     /// taller than the scroll: the cursor's or the highlighted one. None for a widget without one.
     [[nodiscard]] virtual std::optional<int> focusRow() const { return std::nullopt; }

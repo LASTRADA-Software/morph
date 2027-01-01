@@ -171,4 +171,33 @@ bool matchesChord(std::string_view chord, ::core::tui::KeyEvent const& key) noex
     return key;
 }
 
+char32_t typedCodepoint(::core::tui::KeyEvent const& key) noexcept {
+    bool const shift = (key.modifiers & ::core::tui::Modifier::Shift) != ::core::tui::Modifier::None;
+    bool const caps = (key.modifiers & ::core::tui::Modifier::CapsLock) != ::core::tui::Modifier::None;
+    if (shift != caps && key.codepoint >= U'a' && key.codepoint <= U'z') {
+        return key.codepoint - U'a' + U'A';
+    }
+    return key.codepoint;
+}
+
+std::string utf8Of(char32_t codepoint) {
+    std::string out;
+    if (codepoint < 0x80) {
+        out += static_cast<char>(codepoint);
+    } else if (codepoint < 0x800) {
+        out += static_cast<char>(0xC0 | (codepoint >> 6));
+        out += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else if (codepoint < 0x10000) {
+        out += static_cast<char>(0xE0 | (codepoint >> 12));
+        out += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (codepoint & 0x3F));
+    } else {
+        out += static_cast<char>(0xF0 | (codepoint >> 18));
+        out += static_cast<char>(0x80 | ((codepoint >> 12) & 0x3F));
+        out += static_cast<char>(0x80 | ((codepoint >> 6) & 0x3F));
+        out += static_cast<char>(0x80 | (codepoint & 0x3F));
+    }
+    return out;
+}
+
 }  // namespace morph::tui::detail

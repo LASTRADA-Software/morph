@@ -859,7 +859,9 @@ ui::Screen declarationsScreen() {
                                                           {"limit", ui::PropType::Exact},
                                                           {"count", ui::PropType::Int},
                                                           {"scale", ui::PropType::Number},
-                                                          {"live", ui::PropType::Bool}},
+                                                          {"live", ui::PropType::Bool},
+                                                          {"points", ui::PropType::Data},
+                                                          {"photo", ui::PropType::File}},
                                                 .events = {{"pointSelected", "key"}},
                                                 .fallback = ui::text({.text = ui::prop("title")})});
         auto grid = screen.component("Grid", {.host = "ResultGrid", .version = 2, .fallback = ui::spacer()});

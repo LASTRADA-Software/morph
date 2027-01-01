@@ -175,14 +175,18 @@ constexpr std::array<KeySpec, 4> kCheckboxKeys = {{{"label", Shape::Expr},
                                                    {"onToggle", Shape::Commands, {}, 0, EventClass::Press},
                                                    {"onChange", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `select`.
-constexpr std::array<KeySpec, 8> kSelectKeys = {{{"options", Shape::Expr},
-                                                 {"selected", Shape::Expr},
-                                                 {"style", Shape::Expr},
-                                                 {"label", Shape::Expr},
-                                                 {"showLabel", Shape::Flag},
-                                                 {"onStale", Shape::Text},
-                                                 {"onChoose", Shape::Commands, {}, 0, EventClass::Press},
-                                                 {"onChange", Shape::Commands, {}, 0, EventClass::Press}}};
+constexpr std::array<KeySpec, 12> kSelectKeys = {{{"options", Shape::Expr},
+                                                  {"selected", Shape::Expr},
+                                                  {"selectedLabel", Shape::Expr},
+                                                  {"multiple", Shape::Flag},
+                                                  {"search", Shape::Text},
+                                                  {"style", Shape::Expr},
+                                                  {"label", Shape::Expr},
+                                                  {"showLabel", Shape::Flag},
+                                                  {"onStale", Shape::Text},
+                                                  {"onSearch", Shape::Commands, {}, 0, EventClass::Press},
+                                                  {"onChoose", Shape::Commands, {}, 0, EventClass::Press},
+                                                  {"onChange", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `menu`; `label`, `icon` and `emphasis` are a button-style menu's trigger.
 constexpr std::array<KeySpec, 5> kMenuKeys = {{{"items", Shape::Parts, "menuItem"},
                                                {"style", Shape::Text},
@@ -469,7 +473,7 @@ constexpr std::array<KeySpec, 7> kSliderKeys = {{{"value", Shape::Expr},
                                                  {"onChange", Shape::Commands, {}, 0, EventClass::Press},
                                                  {"onCommit", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `image`.
-constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequired},
+constexpr std::array<KeySpec, 11> kImageKeys = {{{"file", Shape::Expr, {}, kRequired},
                                                  {"from", Shape::Text},
                                                  {"type", Shape::Expr},
                                                  {"alt", Shape::Expr, {}, kRequired},
@@ -478,6 +482,7 @@ constexpr std::array<KeySpec, 10> kImageKeys = {{{"file", Shape::Expr, {}, kRequ
                                                  {"regions", Shape::Expr},
                                                  {"selectedRegion", Shape::Expr},
                                                  {"onRegion", Shape::Commands, {}, 0, EventClass::Press},
+                                                 {"onRegionHover", Shape::Commands},
                                                  {"onClick", Shape::Commands, {}, 0, EventClass::Press}}};
 /// @brief The keys of `tree`.
 constexpr std::array<KeySpec, 10> kTreeKeys = {{{"rows", Shape::Expr, {}, kRequired},
@@ -1932,15 +1937,16 @@ private:
             }
             decl.version = *number;
         }
-        static constexpr std::array<std::string_view, 6> kPropTypes = {
-            "string", "bool", "int", "exact", "number", "json",
+        static constexpr std::array<std::string_view, 8> kPropTypes = {
+            "string", "bool", "int", "exact", "number", "json", "data", "file",
         };
         if (Json const* const props = member(fields, "props")) {
             std::string const where = pointerAppend(path, "props");
             for (auto const& [prop, type] : objectOf(*props, where, "`props` maps names to prop types")) {
                 auto const* const spelled = std::get_if<std::string>(&type.data);
                 if (spelled == nullptr || !listed(kPropTypes, *spelled)) {
-                    refuse(pointerAppend(where, prop), "a prop type is string, bool, int, exact, number or json");
+                    refuse(pointerAppend(where, prop),
+                           "a prop type is string, bool, int, exact, number, json, data or file");
                 }
                 decl.props.emplace(prop, *spelled);
             }
@@ -5152,6 +5158,7 @@ private:
             static constexpr std::array<std::string_view, 2> kStale = {"clear", "keep"};
             checkChoice(node, "onStale", kStale);
             checkSelectStyle(node);
+            checkSelectSearch(node);
         } else if (node.kind == "text") {
             checkText(node);
         } else if (node.kind == "banner") {
@@ -5733,6 +5740,37 @@ private:
         }
         if (!listed(kStyles, *name)) {
             refuse(pointerAppend(node.path, "style"), "`" + *name + "` is not one of the values of `style`");
+        }
+    }
+
+    // A search line and several chosen options are the dropdown's, whose style is then written as a literal; what a
+    // server answers is the server search's alone, and there a chosen key missing from the answer is not stale.
+    static void checkSelectSearch(DocNode const& node) {
+        static constexpr std::array<std::string_view, 3> kSearch = {"none", "client", "server"};
+        checkChoice(node, "search", kSearch);
+        std::string_view const search = node.name("search");
+        bool const searched = !search.empty() && search != "none";
+        if (ExprPtr const style = node.prop("style"); style != nullptr && (searched || node.flag("multiple"))) {
+            std::string const* const name = style->kind == ExprKind::Literal ? style->literal.asString() : nullptr;
+            if (name == nullptr || *name != "dropdown") {
+                refuse(pointerAppend(node.path, searched ? "search" : "multiple"),
+                       searched ? "only a dropdown is searched; leave `style` out"
+                                : "only a dropdown chooses several options; leave `style` out");
+            }
+        }
+        if (search == "server") {
+            if (node.name("onStale") == "clear") {
+                refuse(pointerAppend(node.path, "onStale"),
+                       "a server's answer need not hold the chosen option, so it cannot clear the choice");
+            }
+            return;
+        }
+        if (node.events.contains("onSearch")) {
+            refuse(pointerAppend(node.path, "onSearch"), R"(`onSearch` reports the text of `"search": "server"`)");
+        }
+        if (node.prop("selectedLabel") != nullptr) {
+            refuse(pointerAppend(node.path, "selectedLabel"),
+                   R"(`selectedLabel` names a choice the answer of `"search": "server"` lacks)");
         }
     }
 
