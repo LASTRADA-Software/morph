@@ -645,6 +645,7 @@ TEST_CASE("custom screen versions: what an added element holds is not listed, th
 namespace {
 
 /// @p view as the root column's children, with the parts @p parts.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): in the order they have in the document.
 std::string partsScreen(std::string_view head, std::string_view parts, std::string_view children) {
     std::string text = R"({"vocab":"ui/1",)" + std::string{head};
     if (!parts.empty()) {
@@ -658,7 +659,7 @@ std::vector<std::string> partNames(std::string const& text) {
     std::vector<std::string> names;
     morph::ui::Json const json = parsed(text);
     auto const& object = json.get_object();
-    if (auto const parts = object.find("parts"); parts != object.end()) {
+    if (auto const* const parts = object.find("parts"); parts != object.end()) {
         for (auto const& [name, part] : parts->second.get_object()) {
             names.push_back(name);
         }

@@ -3,7 +3,6 @@
 #pragma once
 #include <QEvent>
 #include <QInputDevice>
-#include <QMetaObject>
 #include <QObject>
 #include <QPointer>
 #include <QPointerEvent>
@@ -15,6 +14,8 @@
 #include <functional>
 #include <string>
 #include <utility>
+
+#include "qt_quick/later.hpp"
 
 namespace morph::qt_quick::detail {
 
@@ -86,7 +87,7 @@ private:
             return;
         }
         if (event.isEndEvent() && _pressed != _coarse) {
-            QMetaObject::invokeMethod(this, [this] { tell(); }, Qt::QueuedConnection);
+            _tell.ask();
         }
     }
 
@@ -108,6 +109,7 @@ private:
     bool _coarse = touchOnly();
     // What the last press was made with.
     bool _pressed = _coarse;
+    Later _tell{[this] { tell(); }};
 };
 
 }  // namespace morph::qt_quick::detail

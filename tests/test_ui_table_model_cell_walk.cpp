@@ -130,8 +130,8 @@ TEST_CASE("model table: the mount and the drafts share the rows' one change slot
     };
     morph::ui::TableOptions options;
     options.common.testId = "m";
-    std::optional<morph::ui::Mounted> view;
-    view.emplace(f.h.rt, backend, f.grid->node(ModelGridFixture::tableColumns(), std::move(options), base));
+    morph::ui::Mounted const view{f.h.rt, backend,
+                                  f.grid->node(ModelGridFixture::tableColumns(), std::move(options), base)};
     f.h.settle();
     int const table = backend.find("Table", "testId", "m").value_or(0);
     REQUIRE(table != 0);
@@ -150,7 +150,6 @@ TEST_CASE("model table: the mount and the drafts share the rows' one change slot
     REQUIRE(again.has_value());
     CHECK(mountedText(backend, *again, 2) == "9");   // the mount's handler ran
     CHECK(backend.prop(*again, "marks:2").empty());  // rowFetched ran
-    view.reset();
 }
 
 // Escape crossed with each state the cell can be in when its editor opens: untouched, saved (modified until its

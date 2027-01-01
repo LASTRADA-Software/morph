@@ -768,8 +768,9 @@ public:
         tellListeners();
     }
 
-    /// @brief Whether `take` throws, as a toolkit that cannot move a widget.
-    bool refusesTakes = false;
+    /// @brief Makes `take` throw, as a toolkit that cannot move a widget, or no longer.
+    /// @param refused Whether it throws.
+    void refuseTakes(bool refused) noexcept { _refusesTakes = refused; }
 
     /// @brief Moves a widget into another container, as `ContainerWidget::takeChild` defines it, and logs it.
     /// @param widgetId The widget.
@@ -777,7 +778,7 @@ public:
     /// @param index The position; past the end means last.
     // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the widget, then the container that takes it
     void take(int widgetId, int parentId, std::size_t index) {
-        if (refusesTakes) {
+        if (_refusesTakes) {
             throw std::runtime_error{"RecordingBackend: told to refuse takeChild"};
         }
         Record& record = at(widgetId);
@@ -1011,6 +1012,7 @@ private:
     std::vector<std::string> _log;
     int _nextId = 0;
     int _focused = 0;
+    bool _refusesTakes = false;
 };
 
 /// @brief The `Widget` half of every fake: records itself on construction, records `Common`'s setters, and records
@@ -4382,7 +4384,7 @@ public:
 
     /// @brief Makes every `ContainerWidget::takeChild` throw, or no longer.
     /// @param refused Whether it throws.
-    void refuseTakes(bool refused) { _store->refusesTakes = refused; }
+    void refuseTakes(bool refused) { _store->refuseTakes(refused); }
 
     /// @brief The first live widget, by id, of a kind whose property has a value.
     /// @param kind The kind, as the dump shows it.

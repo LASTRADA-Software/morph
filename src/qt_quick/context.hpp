@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "qt_quick/later.hpp"
+
 namespace morph::qt_quick::detail {
 
 class ContainerCore;
@@ -210,6 +212,7 @@ private:
     std::string _heightClass;
     std::function<void()> _onSurface;
     std::unique_ptr<PointerWatch> _pointer;
+    Later _readHeight{[this] { readHeight(); }};
     BrowserFilePicker _browserFilePicker;
     BrowserFileReleaser _browserFileReleaser;
     // What the roots item reports its width in units through.

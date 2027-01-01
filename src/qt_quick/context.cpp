@@ -171,9 +171,7 @@ Context::Context(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
     _rootsRelay->on(QStringLiteral("overflow"), &reportOverflow);
     _rootsRelay->on(QStringLiteral("widthUnits"), [this](QVariant const& units) { widthChanged(units.toDouble()); });
     widthChanged(_holder->property("widthUnits").toDouble());
-    _rootsRelay->on(QStringLiteral("heightUnits"), [this](QVariant const&) {
-        QMetaObject::invokeMethod(_holder.data(), [this] { readHeight(); }, Qt::QueuedConnection);
-    });
+    _rootsRelay->on(QStringLiteral("heightUnits"), [this](QVariant const&) { _readHeight.ask(); });
     heightChanged(_holder->property("heightUnits").toDouble());
     _pointer = std::make_unique<PointerWatch>(
         *_holder, [this] { surfaceChanged(); },
@@ -250,7 +248,7 @@ void Context::widthChanged(double units) {
 }
 
 void Context::readHeight() {
-    if (!_holder->property("keyboardShown").toBool()) {
+    if (!_holder.isNull() && !_holder->property("keyboardShown").toBool()) {
         heightChanged(_holder->property("heightUnits").toDouble());
     }
 }

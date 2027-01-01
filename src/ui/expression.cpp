@@ -780,7 +780,7 @@ private:
             sameKind = sameKind && value->kind != TypeKind::List && (!common || common->kind == value->kind);
             common = Type::of(value->kind, value->optional || (common && common->optional));
         }
-        return sameKind ? *common : Type::any();
+        return sameKind && common ? *common : Type::any();
     }
 
     [[nodiscard]] std::expected<Type, Refusal> comprehension(Expr const& expr) {

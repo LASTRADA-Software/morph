@@ -2908,9 +2908,9 @@ private:
         }
     }
 
-    // The scope of the screen's view or of the part that @p scope is in.
+    // The scope of the screen's view or of the part that @p scope is in; null for none.
     [[nodiscard]] static ScopeInfo const* unitOf(ScopeInfo const* scope) {
-        while (scope->part == nullptr && scope->parent != nullptr) {
+        while (scope != nullptr && scope->part == nullptr && scope->parent != nullptr) {
             scope = scope->parent;
         }
         return scope;

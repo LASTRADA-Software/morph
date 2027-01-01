@@ -2274,6 +2274,7 @@ public:
     ///        and outside any layout pass; of a new pointer once nothing is pressed any more. It is not called at
     ///        once. A backend where neither changes keeps this default.
     /// @param onSurface The listener; empty clears it.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink every override moves from; the default drops it.
     virtual void setOnSurface(std::function<void()> onSurface) { static_cast<void>(onSurface); }
 
     /// @brief Puts text on the system clipboard: Qt Quick's clipboard, the terminal's through an OSC 52 sequence.
