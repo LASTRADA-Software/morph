@@ -9,6 +9,9 @@ name: WASM Bench
 # same versions, because a workflow cannot reuse another's steps.
 #
 # Wall time never fails the job. It fails when a page or the Node run produces no record at all.
+#
+# A run on master is also published to the bench-results branch, beside the native nightly results and apart from them
+# (docs/spec/benchmarks.md, "In CI"), by a job of its own: the job that builds and runs the code has no write access.
 
 on:
   push:
@@ -39,7 +42,8 @@ on:
 
 concurrency:
   group: wasm-bench-${{ github.ref }}
-  cancel-in-progress: true
+  # A run on master is a point of the trend: it is finished, and only a run still waiting gives way to a newer one.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -148,3 +152,33 @@ jobs:
           name: wasm-bench-${{ github.sha }}
           path: bench-results/
           if-no-files-found: error
+
+  # Only after every leg wrote its records: a run with a leg missing would read as that leg's series being removed.
+  publish:
+    name: Publish the WebAssembly results
+    needs: wasm-bench
+    if: ${{ github.ref == 'refs/heads/master' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the records
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-bench-${{ github.sha }}
+          path: bench-results
+
+      - name: Publish to the bench-results branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python3 scripts/bench/results_branch.py publish --platform wasm \
+            --remote "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            --branch bench-results --name "$(date -u +%Y%m%dT%H%M%SZ)-${GITHUB_SHA::12}" \
+            --result bench-results/wasm-table.jsonl bench-results/wasm-qt.jsonl bench-results/wasm-sizes.jsonl \
+            | tee -a "$GITHUB_STEP_SUMMARY"
