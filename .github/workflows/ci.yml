@@ -679,10 +679,18 @@ jobs:
           sudo swapon /mnt/build-swap
           free -m
 
+      # Two compiles at a time under ASan, not one per CPU: when a pull request
+      # changes a header most files include, nearly every one compiles anew, and
+      # four instrumented compiles at once swap until the runner stops answering
+      # the server ("lost communication"), which leaves no log and no seed.
       - name: Build
         id: build
         run: |
-          ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$(nproc)"
+          jobs="$(nproc)"
+          if [ "${{ matrix.preset }}" = "clang-asan" ]; then
+            jobs=2
+          fi
+          ${IN_IMAGE} cmake --build --preset ${{ matrix.preset }} --parallel "$jobs"
           free -m
           grep -E '^(pswpin|pswpout) ' /proc/vmstat
 
