@@ -176,6 +176,20 @@ std::vector<std::pair<CommandKind, TimedOperation>> commands() {
 
 // NOLINTEND(clang-analyzer-cplusplus.NewDeleteLeaks)
 
+// Whether @p operation is a command that waits behind a held save.
+bool followsSave(TimedOperation const& operation) { return operation.name.starts_with("then "); }
+
+// The commands' operations that @p wanted accepts.
+std::vector<TimedOperation> commandsWhere(std::function<bool(TimedOperation const&)> const& wanted) {
+    std::vector<TimedOperation> out;
+    for (auto& [kind, operation] : commands()) {
+        if (wanted(operation)) {
+            out.push_back(std::move(operation));
+        }
+    }
+    return out;
+}
+
 // An input whose event saves the record shown.
 TimedOperation input(std::string name, std::string node, std::function<void(TimingRig&)> start) {
     return TimedOperation{
@@ -198,8 +212,8 @@ std::string table(std::string_view more = "") {
     return R"({"kind":"table","id":"t","testId":"t","model":"sample","table":"samples")" + std::string{more} + "}";
 }
 
-// The edits and saves that a node makes without a command of the document, and the inputs whose events run one.
-std::vector<TimedOperation> editsAndSaves() {
+// The inputs whose events run a command of the document.
+std::vector<TimedOperation> inputs() {
     std::vector<TimedOperation> out;
     out.push_back(input("text input", field("textInput", "onCommit"), [](TimingRig& rig) { rig.type("f", "typed"); }));
     out.push_back(input("text input, twice", field("textInput", "onCommit"), [](TimingRig& rig) {
@@ -223,6 +237,12 @@ std::vector<TimedOperation> editsAndSaves() {
     out.push_back(input("colour input", field("colorInput", "onCommit"), [](TimingRig& rig) {
         static_cast<void>(rig.backend().typeColor(rig.widget("ColorInput", "f"), "#102030"));
     }));
+    return out;
+}
+
+// The edits and saves that a form, a collection, a wizard or a list makes.
+std::vector<TimedOperation> formsAndRows() {
+    std::vector<TimedOperation> out;
     out.push_back({.name = "automatic form",
                    .view = form("auto"),
                    .start = [](TimingRig& rig) { rig.type("field_name", "typed"); },
@@ -264,6 +284,12 @@ std::vector<TimedOperation> editsAndSaves() {
                        {"kind":"button","testId":"row","label":"r",
                         "onClick":{"run":"save","body":{"obj":{"note":{"row":"name"}}}}}]})",
                    .start = clicking("row")});
+    return out;
+}
+
+// The edits of single table cells.
+std::vector<TimedOperation> tableCells() {
+    std::vector<TimedOperation> out;
     out.push_back(
         {.name = "table cell", .view = table(), .start = [](TimingRig& rig) { rig.typeCell(1, "count", "5"); }});
     out.push_back({.name = "table cell, twice", .view = table(), .start = [](TimingRig& rig) {
@@ -274,6 +300,12 @@ std::vector<TimedOperation> editsAndSaves() {
                        rig.typeCell(0, "label", "typed");
                        rig.typeCell(2, "remark", "typed");
                    }});
+    return out;
+}
+
+// The edit of a whole table row, and a command over a table's selection.
+std::vector<TimedOperation> tableRows() {
+    std::vector<TimedOperation> out;
     out.push_back({.name = "table row", .view = table(R"(,"editMode":"row")"), .start = [](TimingRig& rig) {
                        rig.typeCell(1, "count", "5");
                        rig.typeCell(1, "label", "typed");
@@ -428,22 +460,32 @@ std::string_view nameOfCommand(CommandKind kind) {
 
 }  // namespace
 
-// Fails when what the person before started is sent after a sign-in: without the `left` check in
-// `MutationRuntime::next`, `run` or `settle`, or the one on a download's, a switch's or a navigation's answer.
-TEST_CASE("timing rig: commands", "[ui][interpreter][timing]") {
+// The operations are spread over several cases, because each case runs under the time limit of one test, and a
+// sanitizer build on a busy runner takes minutes over all of them.
+
+TEST_CASE("timing rig: every command has an operation", "[ui][interpreter][timing]") {
     std::set<CommandKind> covered;
-    std::vector<TimedOperation> operations;
-    for (auto& [kind, operation] : commands()) {
+    for (auto const& [kind, operation] : commands()) {
         covered.insert(kind);
-        operations.push_back(std::move(operation));
     }
     for (int value = 0; !nameOfCommand(static_cast<CommandKind>(value)).empty(); ++value) {
         INFO(nameOfCommand(static_cast<CommandKind>(value)) << " has no operation in commands()");
         CHECK(covered.contains(static_cast<CommandKind>(value)));
     }
-    checkAll(operations);
 }
 
-// Fails when a waiting edit goes to the record shown by then, or out under the next person's name: without
-// `FormSessionOptions::target`, the check in `ScreenCore::aliasTarget`, or `TableRuns::cleared`.
-TEST_CASE("timing rig: edits and saves", "[ui][interpreter][forms][table][timing]") { checkAll(editsAndSaves()); }
+// The two cases below fail when what the person before started is sent after a sign-in: without the `left` check in
+// `MutationRuntime::next`, `run` or `settle`, or the one on a download's, a switch's or a navigation's answer.
+TEST_CASE("timing rig: commands that start by themselves", "[ui][interpreter][timing]") {
+    checkAll(commandsWhere([](TimedOperation const& operation) { return !followsSave(operation); }));
+}
+TEST_CASE("timing rig: commands that follow a held save", "[ui][interpreter][timing]") {
+    checkAll(commandsWhere(followsSave));
+}
+
+// The four cases below fail when a waiting edit goes to the record shown by then, or out under the next person's
+// name: without `FormSessionOptions::target`, the check in `ScreenCore::aliasTarget`, or `TableRuns::cleared`.
+TEST_CASE("timing rig: inputs", "[ui][interpreter][forms][timing]") { checkAll(inputs()); }
+TEST_CASE("timing rig: forms and rows", "[ui][interpreter][forms][timing]") { checkAll(formsAndRows()); }
+TEST_CASE("timing rig: table cells", "[ui][interpreter][table][timing]") { checkAll(tableCells()); }
+TEST_CASE("timing rig: table rows and selection", "[ui][interpreter][table][timing]") { checkAll(tableRows()); }
