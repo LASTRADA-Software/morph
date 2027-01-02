@@ -12,14 +12,13 @@ morph_add_rung(NAME lims
     USES lab:org ledger:org,posting billing:org,posting inventory:org,posting
     APP_MODULE app)
 
-# The screens' sources below screens/ (the kit, the scenario and the stub screens) and the catalogues. morph_add_rung globs only
-# screens/*.cpp, so the subdirectories are added here. The catalogues' bytes are embedded by a script run at build
+# The screens' sources below screens/ (the kit, the lab's screens and the scenario) and the catalogues.
+# morph_add_rung globs only screens/*.cpp, so the subdirectories are added here. The catalogues' bytes are embedded by a script run at build
 # time, so a catalogue edit rebuilds one translation unit and needs no reconfigure.
 if(TARGET ladder_lims_screens)
     file(GLOB _lims_screen_subsources CONFIGURE_DEPENDS
         "${CMAKE_CURRENT_SOURCE_DIR}/screens/kit/*.cpp" "${CMAKE_CURRENT_SOURCE_DIR}/screens/lab/*.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/screens/scenario/*.cpp"
-        "${CMAKE_CURRENT_SOURCE_DIR}/screens/stub/*.cpp")
+        "${CMAKE_CURRENT_SOURCE_DIR}/screens/scenario/*.cpp")
     target_sources(ladder_lims_screens PRIVATE ${_lims_screen_subsources})
     file(GLOB _lims_catalogues CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/screens/i18n/*/*.json")
     set(_lims_i18n_header "${CMAKE_CURRENT_BINARY_DIR}/generated/i18n_data.hpp")

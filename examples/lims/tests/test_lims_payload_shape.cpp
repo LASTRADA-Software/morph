@@ -118,13 +118,30 @@ TEST_CASE("Every lims strong id renders a distinct payload shape", "[lims][journ
     INFO("ConflictId        -> " << payloadShapeString<lims::ConflictId>());
     INFO("CompanyId         -> " << payloadShapeString<lims::CompanyId>());
     INFO("SiteId            -> " << payloadShapeString<lims::SiteId>());
+    INFO("InstrumentId -> " << payloadShapeString<lims::InstrumentId>());
+    INFO("InstrumentEventId -> " << payloadShapeString<lims::InstrumentEventId>());
+    INFO("InstrumentBookingId -> " << payloadShapeString<lims::InstrumentBookingId>());
+    INFO("PlateId -> " << payloadShapeString<lims::PlateId>());
+    INFO("StabilityStudyId -> " << payloadShapeString<lims::StabilityStudyId>());
+    INFO("StabilityPullId -> " << payloadShapeString<lims::StabilityPullId>());
 
     const std::vector<std::string> shapes{
-        payloadShapeString<lims::ClientId>(),       payloadShapeString<lims::SampleId>(),
-        payloadShapeString<lims::AnalysisId>(),     payloadShapeString<lims::AnalysisVersionId>(),
-        payloadShapeString<lims::ResultId>(),       payloadShapeString<lims::WorksheetId>(),
-        payloadShapeString<lims::VerificationId>(), payloadShapeString<lims::ConflictId>(),
-        payloadShapeString<lims::CompanyId>(),      payloadShapeString<lims::SiteId>(),
+        payloadShapeString<lims::ClientId>(),
+        payloadShapeString<lims::SampleId>(),
+        payloadShapeString<lims::AnalysisId>(),
+        payloadShapeString<lims::AnalysisVersionId>(),
+        payloadShapeString<lims::ResultId>(),
+        payloadShapeString<lims::WorksheetId>(),
+        payloadShapeString<lims::VerificationId>(),
+        payloadShapeString<lims::ConflictId>(),
+        payloadShapeString<lims::CompanyId>(),
+        payloadShapeString<lims::SiteId>(),
+        payloadShapeString<lims::InstrumentId>(),
+        payloadShapeString<lims::InstrumentEventId>(),
+        payloadShapeString<lims::InstrumentBookingId>(),
+        payloadShapeString<lims::PlateId>(),
+        payloadShapeString<lims::StabilityStudyId>(),
+        payloadShapeString<lims::StabilityPullId>(),
     };
 
     // None of them may still be the bare opaque tag, and no two may collide.

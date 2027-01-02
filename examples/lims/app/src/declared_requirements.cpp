@@ -18,7 +18,10 @@
 #include "lims/lab/authorization/lab_authorization.hpp"
 #include "lims/lab/models/analysis_catalog_model.hpp"
 #include "lims/lab/models/ignition_model.hpp"
+#include "lims/lab/models/instrument_model.hpp"
+#include "lims/lab/models/plate_model.hpp"
 #include "lims/lab/models/sample_model.hpp"
+#include "lims/lab/models/stability_model.hpp"
 #include "lims/ledger/authorization/ledger_authorization.hpp"
 #include "lims/ledger/models/ledger_model.hpp"
 #include "lims/ledger/models/ledger_report_model.hpp"
@@ -55,7 +58,7 @@ std::span<std::string_view const> openMutatingActions() {
 }
 
 std::span<RoleRequirement const> declaredRequirements() {
-    static constexpr std::array<RoleRequirement, 56> requirements{
+    static constexpr std::array<RoleRequirement, 66> requirements{
         requirementOf<VerifyResult>(),
         requirementOf<SignRecord>(),
         requirementOf<ResetSigningPassword>(),
@@ -75,6 +78,16 @@ std::span<RoleRequirement const> declaredRequirements() {
         requirementOf<ResolveConflict>(),
         requirementOf<SaveSample>(),
         requirementOf<DeleteSample>(),
+        requirementOf<RegisterInstrument>(),
+        requirementOf<LogMaintenance>(),
+        requirementOf<RecordCalibration>(),
+        requirementOf<TakeOutOfService>(),
+        requirementOf<ReturnToService>(),
+        requirementOf<BookInstrument>(),
+        requirementOf<CreatePlate>(),
+        requirementOf<SavePlateLayout>(),
+        requirementOf<CreateStabilityStudy>(),
+        requirementOf<RecordStabilityPull>(),
         requirementOf<SetValueLimit>(),
         requirementOf<CreateAccount>(),
         requirementOf<OpenPeriod>(),

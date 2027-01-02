@@ -222,7 +222,7 @@ lims is built from modules, each its own library with its own include directory 
 |---|---|---|
 | `org/` (shared) | the error set, the model support every module uses, sign-in, companies and sites, role assignments, and declared authorization | nothing in lims |
 | `posting/` (shared) | the posting contract: `PostingRequest` and `PostingResult`, and the port a poster reaches the ledger through | `org` |
-| `lab/` | samples, analyses, results, verification, offline capture, ignition tests | `org` |
+| `lab/` | samples, analyses, results, verification, offline capture, ignition tests, instruments with their log and bookings, assay plates, stability studies, the lab overview | `org` |
 | `ledger/` | the chart of accounts, the monthly periods and the journal entries (balanced, unrounded, immutable once posted, corrected by reversal; postings recorded once per source key; a closed period freezes its balances; dated exchange rates; the trial balance, account balance and account ledger reports) | `org`, `posting` |
 | `billing/` | billing settings, billing clients, dated price lists with per-client prices, billable lines from lab's events, invoices with approval, the edit lease, posting to the ledger and the billing run | `org`, `posting` |
 | `inventory/` | items with a stock unit, locations at a site, lots with an expiry, stock on hand per lot and the movements that change it, requisitions approved within a value limit, suppliers, purchase orders in the supplier's currency, and goods receipts that post their value | `org`, `posting` |
@@ -1819,20 +1819,29 @@ from the manual), and the ledger reports that as `OutOfRange`.
 The trial balance over 10^7 lines took 3,885 ms with peak memory 41 MB, one run on the same build and machine as
 above; its totals equal the independently accumulated sums exactly.
 
-### 59. Four screens run on sample data
+### 59. Instruments, plates, stability studies and the lab overview each show something the sample screens do not
 
-The files under `screens/stub/` draw an instrument record, a stability study, a plate layout and an operations
-console, each from its mockup in `design/mockups/stub/`. They keep their records in their own state and call no model:
-nothing done on one reaches the lab. They
-are in the bundle so the whole application is in one place, and in a navigator group of their own, "Laboratory (sample
-data)", so nobody takes their records for real ones. Their module is `stub` rather than `lab`, so the shell's sample
-count and search stay with the screens over the models. A screen that gets its model moves to its module's screens and
-leaves the group. The theme (`screens/lims_theme.cpp`) comes from the same mockups and applies to every screen.
+Each has its own model in the lab module, keyed records, declared effects and a screen under `screens/lab/`. They are
+kept because each is the only example in lims of one thing:
+
+| Screen | Model | What it shows |
+|---|---|---|
+| `lims.lab.instruments` | `InstrumentModel` | A view that changes by the clock. A calibration falls due and a booking ends with no action run, so the model declares when with `BRIDGE_REGISTER_CHANGES_AT`, and an open screen shows the new badge on its own. One dialog runs four actions. |
+| `lims.lab.plates` | `PlateModel` | Editing locally and saving whole. The screen keeps a draft only while there are unsaved edits, sends it with the version it was edited from, and the model refuses a layout that somebody else saved meanwhile. Drag and drop, selection and arrow keys are expressions over lists. |
+| `lims.lab.stability`, `lims.lab.stabilityStudy` | `StabilityModel` | A wizard whose steps end in one create, so a study is stored with all its pulls and tests or not at all. The screen warns about a rule (the containers) that the model checks again. |
+| `lims.lab.console` | `LabOverviewModel` | Aggregates. `LabOverviewView` and `ControlChartView` are keyless records declared as derived from samples, results and roles, so a result captured on another screen refreshes them and no action names them. The chart's mean and standard deviation are `expr/1` functions. |
+
+Registering an instrument needs the supervisor role at its site; every other write needs any role there. What these
+screens leave out: an instrument holds no qualification record and is not tied to the results it measured, a
+plate has one template (`lims::plate`) and no readings, and a stability pull is recorded as taken but opens no sample.
+
+The names of the wizard's steps and its buttons are English in every locale, because `StepperStep::label` and the
+button labels of `StepperOptions` are plain strings that no catalogue reference fits in.
 
 ### 60. The lab's screens run on `SampleModel`
 
 The sample list, sample receipt, result entry, review and approval, and the audit trail (`screens/lab/`, ids
-`lims.lab.*`) are the lab module's screens. Each lists samples through `ListSamples`, filtered on the server by the
+`lims.lab.*`) are the lab module's screens over samples. Each lists samples through `ListSamples`, filtered on the server by the
 table query, and works on the chosen sample through its keyed `SampleModel` instance, attached with `OpenSample`, so
 every screen showing a sample shares its instance. Every write is one of the sample's own actions, and the model alone
 decides what is allowed: the screens offer an action only in the state it applies to, and show the model's refusal

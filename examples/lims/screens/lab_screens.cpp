@@ -23,7 +23,8 @@ struct LabEntry {
     ui::Screen (*make)() = nullptr;
 };
 
-constexpr std::array<LabEntry, 6> kLab{{
+constexpr std::array<LabEntry, 11> kLab{{
+    {.id = kLabConsole, .titleKey = "lims.lab.console.title", .title = "Lab overview", .make = &labConsoleScreen},
     {.id = kLabSamples, .titleKey = "lims.lab.samples.title", .title = "Samples", .make = &labSamplesScreen},
     {.id = kLabReceipt, .titleKey = "lims.lab.receipt.title", .title = "Receive samples", .make = &labReceiptScreen},
     {.id = kLabResultEntry,
@@ -36,6 +37,19 @@ constexpr std::array<LabEntry, 6> kLab{{
      .titleKey = "lims.lab.esignature.title",
      .title = "E-signature",
      .make = &labESignatureScreen},
+    {.id = kLabInstruments,
+     .titleKey = "lims.lab.instruments.title",
+     .title = "Instruments",
+     .make = &labInstrumentsScreen},
+    {.id = kLabPlates, .titleKey = "lims.lab.plates.title", .title = "Plates", .make = &labPlatesScreen},
+    {.id = kLabStability,
+     .titleKey = "lims.lab.stability.title",
+     .title = "Stability studies",
+     .make = &labStabilityScreen},
+    {.id = kLabStabilityStudy,
+     .titleKey = "lims.lab.stabilityStudy.title",
+     .title = "New stability study",
+     .make = &labStabilityStudyScreen},
 }};
 
 }  // namespace

@@ -25,7 +25,7 @@ using namespace lims::screens::test;
 }  // namespace
 
 // Mutation: run `StartWork` from the Receive button (the stored sample goes nowhere, StartWork being refused on a
-// registered sample), or list the samples from the stub's records (the seeded sample is never listed).
+// registered sample).
 TEST_CASE("lims lab samples: the chosen registered sample is received", "[lims-screens][lab]") {
     lims::test::LabFixture const fixture;
     auto const sample = seedSample("WW-10", Seeded::Registered);

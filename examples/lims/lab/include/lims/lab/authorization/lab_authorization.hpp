@@ -6,17 +6,20 @@
 #include <string_view>
 #include <vector>
 
+#include "lims/lab/dto/instrument_dto.hpp"
 #include "lims/lab/dto/offline_dto.hpp"
+#include "lims/lab/dto/plate_dto.hpp"
 #include "lims/lab/dto/result_dto.hpp"
 #include "lims/lab/dto/sample_dto.hpp"
 #include "lims/lab/dto/sample_entry_dto.hpp"
+#include "lims/lab/dto/stability_dto.hpp"
 #include "lims/lab/dto/verification_dto.hpp"
 #include "lims/org/authorization/declared.hpp"
 #include "lims/org/models/org_model.hpp"
 
 /// @file
-/// The lab module's declared authorization: every write on a sample needs some role at the sample's site, and four
-/// eyes on a reading.
+/// The lab module's declared authorization: every write on a sample, an instrument, a plate or a stability study needs
+/// some role at its site, registering an instrument the supervisor role there, and a reading four eyes.
 
 namespace lims {
 
@@ -164,6 +167,115 @@ struct Authorization<VerifyResult> {
     /// @param action The action.
     /// @return The capturing analyst; empty when the result does not exist.
     [[nodiscard]] static std::optional<std::string> firstPerformerOf(VerifyResult const& action);
+};
+
+/// @brief The site of instrument @p instrument, as a scope.
+/// @param instrument The instrument.
+/// @return Its site; an empty site when it does not exist, which holds no role.
+[[nodiscard]] Scope siteScopeOfInstrument(InstrumentId instrument);
+
+/// @brief The site of plate @p plate, as a scope.
+/// @param plate The plate.
+/// @return Its site; an empty site when it does not exist, which holds no role.
+[[nodiscard]] Scope siteScopeOfPlate(PlateId plate);
+
+/// @brief The site of the study pull @p pull belongs to, as a scope.
+/// @param pull The pull.
+/// @return That site; an empty site when the pull does not exist, which holds no role.
+[[nodiscard]] Scope siteScopeOfPull(StabilityPullId pull);
+
+/// @brief The rule of a write on an instrument: some role at its site.
+struct AnyRoleAtInstrumentSite {
+    /// @brief Any role is enough.
+    static constexpr bool anyRole = true;
+
+    /// @brief The site of the instrument the payload names.
+    /// @tparam Action The action, with an `instrumentId`.
+    /// @param action The action.
+    /// @return That site.
+    template <typename Action>
+    [[nodiscard]] static Scope scopeOf(Action const& action) {
+        return siteScopeOfInstrument(action.instrumentId);
+    }
+};
+
+/// @brief The rule of a write that names its site: some role there.
+struct AnyRoleAtNamedSite {
+    /// @brief Any role is enough.
+    static constexpr bool anyRole = true;
+    /// @brief The scope is spelled out in the payload.
+    static constexpr bool scopeInPayload = true;
+
+    /// @brief The site the payload names.
+    /// @tparam Action The action, with a `siteId`.
+    /// @param action The action.
+    /// @return That site.
+    template <typename Action>
+    [[nodiscard]] static Scope scopeOf(Action const& action) {
+        return Scope{action.siteId};
+    }
+};
+
+/// @brief Registering an instrument needs the supervisor role at the site the payload names.
+template <>
+struct Authorization<RegisterInstrument> {
+    /// @brief The role.
+    static constexpr LimsRole role = LimsRole::Supervisor;
+    /// @brief The scope is spelled out in the payload.
+    static constexpr bool scopeInPayload = true;
+
+    /// @brief The site the payload names.
+    /// @param action The action.
+    /// @return That site.
+    [[nodiscard]] static Scope scopeOf(RegisterInstrument const& action) { return Scope{action.siteId}; }
+};
+
+/// @brief Every other write on an instrument needs some role at its site.
+template <>
+struct Authorization<LogMaintenance> : AnyRoleAtInstrumentSite {};
+/// @copydoc Authorization<LogMaintenance>
+template <>
+struct Authorization<RecordCalibration> : AnyRoleAtInstrumentSite {};
+/// @copydoc Authorization<LogMaintenance>
+template <>
+struct Authorization<TakeOutOfService> : AnyRoleAtInstrumentSite {};
+/// @copydoc Authorization<LogMaintenance>
+template <>
+struct Authorization<ReturnToService> : AnyRoleAtInstrumentSite {};
+/// @copydoc Authorization<LogMaintenance>
+template <>
+struct Authorization<BookInstrument> : AnyRoleAtInstrumentSite {};
+
+/// @brief Creating a plate needs some role at the site the payload names.
+template <>
+struct Authorization<CreatePlate> : AnyRoleAtNamedSite {};
+
+/// @brief Saving a plate's layout needs some role at the plate's site.
+template <>
+struct Authorization<SavePlateLayout> {
+    /// @brief Any role is enough.
+    static constexpr bool anyRole = true;
+
+    /// @brief The site of the plate the payload names.
+    /// @param action The action.
+    /// @return That site; an empty site when the plate does not exist.
+    [[nodiscard]] static Scope scopeOf(SavePlateLayout const& action) { return siteScopeOfPlate(action.plateId); }
+};
+
+/// @brief Creating a stability study needs some role at the site the payload names.
+template <>
+struct Authorization<CreateStabilityStudy> : AnyRoleAtNamedSite {};
+
+/// @brief Recording a pull needs some role at its study's site.
+template <>
+struct Authorization<RecordStabilityPull> {
+    /// @brief Any role is enough.
+    static constexpr bool anyRole = true;
+
+    /// @brief The site of the study the payload's pull belongs to.
+    /// @param action The action.
+    /// @return That site; an empty site when the pull does not exist.
+    [[nodiscard]] static Scope scopeOf(RecordStabilityPull const& action) { return siteScopeOfPull(action.pullId); }
 };
 
 }  // namespace lims

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <catch2/catch_test_macros.hpp>
-#include <catch2/generators/catch_generators.hpp>
 #include <map>
 #include <morph/ui/theme.hpp>
 #include <string>
@@ -9,46 +8,52 @@
 #include <utility>
 #include <vector>
 
+#include "lab_screen_support.hpp"
+#include "lab_screens.hpp"
 #include "lims_screens.hpp"
-#include "stub/stub_screens.hpp"
-#include "stub_harness.hpp"
+#include "lims_test_support.hpp"
 
-using lims::screens::stub::testing::StubScreen;
+using namespace lims::screens::test;
 
 namespace {
 
-// Mounts every stub screen at @p width, each on its own.
-void mountEvery(std::string_view width) {
-    for (std::string_view const screenId : lims::screens::stubScreenIds()) {
+// Mounts every lab screen at @p width over an empty laboratory, each on its own.
+void mountEvery(std::string const& width) {
+    for (std::string_view const screenId : lims::screens::labScreenIds()) {
         INFO(screenId << " at " << width);
-        StubScreen screen{screenId, width};
+        lims::test::LabFixture const fixture;
+        auto screen = labScreen(screenId, "tech", {}, width);
+        screen.settle();
         CHECK(screen.mounted() == std::vector<std::string>{std::string{screenId}});
-        screen.requireNoProblems();
+        reportProblems(screen);
+        CHECK(screen.problems().empty());
     }
 }
 
 }  // namespace
 
 // The list is written out, so a screen dropped from the bundle fails here rather than shrinking the loops below.
-TEST_CASE("lims stub screens: the four are listed", "[lims-screens][stub]") {
-    CHECK(lims::screens::stubScreenIds() == std::vector<std::string_view>{"lims.stub.instrument",
-                                                                          "lims.stub.stability", "lims.stub.plate",
-                                                                          "lims.stub.console"});
+TEST_CASE("lims lab screens: every one is listed", "[lims-screens][lab]") {
+    CHECK(lims::screens::labScreenIds() ==
+          std::vector<std::string_view>{"lims.lab.console", "lims.lab.samples", "lims.lab.receipt",
+                                        "lims.lab.resultEntry", "lims.lab.review", "lims.lab.audit",
+                                        "lims.lab.esignature", "lims.lab.instruments", "lims.lab.plates",
+                                        "lims.lab.stability", "lims.lab.stabilityStudy"});
 }
 
 // One case per width: together they take longer than one test's time limit under a sanitizer.
-TEST_CASE("lims stub screens: every one mounts at the compact width without a problem", "[lims-screens][stub]") {
+TEST_CASE("lims lab screens: every one mounts at the compact width without a problem", "[lims-screens][lab]") {
     mountEvery("compact");
 }
 
-TEST_CASE("lims stub screens: every one mounts at the expanded width without a problem", "[lims-screens][stub]") {
+TEST_CASE("lims lab screens: every one mounts at the expanded width without a problem", "[lims-screens][lab]") {
     mountEvery("expanded");
 }
 
 // Mutation: drop the `sidebar` surface from the theme index (the rail marks its current entry in the accent again), or
 // leave `list.selection` out of its file, or set a control border of `#C3C9D2` on a white control.
 TEST_CASE("lims theme: the sidebar surface fills the current entry and the base keeps the accent bar",
-          "[lims-screens][stub]") {
+          "[lims-screens][lab]") {
     auto const built = lims::screens::bundle();
     REQUIRE(built.has_value());
     std::map<std::string, morph::ui::TokenSet, std::less<>> tokens;
@@ -102,21 +107,4 @@ TEST_CASE("lims theme: the sidebar surface fills the current entry and the base 
     CHECK(baseValues.dimensions.at("font.size.headline") == 18.0);
     CHECK(baseValues.dimensions.at("tabs.paddingX") == 2.0);
     CHECK(baseValues.dimensions.at("tabs.gap") == 20.0);
-}
-
-// Three stub screens draw their compact window on a white page; the console keeps the grey one.
-// Mutation: drop a screen's `pageSurface`, or declare the `plainPage` surface nowhere (the page surface is then
-// `page` at compact, and the white-page check fails).
-TEST_CASE("lims stub screens: three screens draw a white page at compact only", "[lims-screens][stub]") {
-    auto const [screenId, white] = GENERATE(
-        std::pair<std::string_view, bool>{"instrument", true}, std::pair<std::string_view, bool>{"stability", true},
-        std::pair<std::string_view, bool>{"plate", true}, std::pair<std::string_view, bool>{"console", false});
-    std::string const screen = "lims.stub." + std::string{screenId};
-    INFO(screen);
-    {
-        StubScreen compact{screen, "compact"};
-        CHECK(compact.prop("Column", "shell_page", "surface") == (white ? "plainPage" : "page"));
-    }
-    StubScreen expanded{screen, "expanded"};
-    CHECK(expanded.prop("Column", "shell_page", "surface") == "page");
 }

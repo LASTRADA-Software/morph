@@ -29,6 +29,7 @@
 #include "lims/billing/core/types.hpp"
 #include "lims/billing/db/billing_entity.hpp"
 #include "lims/billing/models/invoice_edit_model.hpp"
+#include "lims/lab/core/refusal_codes.hpp"
 #include "lims/org/core/errors.hpp"
 #include "lims/org/models/org_model.hpp"
 #include "lims_test_support.hpp"
@@ -341,6 +342,9 @@ TEST_CASE("lims kit: every code lims throws has words in both catalogues", "[lim
         codes.push_back(code);
     }
     for (auto const code : lims::kOrgRefusalCodes) {
+        codes.push_back(code);
+    }
+    for (auto const code : lims::kLabRefusalCodes) {
         codes.push_back(code);
     }
     for (auto const code : lims::kBillingRefusalCodes) {

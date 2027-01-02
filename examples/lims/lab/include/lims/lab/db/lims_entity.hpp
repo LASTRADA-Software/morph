@@ -204,4 +204,110 @@ struct LabOutboxRecord {
     Light::Field<std::int64_t, Light::SqlRealName{"recorded_at"}> recordedAt{0};             // 6
 };
 
+/// @brief One instrument of a site.
+struct InstrumentRecord {
+    static constexpr std::string_view TableName = "lims_instruments";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"site_id"}> siteId{0};
+    Light::Field<Light::SqlAnsiString<32>, Light::SqlRealName{"code"}> code;
+    Light::Field<Light::SqlAnsiString<128>, Light::SqlRealName{"name"}> name;
+    Light::Field<Light::SqlAnsiString<128>, Light::SqlRealName{"location"}> location;
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"serial_number"}> serialNumber;
+    /// @brief `InstrumentState` as its underlying integer.
+    Light::Field<int, Light::SqlRealName{"state"}> state{0};
+    /// @brief Why it is out of service; empty while it is in service.
+    Light::Field<Light::SqlAnsiString<255>, Light::SqlRealName{"state_reason"}> stateReason;
+    Light::Field<std::int64_t, Light::SqlRealName{"calibration_due_at"}> calibrationDueAt{0};
+    Light::Field<int, Light::SqlRealName{"calibration_interval_days"}> calibrationIntervalDays{0};
+    /// @brief Counts the writes on the instrument. Every write moves it first, so writes on one instrument run one
+    /// after
+    ///        another.
+    Light::Field<std::int64_t, Light::SqlRealName{"revision"}> revision{0};
+};
+
+/// @brief One entry of an instrument's log. Never updated.
+struct InstrumentEventRecord {
+    static constexpr std::string_view TableName = "lims_instrument_events";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"instrument_id"}> instrumentId{0};
+    /// @brief `InstrumentEventKind` as its underlying integer.
+    Light::Field<int, Light::SqlRealName{"kind"}> kind{0};
+    Light::Field<Light::SqlAnsiString<255>, Light::SqlRealName{"note"}> note;
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"recorded_by"}> recordedBy;
+    Light::Field<std::int64_t, Light::SqlRealName{"recorded_at"}> recordedAt{0};
+};
+
+/// @brief One booking of an instrument, from `startsAt` up to and not including `endsAt`.
+struct InstrumentBookingRecord {
+    static constexpr std::string_view TableName = "lims_instrument_bookings";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"instrument_id"}> instrumentId{0};
+    Light::Field<Light::SqlAnsiString<128>, Light::SqlRealName{"purpose"}> purpose;
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"booked_by"}> bookedBy;
+    Light::Field<std::int64_t, Light::SqlRealName{"starts_at"}> startsAt{0};
+    Light::Field<std::int64_t, Light::SqlRealName{"ends_at"}> endsAt{0};
+};
+
+/// @brief One 96-well plate. Its samples are `PlateWellRecord` rows.
+struct PlateRecord {
+    static constexpr std::string_view TableName = "lims_plates";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"site_id"}> siteId{0};
+    Light::Field<Light::SqlAnsiString<128>, Light::SqlRealName{"assay"}> assay;
+    /// @brief Moved by every save of the layout; a save names the version it was made from.
+    Light::Field<std::int64_t, Light::SqlRealName{"version"}> version{0};
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"saved_by"}> savedBy;
+    Light::Field<std::int64_t, Light::SqlRealName{"saved_at"}> savedAt{0};
+};
+
+/// @brief One sample in one well of a plate.
+struct PlateWellRecord {
+    static constexpr std::string_view TableName = "lims_plate_wells";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"plate_id"}> plateId{0};
+    /// @brief The well's name, such as `B3`.
+    Light::Field<Light::SqlAnsiString<4>, Light::SqlRealName{"well"}> well;
+    Light::Field<std::int64_t, Light::SqlRealName{"sample_id"}> sampleId{0};
+};
+
+/// @brief One stability study.
+struct StabilityStudyRecord {
+    static constexpr std::string_view TableName = "lims_stability_studies";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"site_id"}> siteId{0};
+    Light::Field<Light::SqlAnsiString<128>, Light::SqlRealName{"product"}> product;
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"lot"}> lot;
+    Light::Field<std::int64_t, Light::SqlRealName{"starts_on"}> startsOn{0};
+    Light::Field<int, Light::SqlRealName{"containers_set_aside"}> containersSetAside{0};
+    Light::Field<int, Light::SqlRealName{"containers_per_pull"}> containersPerPull{0};
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"created_by"}> createdBy;
+    Light::Field<std::int64_t, Light::SqlRealName{"created_at"}> createdAt{0};
+};
+
+/// @brief One planned pull of a study.
+struct StabilityPullRecord {
+    static constexpr std::string_view TableName = "lims_stability_pulls";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"study_id"}> studyId{0};
+    /// @brief `StorageCondition` as its underlying integer.
+    Light::Field<int, Light::SqlRealName{"storage_condition"}> condition{0};
+    /// @brief Months after the study's start.
+    Light::Field<int, Light::SqlRealName{"month"}> month{0};
+    Light::Field<std::int64_t, Light::SqlRealName{"due_at"}> dueAt{0};
+    /// @brief Who took it; empty while it is still to be taken.
+    Light::Field<Light::SqlAnsiString<64>, Light::SqlRealName{"taken_by"}> takenBy;
+    /// @brief When it was taken; 0 while it is still to be taken.
+    Light::Field<std::int64_t, Light::SqlRealName{"taken_at"}> takenAt{0};
+};
+
+/// @brief One analysis a study runs.
+struct StabilityTestRecord {
+    static constexpr std::string_view TableName = "lims_stability_tests";
+    Light::Field<std::uint64_t, Light::PrimaryKey::ServerSideAutoIncrement, Light::SqlRealName{"id"}> id;
+    Light::Field<std::int64_t, Light::SqlRealName{"study_id"}> studyId{0};
+    Light::Field<std::int64_t, Light::SqlRealName{"analysis_id"}> analysisId{0};
+    /// @brief `StabilityTestTiming` as its underlying integer.
+    Light::Field<int, Light::SqlRealName{"timing"}> timing{0};
+};
+
 }  // namespace lims::db
