@@ -30,6 +30,7 @@
 #include "../core/logger.hpp"
 #include "../core/model_facts.hpp"
 #include "../core/model_key.hpp"
+#include "../core/redaction.hpp"
 #include "../core/registry.hpp"
 #include "../detail/fixed_string.hpp"
 #include "../detail/reflected_member.hpp"
@@ -89,8 +90,8 @@ struct ModelFacts {
 /// @tparam Action The action type.
 template <typename Action>
 struct ActionFacts {
-    /// @brief Whether the action sends a credential.
-    static constexpr bool credential = false;
+    /// @brief Whether the action sends a credential: it does when it holds a `morph::Secret`.
+    static constexpr bool credential = ::morph::holdsSecret<Action>();
 
     /// @brief The reply-row fields the server calculates; an `optimistic` write may not name them.
     /// @return The field names.
@@ -1807,17 +1808,20 @@ public:
     /// @brief A field: a member pointer of the action, so a renamed field or another action's field is a compile
     ///        error, and a value that can stand for the member's type.
     ///
-    /// A plain `std::string` member cannot decode `null`, so a handle bound to one is written `coalesce(value, "")`:
-    /// an input the user never touched sends `""` and reaches the action's validation instead of failing to decode.
-    /// A `std::optional` or `forms::Blankable` member takes the handle as it is, keeping `null` for "never set".
+    /// A `morph::Secret<T>` member takes what a `T` member takes. A plain `std::string` member cannot decode `null`,
+    /// so a handle bound to one is written `coalesce(value, "")`: an input the user never touched sends `""` and
+    /// reaches the action's validation instead of failing to decode. A `std::optional` or `forms::Blankable` member
+    /// takes the handle as it is, keeping `null` for "never set".
     /// @tparam Member The member's type.
     /// @tparam V      The value's C++ type: a handle or a constant.
     /// @param member The member.
     /// @param value  The value.
     template <typename Member, typename V>
-        requires detail::Operand<V> && (detail::assignable<typename detail::ValueOf<V>::type, Member>())
+        requires detail::Operand<V> && (detail::assignable<typename detail::ValueOf<V>::type,
+                                                           typename ::morph::detail::Revealed<Member>::Type>())
     BodyField(Member Action::* member, V const& value)
-        : _name{detail::memberName(member)}, _json(memberJson<Member>(value)) {}
+        : _name{detail::memberName(member)},
+          _json(memberJson<typename ::morph::detail::Revealed<Member>::Type>(value)) {}
 
     /// @brief The field's JSON name.
     /// @return The name.

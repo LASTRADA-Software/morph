@@ -602,6 +602,8 @@ template <typename Model, typename Action>
                   "JobOptions: stepTimeout is 1 ms to 24 h and keepFor is 1 minute to 3650 days");                    \
     static_assert(::morph::jobs::detail::laneKnown(::morph::jobs::detail::JobTraits<M, A>::options),                  \
                   "JobOptions::lane is not a Lane");                                                                  \
+    static_assert(!::morph::holdsSecret<A>(),                                                                         \
+                  "a job stores its action until it runs, and this one holds a morph::Secret");                       \
     namespace {                                                                                                       \
     /* The options are written out again: read from JobTraits, those of another translation unit could be used. */    \
     [[maybe_unused]] const bool BRIDGE_DETAIL_CAT(bridge_job_reg_, __COUNTER__) =                                     \

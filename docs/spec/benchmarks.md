@@ -13,7 +13,7 @@ one command to render a set of runs as an HTML report.
 | Runner | `scripts/bench/run.py` | runs the manifest, stamps the run, writes one `.jsonl` |
 | Comparison | `scripts/bench/compare.py` | two result files, Markdown table, exit status for the count gates |
 | PR gate | `scripts/bench/pr_gate.py` | `compare.py` over counts only, with a baseline that may be missing |
-| Results branch | `scripts/bench/results_branch.py` | fetch the newest nightly result, publish one to `bench-results` |
+| Results branch | `scripts/bench/results_branch.py` | fetch a platform's newest result, publish one to `bench-results` |
 | Report | `scripts/bench/report.py` | the result files of one run, one self-contained HTML page |
 
 The scripts are Python 3.10+ standard library only, so a CI runner and a
@@ -489,12 +489,13 @@ verdicts.
 
 ## In CI
 
-Two workflows run the suite, and a git branch keeps what the nightly one measures.
+Three workflows run the suite, and a git branch keeps what the nightly one and the WebAssembly one measure on master.
 
 | What | Where | Trigger | Gates |
 |---|---|---|---|
 | `benchmark-gate` | `.github/workflows/ci.yml` | pull requests | the `bench` ctest ceilings, then the counts against the base commit's |
 | `benchmarks` | `.github/workflows/nightly-slow-checks.yml` | 03:17 UTC, and manual dispatch | the `bench` ctest ceilings; a failed run files an issue like the other nightly jobs |
+| `wasm-bench` | `.github/workflows/wasm-bench.yml` | pull requests and pushes to master that touch the library, the benchmarks or the build, and manual dispatch | none; it fails when a leg writes no record |
 
 **Per pull request.** `benchmark-gate` builds the `bench` preset (core benchmarks only: the lims application benchmarks
 need the ladder and Qt Quick) inside the shared CI image, builds just the targets the manifest names, and then:
@@ -521,14 +522,26 @@ baseline: nothing was gated".
 **Nightly.** `benchmarks` builds the `bench` preset with the lims application benchmarks on (Qt, Qt Quick, the ladder),
 runs `ctest -L bench` and the whole manifest, uploads the JSONL and the report as the `bench-nightly` artifact, and, on
 master only, publishes to `bench-results`. A dispatch from another branch measures that branch and publishes nothing.
-This job alone has `contents: write`.
+It has `contents: write`.
+
+**WebAssembly.** `wasm-bench` runs the two legs above and `sizes.py`, and uploads the three files as the
+`wasm-bench-<commit>` artifact. On master, and only when every leg wrote its records, the `publish` job adds them to
+`bench-results` as one run. That job alone in the workflow has `contents: write`, and it builds nothing. A run on
+master is never cancelled by a newer one; a run still waiting is, so several merges in quick succession may share a point.
 
 **The `bench-results` branch** is an orphan branch with no source on it:
 
 ```
-results/<UTC stamp>-<short sha>.jsonl     one run, as run.py wrote it; names sort oldest first
-report/index.html                         report.py over the newest run
+results/<UTC stamp>-<short sha>.jsonl     one native run, as run.py wrote it; names sort oldest first
+report/index.html                         report.py over the newest native run
+wasm/<UTC stamp>-<short sha>.jsonl        one WebAssembly run: the table, the Qt Quick and the size records
+report/wasm.html                          report.py over the newest WebAssembly run
 ```
+
+The two platforms are kept apart because they run at different times and on different commits: the newest native run
+is the baseline of a native comparison, and a report shows one commit. `--platform wasm` selects the WebAssembly side
+of `publish` and of `fetch`; without it both mean the native one. The parts of one run must be of one commit, or
+nothing is published.
 
 `scripts/bench/results_branch.py publish` adds a file and regenerates the report in one commit by `github-actions[bot]`.
 It creates the branch when the remote has none, never forces, and when another run pushed first it starts again from

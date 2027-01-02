@@ -87,6 +87,11 @@ API surface).
 
 ### Added
 
+- **`morph::Secret<T>` keeps a password out of the journal.** The handler and the
+  client get the value of such a member; the journal entry holds `"[secret]"`, a
+  parse error does not quote it, a stored job refuses the action at compile time,
+  and a screen treats the action as sending a credential. `replay()` throws
+  `RedactedEntryError` for a succeeded entry recorded this way.
 - **An action can ask the user before it finishes.** `model::askUser(question)`
   returns the caller's answer or refuses with the question. The client's shell
   asks in a dialog on Qt Quick and the terminal and sends the same call again

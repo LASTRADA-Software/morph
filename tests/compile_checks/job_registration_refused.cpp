@@ -29,6 +29,9 @@ struct PlainToo {
 struct PlainAsWell {
     int value = 0;
 };
+struct WithSecret {
+    morph::Secret<std::string> password;
+};
 struct Create {
     std::string name;
 };
@@ -38,6 +41,7 @@ struct Stateless {
     static Summary execute(Plain const& /*action*/) { return {}; }
     static Summary execute(PlainToo const& /*action*/) { return {}; }
     static Summary execute(PlainAsWell const& /*action*/) { return {}; }
+    static Summary execute(WithSecret const& /*action*/) { return {}; }
 };
 // Its key is known only once the action has run, so a step could not say which instance it runs on.
 struct KeyedByResult {
@@ -58,6 +62,7 @@ BRIDGE_REGISTER_ACTION(Stateless, ResumeWithoutStep, "ResumeWithoutStep")
 BRIDGE_REGISTER_ACTION(Stateless, Plain, "Plain")
 BRIDGE_REGISTER_ACTION(Stateless, PlainToo, "PlainToo")
 BRIDGE_REGISTER_ACTION(Stateless, PlainAsWell, "PlainAsWell")
+BRIDGE_REGISTER_ACTION(Stateless, WithSecret, "WithSecret")
 BRIDGE_REGISTER_ACTION(KeyedByResult, Create, "Create")
 
 BRIDGE_REGISTER_JOB(Stateless, StepWithoutResume)
@@ -66,3 +71,4 @@ BRIDGE_REGISTER_JOB(KeyedByResult, Create)
 BRIDGE_REGISTER_JOB(Stateless, Plain, (morph::jobs::JobOptions{.repeat = morph::jobs::Repeat{.attempts = 1}}))
 BRIDGE_REGISTER_JOB(Stateless, PlainToo, (morph::jobs::JobOptions{.keepFor = std::chrono::seconds{59}}))
 BRIDGE_REGISTER_JOB(Stateless, PlainAsWell, (morph::jobs::JobOptions{.lane = static_cast<morph::jobs::Lane>(3)}))
+BRIDGE_REGISTER_JOB(Stateless, WithSecret)

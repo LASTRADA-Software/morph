@@ -292,6 +292,7 @@ set(MORPH_FORMS_TEST_SOURCES
     test_ledger_rational_fuzz.cpp
     test_quantity.cpp
     test_tagged.cpp
+    test_secret.cpp
     test_quantity_forms.cpp
     test_quantity_decode_validation.cpp
     test_nested_forms.cpp
@@ -1056,7 +1057,8 @@ if(MORPH_JOB_REGISTRATION_COMPILES)
     set(_job_outcome "compiled")
 else()
     foreach(_job_rule IN ITEMS "shape:only one of the two" "instance:must know its instance"
-                               "repeat:attempts is 2 to 100" "times:keepFor is 1 minute" "lane:lane is not a Lane")
+                               "repeat:attempts is 2 to 100" "times:keepFor is 1 minute" "lane:lane is not a Lane"
+                               "secret:holds a morph::Secret")
         string(REPLACE ":" ";" _job_rule "${_job_rule}")
         list(GET _job_rule 0 _job_name)
         list(GET _job_rule 1 _job_message)

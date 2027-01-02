@@ -78,13 +78,11 @@ public:
 // The declaration macros declare a non-const status object each.
 // NOLINTBEGIN(misc-const-correctness)
 BRIDGE_DECLARE_MODEL(lims::SigningModel, "SigningModel")
-// The two actions that carry a password are not journaled: a journal entry holds the whole action. What they did is
-// in the model's own tables, where a signature is never updated or removed.
-BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::SetSigningPassword, "SetSigningPassword", ::morph::model::Loggable::No)
+BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::SetSigningPassword, "SetSigningPassword")
 BRIDGE_REGISTER_EFFECTS(lims::SetSigningPassword, ::morph::effects::changes<lims::SigningStatusView>)
 BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::ResetSigningPassword, "ResetSigningPassword")
 BRIDGE_REGISTER_EFFECTS(lims::ResetSigningPassword, ::morph::effects::changes<lims::SigningStatusView>)
-BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::SignRecord, "SignRecord", ::morph::model::Loggable::No)
+BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::SignRecord, "SignRecord")
 BRIDGE_REGISTER_EFFECTS(lims::SignRecord, ::morph::effects::changes<lims::SignatureView>,
                         ::morph::effects::changes<lims::SigningStatusView>)
 BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::GetSigningStatus, "GetSigningStatus", ::morph::model::Loggable::No)
@@ -94,34 +92,4 @@ BRIDGE_DECLARE_ACTION(lims::SigningModel, lims::ListSignatures, "ListSignatures"
 template <>
 struct morph::ui::author::ModelFacts<lims::SigningModel> {
     static constexpr bool stateless = true;
-};
-
-/// @brief Signing sends the signer's password: it is never offered as a chat tool and never queued offline.
-template <>
-struct morph::ui::author::ActionFacts<lims::SignRecord> {
-    /// @brief It sends a credential.
-    static constexpr bool credential = true;
-
-    /// @brief None: the reply carries no server-calculated row field.
-    /// @return No field.
-    [[nodiscard]] static std::vector<std::string> calculatedFields() { return {}; }
-
-    /// @brief None: the reply carries no secret.
-    /// @return No field.
-    [[nodiscard]] static std::vector<std::string> secretFields() { return {}; }
-};
-
-/// @brief Setting the signing password sends the current and the new one, so it is a credential action as signing is.
-template <>
-struct morph::ui::author::ActionFacts<lims::SetSigningPassword> {
-    /// @brief It sends a credential.
-    static constexpr bool credential = true;
-
-    /// @brief None: the reply carries no server-calculated row field.
-    /// @return No field.
-    [[nodiscard]] static std::vector<std::string> calculatedFields() { return {}; }
-
-    /// @brief None: the reply carries no secret.
-    /// @return No field.
-    [[nodiscard]] static std::vector<std::string> secretFields() { return {}; }
 };

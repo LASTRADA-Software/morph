@@ -6,6 +6,7 @@
 #include <glaze/glaze.hpp>
 #include <morph/core/records.hpp>
 #include <morph/util/datetime.hpp>
+#include <morph/util/secret.hpp>
 #include <string>
 #include <vector>
 
@@ -42,12 +43,12 @@ inline constexpr std::size_t kMaxSignatureReasonBytes = 512;
 /// @brief Sets the caller's own signing password.
 ///
 /// The first time `current` is empty. Once a password is set, `current` must be it: a wrong one counts as a failed
-/// attempt, as a wrong signature does, and a locked person cannot change it. Not journaled: it carries passwords.
+/// attempt, as a wrong signature does, and a locked person cannot change it. Its journal entry shows neither password.
 struct SetSigningPassword {
     /// @brief The password set now; empty when none is set yet.
-    std::string current;
+    ::morph::Secret<std::string> current;
     /// @brief The new password.
-    std::string next;
+    ::morph::Secret<std::string> next;
 
     /// @brief Sent by its button, never per keystroke.
     static constexpr bool explicitSubmit = true;
@@ -55,8 +56,8 @@ struct SetSigningPassword {
     /// @brief Whether the request is well-formed.
     /// @return `true` when `next` is 8 to 128 bytes and `current` at most 128.
     [[nodiscard]] bool validate() const noexcept {
-        return next.size() >= kMinSigningPasswordBytes && next.size() <= kMaxSigningPasswordBytes &&
-               current.size() <= kMaxSigningPasswordBytes;
+        return next.reveal().size() >= kMinSigningPasswordBytes && next.reveal().size() <= kMaxSigningPasswordBytes &&
+               current.reveal().size() <= kMaxSigningPasswordBytes;
     }
 };
 
@@ -80,8 +81,8 @@ struct ResetSigningPassword {
 ///
 /// Refused with `lims.sign.noPassword` when the caller has set no signing password, `lims.sign.locked` after
 /// `kSigningAttempts` wrong ones in a row, and `lims.sign.wrongPassword` (argument `attemptsLeft`) for a wrong one,
-/// which is counted before the refusal is thrown. Not journaled: it carries the password. The signature it stores is
-/// the record of it, and no action removes one.
+/// which is counted before the refusal is thrown. Its journal entry shows no password. No action removes the signature
+/// it stores.
 struct SignRecord {
     using guard = ::lims::DeclaredRuleGuard;
 
@@ -92,7 +93,7 @@ struct SignRecord {
     /// @brief Why the signer signs.
     std::string reason;
     /// @brief The signer's signing password.
-    std::string password;
+    ::morph::Secret<std::string> password;
 
     /// @brief Sent by its button, never per keystroke.
     static constexpr bool explicitSubmit = true;
@@ -102,8 +103,8 @@ struct SignRecord {
     ///         given.
     [[nodiscard]] bool validate() const noexcept {
         return !record.empty() && record.size() <= kMaxSignedRecordBytes && !reason.empty() &&
-               reason.size() <= kMaxSignatureReasonBytes && !password.empty() &&
-               password.size() <= kMaxSigningPasswordBytes;
+               reason.size() <= kMaxSignatureReasonBytes && !password.reveal().empty() &&
+               password.reveal().size() <= kMaxSigningPasswordBytes;
     }
 };
 

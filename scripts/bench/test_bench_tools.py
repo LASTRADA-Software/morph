@@ -740,6 +740,45 @@ class ResultsBranchTest(unittest.TestCase):
             results_branch.publish(str(self.bare), "bench-results", path, "20261220T030000Z-zzz", attempts=2,
                                    on_before_push=lambda: always_beaten() if len(counter) < 2 else None)
 
+    def test_wasm_runs_are_kept_apart_from_the_native_ones(self):
+        wasm = results_branch.PLATFORMS["wasm"]
+        native = self.run_file("n.jsonl", run="r1", commit="a" * 12)
+        table = self.run_file("t.jsonl", run="r2", commit="b" * 12, params={"platform": "wasm"})
+        sizes_part = write_jsonl(self.d, "s.jsonl", [count(5, suite="size", run="r3", commit="b" * 12)])
+        results_branch.publish(str(self.bare), "bench-results", native, "20261209T030000Z-aaa")
+        # Newer than the native run, so a reader that mixed the two would return it as the native baseline.
+        results_branch.publish(str(self.bare), "bench-results", [table, sizes_part], "20261210T030000Z-bbb",
+                               platform=wasm)
+        self.assertEqual(self.files(), ["report/index.html", "report/wasm.html", "results/20261209T030000Z-aaa.jsonl",
+                                        "wasm/20261210T030000Z-bbb.jsonl"])
+        out = self.d / "base.jsonl"
+        self.assertEqual(results_branch.fetch_latest(str(self.bare), "bench-results", out), "20261209T030000Z-aaa.jsonl")
+        self.assertEqual(out.read_text(encoding="utf-8"), native.read_text(encoding="utf-8"))
+        self.assertEqual(results_branch.fetch_latest(str(self.bare), "bench-results", out, wasm),
+                         "20261210T030000Z-bbb.jsonl")
+        self.assertEqual(len(benchlib.load(out)), 3)
+        show = ["git", "-C", str(self.bare), "show"]
+        index = subprocess.run([*show, "bench-results:report/index.html"], capture_output=True, text=True, check=True)
+        self.assertIn("a" * 12, index.stdout)
+        self.assertNotIn("b" * 12, index.stdout)
+
+    def test_a_branch_with_native_runs_alone_has_no_wasm_result(self):
+        results_branch.publish(str(self.bare), "bench-results", self.run_file("n.jsonl"), "20261209T030000Z-aaa")
+        out = self.d / "base.jsonl"
+        self.assertIsNone(results_branch.fetch_latest(str(self.bare), "bench-results", out,
+                                                      results_branch.PLATFORMS["wasm"]))
+        self.assertFalse(out.exists())
+
+    def test_parts_without_a_final_newline_stay_separate_records(self):
+        first = self.run_file("a.jsonl")
+        first.write_text(first.read_text(encoding="utf-8").rstrip("\n"), encoding="utf-8")
+        self.assertEqual(len(results_branch.read_run([first, self.run_file("b.jsonl")]).splitlines()), 4)
+
+    def test_parts_of_two_commits_are_not_published(self):
+        parts = [self.run_file("a.jsonl", commit="a" * 12), self.run_file("b.jsonl", commit="b" * 12)]
+        with self.assertRaises(benchlib.BenchFormatError):
+            results_branch.publish(str(self.bare), "bench-results", parts, "20261209T030000Z-aaa")
+
     def test_a_file_the_reader_would_refuse_is_not_published(self):
         bad = self.d / "bad.jsonl"
         bad.write_text("{not json\n", encoding="utf-8")
