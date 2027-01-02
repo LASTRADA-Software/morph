@@ -251,11 +251,12 @@ void readForms(std::vector<Item>& items) {
     for (; items.at(place).holder != kNone; place = items.at(place).holder) {
         way.push_back(place);
     }
+    // Each step is added in place: a copy of the path at each would take the square of the depth.
     std::string path;
     for (std::size_t const step : std::views::reverse(way)) {
         Item const& item = items.at(step);
         if (items.at(item.holder).shape == Shape::Array) {
-            path = pointerAppend(path, item.index);
+            path += pointerAppend({}, item.index);
             continue;
         }
         std::string key{item.key};
@@ -264,7 +265,7 @@ void readForms(std::vector<Item>& items) {
                 key = plain->get_string();
             }
         }
-        path = pointerAppend(path, key);
+        path += pointerAppend({}, key);
     }
     return path;
 }
