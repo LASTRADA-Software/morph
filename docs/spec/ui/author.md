@@ -331,7 +331,8 @@ which holds neither the UI facts nor which model an action belongs to:
 | `keyed` | `model::KeyedModel<M>` |
 | `stateless` | `ModelFacts<M>::stateless`, `false` unless the application specialises it |
 | An action id and its model type | `ActionTraits<A>::typeId()`, and the model of the handle the action runs through (a query, mutation, form or table) |
-| `calculatedFields`, `secretFields`, `credential` | `ActionFacts<A>`, empty unless the application specialises it |
+| `calculatedFields`, `secretFields` | `ActionFacts<A>`, empty unless the application specialises it |
+| `credential` | `ActionFacts<A>`: `true` for an action that can hold a `morph::Secret`, unless the application specialises it |
 | `listFields` | The members glaze writes as a JSON array, when glaze writes the result type of the model's `execute(A)` as a record; absent for any other result |
 | An action's schema | `model::detail::actionDescription<A>().schema`, the text the model's `schemas` document lists for `A` (`{}` when empty), read through `ui::actionSchemas`; absent when the description cannot be produced (an action whose `formRules` no submission could satisfy) |
 

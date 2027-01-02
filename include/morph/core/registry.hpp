@@ -39,6 +39,7 @@
 #include "model_key.hpp"
 #include "payload_schema.hpp"
 #include "profiler.hpp"
+#include "redaction.hpp"
 
 namespace morph::model {
 
@@ -561,8 +562,10 @@ decltype(auto) invokeExecute(Model& model, Action& action) {
 /// @param schema     `actionPayloadSchema<Action>()`, computed once by the caller.
 /// @param result     JSON-encoded result (`ActionTraits<Action>::resultToJson`).
 /// @param inProcess  `LogEntry::inProcess`.
+/// @param redacted   `LogEntry::redacted`.
 inline void recordActionSuccess(IModelHolder& holder, std::string modelType, std::string actionType,
-                                std::string payload, std::string schema, std::string result, bool inProcess = false) {
+                                std::string payload, std::string schema, std::string result, bool inProcess = false,
+                                bool redacted = false) {
     MORPH_ZONE("recordActionSuccess");
     holder.recordIfAttached(::morph::journal::LogEntry{
         .seq = 0,
@@ -577,6 +580,7 @@ inline void recordActionSuccess(IModelHolder& holder, std::string modelType, std
         .principal = {},
         .timestampMs = 0,
         .inProcess = inProcess,
+        .redacted = redacted,
     });
 }
 
@@ -590,8 +594,10 @@ inline void recordActionSuccess(IModelHolder& holder, std::string modelType, std
 /// @param schema     `actionPayloadSchema<Action>()`, computed once by the caller.
 /// @param error      `std::exception::what()`.
 /// @param inProcess  `LogEntry::inProcess`.
+/// @param redacted   `LogEntry::redacted`.
 inline void recordActionFailure(IModelHolder& holder, std::string modelType, std::string actionType,
-                                std::string payload, std::string schema, std::string error, bool inProcess = false) {
+                                std::string payload, std::string schema, std::string error, bool inProcess = false,
+                                bool redacted = false) {
     MORPH_ZONE("recordActionFailure");
     holder.recordIfAttached(::morph::journal::LogEntry{
         .seq = 0,
@@ -606,6 +612,7 @@ inline void recordActionFailure(IModelHolder& holder, std::string modelType, std
         .principal = {},
         .timestampMs = 0,
         .inProcess = inProcess,
+        .redacted = redacted,
     });
 }
 
@@ -622,6 +629,10 @@ public:
     /// @return The payload the entry records.
     std::string operator()() const { return ActionTraits<Action>::toJson(*_action); }
 
+    /// @brief The executed action itself.
+    /// @return The action given to the constructor.
+    [[nodiscard]] Action const& action() const noexcept { return *_action; }
+
 private:
     const Action* _action;
 };
@@ -634,6 +645,32 @@ inline constexpr bool kProducesInProcessPayload = false;
 /// @brief `true` for an `InProcessPayload`.
 template <typename Action>
 inline constexpr bool kProducesInProcessPayload<InProcessPayload<Action>> = true;
+
+/// @brief Whether an entry of @p Action leaves something out: its request or its result can hold a `Secret`.
+/// @tparam Action The action type.
+template <typename Action>
+inline constexpr bool kEntryRedacted =
+    ::morph::holdsSecret<Action>() || ::morph::holdsSecret<typename ActionTraits<Action>::Result>();
+
+/// @brief The request a journal entry of @p Action holds: what @p payloadOf gives, or for an action that can hold a
+///        `Secret`, the action written with every secret left out.
+///
+/// A request that came as JSON is decoded for it, so the entry also leaves out every key the action does not declare:
+/// a misspelled member would carry its value there.
+/// @tparam Action The action type.
+/// @tparam PayloadOf A callable returning the action's JSON payload.
+/// @param payloadOf Produces the payload.
+/// @return The entry's `payload`.
+template <typename Action, typename PayloadOf>
+[[nodiscard]] std::string journaledPayload(PayloadOf const& payloadOf) {
+    if constexpr (!::morph::holdsSecret<Action>()) {
+        return payloadOf();
+    } else if constexpr (kProducesInProcessPayload<PayloadOf>) {
+        return ::morph::redactedJson(payloadOf.action());
+    } else {
+        return ::morph::redactedJson(ActionTraits<Action>::fromJson(payloadOf()));
+    }
+}
 
 /// @brief Records @p failure as @p Action's `Outcome::Failed` entry when the action is loggable and @p holder has a
 ///        log attached; otherwise does nothing, and never calls @p payloadOf.
@@ -649,8 +686,9 @@ void journalFailure([[maybe_unused]] IModelHolder& holder, [[maybe_unused]] cons
     if constexpr (actionLoggable<Action>() == Loggable::Yes) {
         if (holder.hasActionLog()) {
             recordActionFailure(holder, std::string{ModelTraits<Model>::typeId()},
-                                std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                actionPayloadSchema<Action>(), failure.what(), kProducesInProcessPayload<PayloadOf>);
+                                std::string{ActionTraits<Action>::typeId()}, journaledPayload<Action>(payloadOf),
+                                actionPayloadSchema<Action>(), failure.what(), kProducesInProcessPayload<PayloadOf>,
+                                kEntryRedacted<Action>);
         }
     }
 }
@@ -926,6 +964,8 @@ auto executeJournaled(IModelHolder& holder, Model& model, Action& action, Payloa
 
 /// @brief Records a committed action's `Outcome::Succeeded` entry, serialising @p result for it.
 ///
+/// The entry holds neither a secret of the action nor one of the result; the JSON returned holds the result's.
+///
 /// The model's mutation has committed when this runs, so a failure here is never reported as a rejection: a throw
 /// from `resultToJson` or from the append becomes `ActionRecordingError`, carrying the result JSON when serialising
 /// it succeeded. A throw from `resultToJson` leaves no entry, because a `Succeeded` entry carries the result.
@@ -952,10 +992,17 @@ std::string journalSuccess([[maybe_unused]] IModelHolder& holder, [[maybe_unused
                 if constexpr (!AlwaysSerialise) {
                     resultJson = ActionTraits<Action>::resultToJson(result);
                 }
+                std::string entryResult;
+                if constexpr (::morph::holdsSecret<Result>()) {
+                    entryResult = ::morph::redactedJson(result);
+                } else {
+                    entryResult = resultJson;
+                }
                 // entityKey/principal/timestampMs are filled in by recordIfAttached.
                 recordActionSuccess(holder, std::string{ModelTraits<Model>::typeId()},
-                                    std::string{ActionTraits<Action>::typeId()}, payloadOf(),
-                                    actionPayloadSchema<Action>(), resultJson, kProducesInProcessPayload<PayloadOf>);
+                                    std::string{ActionTraits<Action>::typeId()}, journaledPayload<Action>(payloadOf),
+                                    actionPayloadSchema<Action>(), std::move(entryResult),
+                                    kProducesInProcessPayload<PayloadOf>, kEntryRedacted<Action>);
             }
         }
     } catch (const std::exception& exc) {
@@ -996,6 +1043,22 @@ std::exception_ptr journalTaskOutcome(IModelHolder& holder, const std::exception
 struct ParseError : std::runtime_error {
     using std::runtime_error::runtime_error;
 };
+
+/// @brief The error of a failed read of a @p T. Its text quotes the JSON around the failure, except for a type that
+///        holds a `Secret`: the quoted text could hold the value, and the text reaches logs.
+/// @tparam T The type that was read.
+/// @param error What the read failed with.
+/// @param json  The JSON read.
+/// @return The error to throw.
+template <typename T>
+[[nodiscard]] ParseError parseError(glz::error_ctx const& error, std::string_view json) {
+    if constexpr (::morph::holdsSecret<T>()) {
+        return ParseError{glz::format_error(glz::error_ctx{.count = error.count, .ec = error.ec}) + " at byte " +
+                          std::to_string(error.count)};
+    } else {
+        return ParseError{glz::format_error(error, json)};
+    }
+}
 
 /// @brief Thrown when the framework refuses a request on its own terms: a model type or action that is not
 ///        registered, a control request without the type id it needs, or a request one of the framework's own
@@ -2396,7 +2459,7 @@ void actionSourceRegistrationRequired() {}
            protocol violation belongs here, where we know the bytes came off a wire. */                    \
         ::morph::math::WireClampScope const clampedRationals;                                              \
         if (auto const errCode = glz::read<kLenientRead>(action, jsonStr)) {                               \
-            throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
+            throw morph::model::detail::parseError<A>(errCode, jsonStr);                                   \
         }                                                                                                  \
         if (clampedRationals.clamped() != 0) {                                                             \
             throw morph::model::detail::ParseError{                                                        \
@@ -2419,7 +2482,7 @@ void actionSourceRegistrationRequired() {}
         /* null_terminated=false: see fromJson() above. */                                                 \
         static constexpr glz::opts kLenientRead{.null_terminated = false, .error_on_unknown_keys = false}; \
         if (auto const errCode = glz::read<kLenientRead>(result, jsonStr)) {                               \
-            throw morph::model::detail::ParseError{glz::format_error(errCode, jsonStr)};                   \
+            throw morph::model::detail::parseError<Result>(errCode, jsonStr);                              \
         }                                                                                                  \
         return result;                                                                                     \
     }

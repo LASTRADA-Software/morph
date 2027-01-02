@@ -194,14 +194,14 @@ SigningStatusView SigningModel::execute(const SetSigningPassword& action) {
     Lightweight::DataMapper mapper;
     auto existing = credentialOf(mapper, caller);
     if (existing.has_value()) {
-        requirePassword(mapper, "SetSigningPassword", *existing, action.current);
-        setPassword(*existing, action.next);
+        requirePassword(mapper, "SetSigningPassword", *existing, action.current.reveal());
+        setPassword(*existing, action.next.reveal());
         mapper.Update(*existing);
         return statusOf(caller);
     }
     db::SigningCredentialRecord row;
     row.principal = Lightweight::SqlAnsiString<64>{caller};
-    setPassword(row, action.next);
+    setPassword(row, action.next.reveal());
     // A concurrent first setting wins the unique index, and this one is refused rather than replacing it unchecked.
     try {
         mapper.Create(row);
@@ -240,7 +240,7 @@ SignatureView SigningModel::execute(const SignRecord& action) {
     if (!credential.has_value()) {
         throw Forbidden{"lims.sign.noPassword", {}, "SignRecord: the signer has set no signing password"};
     }
-    requirePassword(mapper, "SignRecord", *credential, action.password);
+    requirePassword(mapper, "SignRecord", *credential, action.password.reveal());
     db::SignatureRecord row;
     row.record = Lightweight::SqlAnsiString<64>{action.record};
     row.meaning = static_cast<int>(action.meaning);

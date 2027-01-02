@@ -73,6 +73,7 @@ follow-on entry that names its `causalParentId`.
 | `actionType` | `std::string` | String type-id of the action (`ActionTraits<A>::typeId()`). |
 | `payload` | `std::string` | JSON-encoded request: the body as the server received it on the dispatch path, `ActionTraits<A>::toJson` of the prepared action in process (see [registry.md](../core/registry.md), "One preparation, one journaling, for every path"). Always present, regardless of `outcome`. |
 | `inProcess` | `bool` | Whether the action was executed in process, from the caller's own object. Such an action passed no wire gate, so its quantities keep the precision the caller gave them; `replay()` decodes the entry without those gates too, and the rebuilt model gets the values the live one got. `false` for an action that came over the wire, and for a line without the key. |
+| `redacted` | `bool` | Whether the action's request or result can hold a `morph::Secret`. `payload` and `result` then show `[secret]` in place of each one, and `payload` is the decoded action written again, not the body as received; see [secret.md](../util/secret.md). `replay()` refuses a succeeded entry that says so. `false` for a line without the key. |
 | `schema` | `std::string` | Structural fingerprint of the payload's JSON shape at the moment `payload` was encoded (`morph::model::payloadFingerprint<A>()`). Stamped automatically at both execution sites. **Empty means unstamped** — written before this field existed, appended directly by application code, or produced by an action whose `ActionTraits` is hand-written. See [Payload schema fingerprint](#payload-schema-fingerprint). |
 | `result` | `std::string` | JSON-encoded result (`ActionTraits<A>::resultToJson`). Populated when `outcome == Outcome::Succeeded`; empty when `Failed`. |
 | `outcome` | `Outcome` | `Succeeded` or `Failed`. Defaults to `Succeeded` so a pre-existing on-disk entry (written before this field existed) decodes unchanged — an absent key is indistinguishable from an explicit `Succeeded`. Serialises as the string `"Succeeded"`/`"Failed"` via a `glz::meta<Outcome>` specialisation (the one exception to "`LogEntry` needs no `glz::meta`" below). |
@@ -515,6 +516,11 @@ fourth.
 gate in practice: the entries it replays were appended by the same process, so
 their fingerprints are this build's by construction. Undo is not a
 cross-version path.
+
+It throws `RedactedEntryError`, and the history stays as it was, when an entry
+that is to be replayed was recorded without its secret. The entry it takes back
+is not replayed, so an action with a secret can itself be undone when no
+earlier one has a secret.
 
 ### Migrations
 
@@ -1128,6 +1134,12 @@ Throws `std::runtime_error` if `modelTypeId` or any entry's action type is
 unregistered, and `SchemaMismatchError` if an entry's payload fingerprint
 disagrees with this build's (see below).
 
+**An entry recorded without its secret is refused.** `replay()` throws
+`RedactedEntryError`, naming the model and the action, when a `Succeeded` entry
+has `redacted` set, and it does so before it creates or dispatches anything.
+Run with the placeholder, the action would do something else than it did. A
+model with such an action is rebuilt from its own store.
+
 `primary` is the instance's own key. A model that declares `attachIdentity` is
 told it before the first entry is dispatched, as a live instance is; without it
 such a model would run its actions as an instance that has no key. The entries
@@ -1594,7 +1606,7 @@ All symbols live in `namespace morph::journal`.
 
 | Symbol | Kind | Signature / Notes |
 |---|---|---|
-| `LogEntry` | struct | Flat aggregate: `seq`, `modelType`, `entityKey`, `actionType`, `payload`, `schema` (payload fingerprint, empty when unstamped), `result`, `outcome`, `error`, `principal`, `timestampMs`, `idempotencyKey`, `v` (line-format version, default `kLogFormatVersion`), `inProcess` (executed from the caller's own object, `false` by default), `causalParentId` (identity of the triggering entry, empty by default), `originKind`/`originText` (server-set run origin, empty by default), `answers` (the answers to the action's questions, empty by default). Glaze-reflected (no `glz::meta` of its own; `outcome`'s type `Outcome` has one). |
+| `LogEntry` | struct | Flat aggregate: `seq`, `modelType`, `entityKey`, `actionType`, `payload`, `schema` (payload fingerprint, empty when unstamped), `result`, `outcome`, `error`, `principal`, `timestampMs`, `idempotencyKey`, `v` (line-format version, default `kLogFormatVersion`), `redacted` (a secret was left out), `inProcess` (executed from the caller's own object, `false` by default), `causalParentId` (identity of the triggering entry, empty by default), `originKind`/`originText` (server-set run origin, empty by default), `answers` (the answers to the action's questions, empty by default). Glaze-reflected (no `glz::meta` of its own; `outcome`'s type `Outcome` has one). |
 | `Outcome` | `enum class : std::uint8_t` | `Succeeded` (default) or `Failed`. Has a `glz::meta` specialisation so it (de)serialises as the string, not the underlying int. |
 | `kLogFormatVersion` | `inline constexpr std::uint32_t` | Current line-format version (`1`). Bumped only on a breaking change to `LogEntry`'s shape. See [Line-format version (`v`)](#line-format-version-v). |
 | `toJson` | free function | `std::string toJson(const LogEntry&)` — encodes as JSON with `detail::EscapingWriteOpts` (control-byte escaping). Throws `SerializationError`. |
@@ -1602,6 +1614,7 @@ All symbols live in `namespace morph::journal`.
 | `SerializationError` | struct | `: std::runtime_error`. Thrown by `toJson`/`fromJson`. |
 | `detail::throwOnGlazeError` | inline function | `void throwOnGlazeError(const glz::error_ctx&, std::string_view)` — shared error path for `toJson`/`fromJson`. |
 | `SchemaMismatchError` | struct | `: std::runtime_error`. Thrown by `replay()` on a payload-fingerprint mismatch with no migration, or on an unstamped entry under `UnstampedPayloadPolicy::Refuse`. Message names the `modelType/actionType` pair and both fingerprints. |
+| `RedactedEntryError` | struct | `: std::runtime_error`. Thrown by `replay()` for a `Succeeded` entry with `redacted` set. Message names the `modelType/actionType` pair. |
 | `UnstampedPayloadPolicy` | `enum class : std::uint8_t` | `Replay` (default) or `Refuse` — what `replay()` does with an entry carrying no fingerprint. |
 | `PayloadMigrationRegistry` | class | `(modelType, actionType, fromSchema) -> std::function<std::string(std::string_view)>`. `add`/`find`/`clear`/`size`. Not thread-safe; populate at start-up. |
 | `defaultPayloadMigrations` | free function | `[[nodiscard]] PayloadMigrationRegistry& defaultPayloadMigrations()` — the process-level registry `replay()` uses by default. |

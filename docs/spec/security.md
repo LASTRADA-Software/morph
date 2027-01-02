@@ -731,6 +731,23 @@ The rule is enforced in one place, `RemoteServer::failureReply`, for every catch
 [backend.md, "What an `err` reply's text holds"](core/backend.md#what-an-err-replys-text-holds). An `ActionRefusal`
 is how an application tells a user why an action was refused ([ui/refusals.md](ui/refusals.md)); an exception is not.
 
+## Passwords and tokens in an action
+
+An action's journal entry holds its whole request and result, so a password in
+a plain member is written to the log's storage. Declare such a member
+`morph::Secret<T>` ([util/secret.md](util/secret.md)): the handler and the
+client get the value, and the journal entry, a stored job and a parse error do
+not.
+
+`Secret` protects what morph writes about the action. It does not encrypt the
+value on the wire, which is TLS's work, and it does not reach three places:
+
+- An **envelope** that does not decode names no action, so the server logs the
+  first 256 bytes of it as they came ([core/backend.md](core/backend.md)).
+- The **text of an exception** the application throws is journaled and logged as
+  it is. A handler must not put the value in it.
+- **Entries written before** the member became a `Secret` keep the value.
+
 ## The default is fail-open — change it in production
 
 `RemoteServer`'s ordinary constructor defaults to `allowAllAuthorizer()`, and the

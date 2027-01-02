@@ -209,7 +209,7 @@ TEST_CASE("jobs: a registration that cannot run is refused by the compiler", "[j
     CHECK(refused != "compiled");
     CHECK_FALSE(refused.empty());
 #else
-    CHECK(refused == "shape instance repeat times lane ");
+    CHECK(refused == "shape instance repeat times lane secret ");
 #endif
 }
 

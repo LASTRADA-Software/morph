@@ -102,6 +102,12 @@ void printRow(std::string const& scenario, std::size_t rows, Spread const& sprea
     morph::bench::Case{"table", scenario}.param("rows", rows).time("wall", spread.samples);
 }
 
+// Writes the samples a case prints in a table of its own shape. `rows` is the size of the table it ran over.
+void recordTime(std::string const& scenario, std::size_t rows, Spread const& spread,
+                std::string const& metric = "wall", std::string const& unit = "ms") {
+    morph::bench::Case{"table", scenario}.param("rows", rows).time(metric, spread.samples, unit);
+}
+
 // Times `body` over `runs` fresh engines on `source`; the engine computes in
 // the calling thread (no owner), so the time is the work itself.
 // NOLINTBEGIN(bugprone-easily-swappable-parameters) -- setup, then the body that is timed
@@ -328,6 +334,10 @@ TEST_CASE("table benchmark: owner blocking with and without a worker", "[.benchm
             std::println("| {} | {} | {:.2f} | {:.2f} | {:.2f} |", withWorker ? "worker" : "owner steps (8 ms budget)",
                          size, spread.median, *std::ranges::max_element(worst), spreadOf(latency).median);
             static_cast<void>(std::fflush(stdout));
+            morph::bench::Case bench{"table", "owner blocking: sort on three keys, then a text filter"};
+            bench.param("rows", size).param("execution", withWorker ? "worker" : "owner steps");
+            bench.time("worst owner step", worst);
+            bench.time("request to result", latency);
         }
     }
 }
@@ -406,6 +416,7 @@ TEST_CASE("table benchmark: rows of ten small cells per envelope", "[.benchmark]
         "|\n|---:|---:|\n| {:.1f} | {} |",
         morph::wire::kMaxEnvelopeBytes, perRow, fit);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case{"table", "rows of ten small cells per envelope"}.size("bytes per row", perRow);
 }
 
 // ── Step 0 baselines over the wide-table fixture ────────────────────────────
@@ -432,6 +443,7 @@ double millisSince(Clock::time_point began) {
 void printBytes(std::string const& what, std::size_t rows, std::size_t bytes) {
     std::println("| {} | {} | {} | {:.1f} |", what, rows, bytes, static_cast<double>(bytes) / (1024.0 * 1024.0));
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case{"table", what}.param("rows", rows).size("bytes", static_cast<double>(bytes));
 }
 #endif
 
@@ -572,6 +584,8 @@ TEST_CASE("table baseline: B1 client mode with no worker", "[.benchmark][baselin
         std::println("| {} | {:.2f} | {:.2f}-{:.2f} | {:.2f} | {:.2f}-{:.2f} |", rows, l.median, l.p10, l.p90,
                      w.median, w.p10, w.p90);
         static_cast<void>(std::fflush(stdout));
+        recordTime("B1: client mode, an owner and no worker", static_cast<std::size_t>(rows), l, "request to result");
+        recordTime("B1: client mode, an owner and no worker", static_cast<std::size_t>(rows), w, "worst owner step");
     }
 }
 
@@ -638,6 +652,9 @@ TEST_CASE("table baseline: W7 as a typed page", "[.benchmark][baseline]") {
         "|\n|---:|---:|---:|\n| {} | {:.2f} | {:.2f}-{:.2f} |",
         bytes, spread.median, spread.p10, spread.p90);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case bench{"table", "W7: 200 x 300 as typed row objects, encode"};
+    bench.size("bytes", static_cast<double>(bytes));
+    bench.time("wall", spread.samples);
 }
 
 // ── Wire: the generic page and the description ──────────────────────────────
@@ -759,6 +776,10 @@ Spread timed(int runs, std::function<void()> const& body) {
 void printWire(std::string const& id, std::string const& what, std::size_t bytes, Spread const& spread) {
     std::println("| {} | {} | {} | {:.3f} | {:.3f}-{:.3f} |", id, what, bytes, spread.median, spread.p10, spread.p90);
     static_cast<void>(std::fflush(stdout));
+    // A row that gives a size alone has no samples, and `time` then writes nothing.
+    morph::bench::Case bench{"table", id + ": " + what};
+    bench.size("bytes", static_cast<double>(bytes));
+    bench.time("wall", spread.samples);
 }
 
 template <typename T>
@@ -991,6 +1012,9 @@ TEST_CASE("table benchmark: S4 levelsNeeded", "[.benchmark][table][unloaded]") {
         "us |\n|---|---:|---:|\n| S4: one call | {:.2f} | {:.2f}-{:.2f} |",
         spread.median, spread.p10, spread.p90);
     static_cast<void>(std::fflush(stdout));
+    morph::bench::Case{"table", "S4: levelsNeeded, 8 sort keys, 32 filtered columns"}
+        .param("columns", 300)
+        .time("wall per call", spread.samples, "us");
 }
 
 TEST_CASE("table benchmark: S5 S6 arrivals", "[.benchmark][table][unloaded]") {
@@ -1122,6 +1146,7 @@ TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels][
     auto const print = [](char const* id, char const* scenario, Spread const& spread) {
         std::println("| {} | {} | {:.3f} | {:.3f}-{:.3f} |", id, scenario, spread.median, spread.p10, spread.p90);
         static_cast<void>(std::fflush(stdout));
+        recordTime(std::string{id} + ": " + scenario, 100'000, spread);
     };
 
     auto const bytesBefore = bench::processBytes();
@@ -1151,6 +1176,10 @@ TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels][
     std::println("| L2 | counted bytes per row at twenty columns | {} | |", cache->stats().bytes / 100'000);
     std::println("| L2 | counted bytes for 100,000 rows | {} | |", cache->stats().bytes);
     std::println("| L2 | process bytes for 100,000 rows | {} | |", bytesAfter - std::min(bytesAfter, bytesBefore));
+    // The counted bytes alone: the process's own depend on what the cases before this one left in the allocator.
+    morph::bench::Case{"table", "L2: a level of twenty columns held"}
+        .param("rows", 100'000)
+        .size("counted bytes", static_cast<double>(cache->stats().bytes));
 
     // L3: invalidation and the observer call, alone and while a reader holds a snapshot for 40 ms.
     auto const invalidation = rowKeys(1, 1'001);
@@ -1219,8 +1248,11 @@ TEST_CASE("table benchmark: L1 L2 L3 L6 the level cache", "[.benchmark][levels][
         tabletest::drain(loads);
     }
     print("L6", "loader return to announce, batch of 64 at 100,000 rows", spreadOf(storeToAnnounce));
-    std::println("| L6 | shards copied for {} keys stored | {} | |", kRuns * 64,
-                 morph::table::detail::LevelCacheAccess::shardCopies(timedCache) - copiesBefore);
+    auto const copies = morph::table::detail::LevelCacheAccess::shardCopies(timedCache) - copiesBefore;
+    std::println("| L6 | shards copied for {} keys stored | {} | |", kRuns * 64, copies);
+    morph::bench::Case{"table", "L6: loader return to announce, batch of 64 at 100,000 rows"}
+        .param("rows", 100'000)
+        .count("shards copied", static_cast<double>(copies));
 }
 
 // ── The view cache (S7, S9) ─────────────────────────────────────────────────
@@ -1256,6 +1288,7 @@ TEST_CASE("table benchmark: S7 S9 the view cache", "[.benchmark][views]") {
         auto const ms = std::chrono::duration<double, std::milli>(Clock::now() - began).count();
         if (request == 0) {
             std::println("| S7 | request 1, which sorts | {:.3f} |", ms);
+            recordTime("S7: view cache, request 1, which sorts", 100'000, spreadOf({ms}));
         } else {
             later.push_back(ms);
         }
@@ -1264,6 +1297,10 @@ TEST_CASE("table benchmark: S7 S9 the view cache", "[.benchmark][views]") {
     std::println("| S7 | requests 2 to 10, median (p10-p90) | {:.3f} ({:.3f}-{:.3f}) |", spread.median, spread.p10,
                  spread.p90);
     std::println("| S7 | views computed for ten requests | {} |", views.stats().computations);
+    recordTime("S7: view cache, requests 2 to 10", 100'000, spread);
+    morph::bench::Case{"table", "S7: view cache, ten requests"}
+        .param("rows", 100'000)
+        .count("views computed", static_cast<double>(views.stats().computations));
     auto keyed = query;
     keyed.page = PageRequest{};
     keyed.keys.emplace();
@@ -1278,8 +1315,13 @@ TEST_CASE("table benchmark: S7 S9 the view cache", "[.benchmark][views]") {
         REQUIRE(page.has_value());
         REQUIRE(page->keys.size() == 20);
         std::println("| S9 | keyed query of 20 keys, {} | {:.3f} |", run == 0 ? "first" : "next", ms);
+        recordTime(std::string{"S9: keyed query of 20 keys, "} + (run == 0 ? "first" : "next"), 100'000,
+                   spreadOf({ms}));
     }
     std::println("| S9 | views computed after both keyed queries | {} |", views.stats().computations);
+    morph::bench::Case{"table", "S9: view cache, ten requests and two keyed queries"}
+        .param("rows", 100'000)
+        .count("views computed", static_cast<double>(views.stats().computations));
     static_cast<void>(std::fflush(stdout));
 }
 
@@ -1370,6 +1412,7 @@ TEST_CASE("table benchmark: K1 K2 K3 the window", "[.benchmark][window]") {
     auto spread = spreadOf(accepts);
     std::println("| K1 | accept of a 200 x 300 page | {:.3f} ({:.3f}-{:.3f}) |", spread.median, spread.p10,
                  spread.p90);
+    recordTime("K1: window, accept of a 200 x 300 page", 100'000, spread);
 
     auto const narrow = windowColumns(1);
     PageWindow<GenericRow> held{200, 8};
@@ -1395,6 +1438,7 @@ TEST_CASE("table benchmark: K1 K2 K3 the window", "[.benchmark][window]") {
     spread = spreadOf(refreshes);
     std::println("| K2 | refresh of 900 keys over 1,600 held rows in eight runs | {:.3f} ({:.3f}-{:.3f}) |",
                  spread.median, spread.p10, spread.p90);
+    recordTime("K2: window, refresh of 900 keys over 1,600 held rows in eight runs", 100'000, spread);
 
     std::vector<double> patches;
     for (int run = 0; run < 31; ++run) {
@@ -1423,6 +1467,7 @@ TEST_CASE("table benchmark: K1 K2 K3 the window", "[.benchmark][window]") {
     spread = spreadOf(patches);
     std::println("| K3 | patch of 200 rows and seven probes | {:.3f} ({:.3f}-{:.3f}) |", spread.median, spread.p10,
                  spread.p90);
+    recordTime("K3: window, patch of 200 rows and seven probes", 100'000, spread);
     static_cast<void>(std::fflush(stdout));
 }
 
@@ -1496,6 +1541,11 @@ TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server"
         "{} order wants fitted |",
         c1, after.computations - before.computations, after.waits - before.waits,
         morph::table::detail::LevelCacheAccess::fits(*cache) - fitsBefore);
+    // How many requests waited, and how many order wants were fitted, depend on how the pool's threads interleave.
+    morph::bench::Case c1Bench{"table", "C1: fifty concurrent refetches after an arrival"};
+    c1Bench.param("rows", 100'000);
+    c1Bench.time("send to last reply", {c1});
+    c1Bench.count("views computed", static_cast<double>(after.computations - before.computations));
     // C2: distinct sorts, one after another.
     auto const c2Began = Clock::now();
     for (int column = 1; column <= 20; ++column) {
@@ -1505,6 +1555,9 @@ TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server"
     }
     auto const seconds = std::chrono::duration<double>(Clock::now() - c2Began).count();
     std::println("| C2 | views computed per second, twenty sorts one after another | {:.2f} |", 20.0 / seconds);
+    morph::bench::Case{"table", "C2: twenty distinct sorts one after another"}
+        .param("rows", 100'000)
+        .rate("views computed per second", {20.0 / seconds}, "views/s");
     // C3: fifty sorts in all against the bound: about twenty base-column views, so fewer evictions than ten would
     // give.
     for (int column = 21; column <= 50; ++column) {
@@ -1516,6 +1569,10 @@ TEST_CASE("table benchmark: C1 C2 C3 many requests through an in-process server"
     std::println("| C3 | after fifty sorts | {} bytes held of a {} bound, {} evictions |", stats.bytes, kBound,
                  stats.evictions);
     CHECK(stats.bytes <= kBound);
+    morph::bench::Case c3Bench{"table", "C3: fifty distinct sorts against a bounded view cache"};
+    c3Bench.param("rows", 100'000).param("bound", kBound);
+    c3Bench.size("bytes held", static_cast<double>(stats.bytes));
+    c3Bench.count("evictions", static_cast<double>(stats.evictions));
     std::println("| C1 | the server strand's longest task | not measured in process |");
     static_cast<void>(std::fflush(stdout));
 }
@@ -1529,6 +1586,7 @@ TEST_CASE("table benchmark: C1 where a request's time goes", "[.benchmark][views
         auto const spread = spreadOf(std::move(samples));
         std::println("| {} | {:.3f} | {:.3f}-{:.3f} |", part, spread.median, spread.p10, spread.p90);
         static_cast<void>(std::fflush(stdout));
+        recordTime(std::string{"C1 parts: "} + part, 100'000, spread);
     };
     auto const time = [](std::function<void()> const& body) {
         auto const began = Clock::now();

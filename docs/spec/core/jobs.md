@@ -251,6 +251,9 @@ cursor types differ. A member `resume` that is no `std::optional` is the action'
 
 A step on a shared instance goes through its action gate, behind the actions already queued there.
 
+**An action that can hold a `morph::Secret` is refused at compile time.** A job stores its action until it has run,
+so the value would stand in the store ([secret.md](../util/secret.md)).
+
 ## Repeating a step
 
 A step commits in the application's store, and the runner then saves the job's row. They are two writes. When the

@@ -1859,9 +1859,8 @@ person can neither sign nor change the password until a supervisor resets it. A 
 `lims.sign.wrongPassword` and the attempts left; the screen sends the password and shows that refusal, and never
 judges a password itself. A signature is a row in `org_signatures`, never updated or removed.
 
-`SignRecord` and `SetSigningPassword` are registered `Loggable::No`, because a journal entry holds the whole action,
-password included, and morph has no way to journal an action with one member left out. Their record is the model's
-own tables instead. The review screen does not ask for a signature yet.
+The password members of `SignRecord` and `SetSigningPassword` are `morph::Secret`, so their journal entries show
+`[secret]` where the password was, and neither action is queued offline or offered as a chat tool. The review screen does not ask for a signature yet.
 
 ## Findings raised by this rung
 

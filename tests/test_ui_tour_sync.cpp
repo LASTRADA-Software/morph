@@ -50,10 +50,12 @@ struct ToursServer {
     }
     morph::model::detail::ActionDispatcher dispatcher;
     morph::model::detail::ModelRegistryFactory registry;
-    morph::exec::ThreadPoolExecutor pool{2};
     std::shared_ptr<uiservice::RuleAuthorizer> authorizer = std::make_shared<uiservice::RuleAuthorizer>();
     std::shared_ptr<ui::ServedBundle const> bundle = served();
     std::shared_ptr<ui::TourRegistry> tours = std::make_shared<ui::TourRegistry>([this] { return bundle; });
+    // After what its tasks read: a list still running when a case ends reads the registry and the bundle, and the pool
+    // joins its threads before they go.
+    morph::exec::ThreadPoolExecutor pool{2};
     std::shared_ptr<morph::backend::RemoteServer> server;
 };
 
@@ -199,6 +201,7 @@ TEST_CASE("tour sync: a reconnect and a resync list again", "[ui][tours][runtime
     ToursServer const server;
     ToursClient client{*server.server, "ann"};
     REQUIRE(client.list());
+    client.barrier();  // the list the new watch asks for, which would otherwise count as the reconnect's
     REQUIRE(server.tours->add(resultsTour("away")).has_value());
     int const before = client.listings;
     client.sync.reconnected();

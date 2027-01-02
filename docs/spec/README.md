@@ -222,7 +222,9 @@ window a client runs in
 [`util/datetime.md`](util/datetime.md) ·
 [`util/tagged.md`](util/tagged.md) — the newtype wrapper that stops two
 unrelated protocol scalars sharing one underlying type from being
-interchangeable
+interchangeable ·
+[`util/secret.md`](util/secret.md) — a value a handler reads and the journal
+never stores
 
 **JSON text**
 [`util/json_write.md`](util/json_write.md) — the one escaping writer every
