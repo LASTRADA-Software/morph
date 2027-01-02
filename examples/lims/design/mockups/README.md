@@ -10,7 +10,7 @@ one row per layout, an expanded window (1215 × n px, desktop) beside a compact 
 for the states that matter. The `support.js` the format references is not needed to view a file; open it in a
 browser. The lab screens (14–18) put the designs 05, 02/10, 08, 09 with the e-signature, and 04 of
 [`stub/`](stub) into the shell, keyed by sample rather than worksheet, since lims has no worksheets. `stub/` holds the
-mockups of the screens that run on sample data (`screens/stub/`).
+mockups those five and the instrument, stability, plate and overview screens (`screens/lab/`) were drawn from.
 
 ## Scenario
 

@@ -36,6 +36,44 @@ Scope siteScopeOfSample(SampleId sample) {
     return samples.empty() ? Scope{SiteId{}} : Scope{SiteId::fromOptional(samples.front().siteId.Value())};
 }
 
+Scope siteScopeOfInstrument(InstrumentId instrument) {
+    if (!instrument.hasValue()) {
+        return Scope{SiteId{}};
+    }
+    Lightweight::DataMapper mapper;
+    auto const row = mapper.Query<db::InstrumentRecord>()
+                         .Where(::Lightweight::FieldNameOf<&db::InstrumentRecord::id>, "=", *instrument)
+                         .First();
+    return Scope{row.has_value() ? SiteId{row->siteId.Value()} : SiteId{}};
+}
+
+Scope siteScopeOfPlate(PlateId plate) {
+    if (!plate.hasValue()) {
+        return Scope{SiteId{}};
+    }
+    Lightweight::DataMapper mapper;
+    auto const row =
+        mapper.Query<db::PlateRecord>().Where(::Lightweight::FieldNameOf<&db::PlateRecord::id>, "=", *plate).First();
+    return Scope{row.has_value() ? SiteId{row->siteId.Value()} : SiteId{}};
+}
+
+Scope siteScopeOfPull(StabilityPullId pull) {
+    if (!pull.hasValue()) {
+        return Scope{SiteId{}};
+    }
+    Lightweight::DataMapper mapper;
+    auto const row = mapper.Query<db::StabilityPullRecord>()
+                         .Where(::Lightweight::FieldNameOf<&db::StabilityPullRecord::id>, "=", *pull)
+                         .First();
+    if (!row.has_value()) {
+        return Scope{SiteId{}};
+    }
+    auto const study = mapper.Query<db::StabilityStudyRecord>()
+                           .Where(::Lightweight::FieldNameOf<&db::StabilityStudyRecord::id>, "=", row->studyId.Value())
+                           .First();
+    return Scope{study.has_value() ? SiteId{study->siteId.Value()} : SiteId{}};
+}
+
 Scope Authorization<ResolveConflict>::scopeOf(ResolveConflict const& action) {
     if (!action.conflictId.hasValue()) {
         return Scope{SiteId{}};

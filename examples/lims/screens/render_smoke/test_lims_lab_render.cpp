@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 //
-// The stub and lab screens' render smoke: each opened in the Qt Quick renderer, offscreen, through the generic
+// The lab screens' render smoke: each opened in the Qt Quick renderer, offscreen, through the generic
 // client's source and shell, once at each width class. The testkit's smoke mounts each screen once at the window's
 // default size; this one resizes the window before each mount, so the backend reports `compact` or `expanded` and the
 // shell hands that class to the screen, as a user resizing the window would. It fails when a mount saw another class,
@@ -12,14 +12,12 @@
 #include <QQuickWindow>
 #include <QString>
 #include <QtGlobal>
-#include <algorithm>
 #include <array>
 #include <catch2/catch_test_macros.hpp>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
 #include <expected>
-#include <iterator>
 #include <memory>
 #include <morph/client/shell.hpp>
 #include <morph/client/source.hpp>
@@ -34,7 +32,6 @@
 
 #include "lab_screens.hpp"
 #include "lims_screens.hpp"
-#include "stub/stub_screens.hpp"
 
 namespace {
 
@@ -104,9 +101,7 @@ public:
             _context->quit(1);
             return;
         }
-        std::vector<std::string_view> screens = lims::screens::stubScreenIds();
-        std::ranges::copy(lims::screens::labScreenIds(), std::back_inserter(screens));
-        for (std::string_view const screenId : screens) {
+        for (std::string_view const screenId : lims::screens::labScreenIds()) {
             std::string const screen{screenId};
             for (auto const& [width, units] : kWidths) {
                 _mounts.push_back(Mount{.screen = screen, .width = std::string{width}, .units = units});
@@ -202,7 +197,7 @@ WidthReport runWidthSmoke(morph::client::Source& source) {
     QtMessageHandler const previous = qInstallMessageHandler(&detail::recordQtMessage);
     ShownWindow shown;
     morph::qt_quick::FrontendConfig config;
-    config.title = "lims stub screens render smoke";
+    config.title = "lims lab screens render smoke";
     config.onEngine = [&shown](QQmlEngine& engine, QQuickWindow& window) {
         shown.window = &window;
         shown.engine = &engine;
@@ -232,8 +227,8 @@ WidthReport runWidthSmoke(morph::client::Source& source) {
 
 }  // namespace
 
-TEST_CASE("lims stub and lab screens render smoke: each at both width classes, offscreen",
-          "[lims-screens][stub][render-smoke]") {
+TEST_CASE("lims lab screens render smoke: each at both width classes, offscreen",
+          "[lims-screens][lab][render-smoke]") {
     morph::ladder::testkit::DbFixture const fixture;
     morph::client::LocalSource source{
         morph::client::LocalApp{.name = "lims", .bundle = &lims::screens::bundle, .setUp = {}},

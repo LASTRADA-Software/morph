@@ -82,6 +82,95 @@ struct OpenedSample {
     return ui::banner({.tone = ui::AnyHandle{"err"}, .text = error}).visible(ui::engaged(error)).testId("failure");
 }
 
+/// @brief Why a query's or mutation's last run failed: a refusal worded from the catalogue, any other failure in the
+///        error's own words.
+/// @param handle The query or mutation.
+/// @return The text, `null` while it has not failed.
+template <typename Handle>
+[[nodiscard]] ui::AnyHandle failureOf(Handle const& handle) {
+    return ui::cond(ui::engaged(handle.refusal()), ui::AnyHandle{ui::refusalText(handle.refusal())},
+                    ui::AnyHandle{handle.error()});
+}
+
+/// @brief The date and time of @p instant, as the screens show one.
+/// @param instant The instant.
+/// @return The text, in the session's locale.
+[[nodiscard]] inline ui::Handle<std::string> moment(ui::AnyHandle const& instant) {
+    return ui::call<std::string>("dateTime", {instant});
+}
+
+/// @brief A muted line of text.
+/// @param text The text.
+/// @return The node.
+[[nodiscard]] inline ui::Node muted(ui::AnyHandle const& text) { return ui::text({.text = text, .role = "muted"}); }
+
+/// @brief A required text field with its caption above it, writing what is typed to @p value.
+/// @param value  The state the field edits.
+/// @param label  The caption.
+/// @param testId The field's test id.
+/// @return The field.
+[[nodiscard]] inline ui::Node textField(ui::Handle<std::string> const& value, ui::AnyHandle const& label,
+                                        std::string const& testId) {
+    return ui::textInput({.value = value, .label = label, .onChange = ui::set(value, ui::event())})
+        .with("showLabel", ui::AnyHandle{true})
+        .required(true)
+        .testId(testId);
+}
+
+/// @brief A required date field, or a date and time field, with its caption above it, writing the instant to @p value.
+/// @param value  The state the field edits, `null` while empty.
+/// @param label  The caption.
+/// @param testId The field's test id.
+/// @param mode   `date` or `dateTime`.
+/// @return The field.
+[[nodiscard]] inline ui::Node dateField(ui::AnyHandle const& value, ui::AnyHandle const& label,
+                                        std::string const& testId, std::string const& mode) {
+    return ui::dateTimeInput({.value = value, .label = label, .mode = mode, .onChange = ui::set(value, ui::event())})
+        .with("showLabel", ui::AnyHandle{true})
+        .required(true)
+        .testId(testId);
+}
+
+/// @brief A required choice among rows, with its caption above it, writing the chosen row's id to @p value.
+/// @param rows   The rows, each with an `id` and a `name`.
+/// @param value  The state the field edits, `null` while nothing is chosen.
+/// @param label  The caption.
+/// @param testId The field's test id.
+/// @return The field.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- the rows, the state and the caption of one field
+[[nodiscard]] inline ui::Node choiceField(ui::AnyHandle const& rows, ui::AnyHandle const& value,
+                                          ui::AnyHandle const& label, std::string const& testId) {
+    auto const options = ui::map(rows, "item", [](ui::AnyHandle const& item) {
+        return ui::obj({{"key", item.at("id")}, {"label", item.at("name")}});
+    });
+    return ui::select({.options = options, .selected = value, .label = label, .onChoose = ui::set(value, ui::event())})
+        .with("showLabel", ui::AnyHandle{true})
+        .required(true)
+        .testId(testId);
+}
+
+/// @brief The row of @p rows whose `id` is @p wanted, or `null`.
+/// @param rows   The rows.
+/// @param wanted The id.
+/// @return The row.
+[[nodiscard]] inline ui::AnyHandle rowOf(ui::AnyHandle const& rows, ui::AnyHandle const& wanted) {
+    return ui::call("first", {ui::filter(rows, "item", [&wanted](ui::AnyHandle const& item) -> ui::AnyHandle {
+                        return ui::eq(item.at("id"), wanted);
+                    })});
+}
+
+/// @brief A screen of a list beside what was chosen from it: side by side on a wide window, one above the other on a
+///        phone.
+/// @param screen The screen.
+/// @param list   The list.
+/// @param detail What was chosen.
+/// @return The switch between the two layouts.
+[[nodiscard]] inline ui::Node listAndDetail(ui::Scope& screen, ui::Node const& list, ui::Node const& detail) {
+    return ui::byWidth(kit::width(screen), {ui::column({list, detail}, {.gap = 2})},
+                       {ui::row({list.sizing(ui::percent(35)), detail.sizing(ui::stretch())},
+                                {.gap = 2, .align = morph::ui::Align::Start})});
+}
+
 /// @brief A text cell showing one member of its row.
 /// @param member The member's wire name.
 /// @return The cell.

@@ -21,6 +21,12 @@ LIMS_DEFINE_STRONG_ID(AnalysisVersionId);
 LIMS_DEFINE_STRONG_ID(WorksheetId);
 LIMS_DEFINE_STRONG_ID(VerificationId);
 LIMS_DEFINE_STRONG_ID(ConflictId);
+LIMS_DEFINE_STRONG_ID(InstrumentId);
+LIMS_DEFINE_STRONG_ID(InstrumentEventId);
+LIMS_DEFINE_STRONG_ID(InstrumentBookingId);
+LIMS_DEFINE_STRONG_ID(PlateId);
+LIMS_DEFINE_STRONG_ID(StabilityStudyId);
+LIMS_DEFINE_STRONG_ID(StabilityPullId);
 
 /// @brief A sample's position in the lab workflow.
 ///
@@ -72,11 +78,23 @@ LIMS_DEFINE_STRONG_ID_WIRE(AnalysisVersionId);
 LIMS_DEFINE_STRONG_ID_WIRE(WorksheetId);
 LIMS_DEFINE_STRONG_ID_WIRE(VerificationId);
 LIMS_DEFINE_STRONG_ID_WIRE(ConflictId);
+LIMS_DEFINE_STRONG_ID_WIRE(InstrumentId);
+LIMS_DEFINE_STRONG_ID_WIRE(InstrumentEventId);
+LIMS_DEFINE_STRONG_ID_WIRE(InstrumentBookingId);
+LIMS_DEFINE_STRONG_ID_WIRE(PlateId);
+LIMS_DEFINE_STRONG_ID_WIRE(StabilityStudyId);
+LIMS_DEFINE_STRONG_ID_WIRE(StabilityPullId);
 
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(AnalysisVersionId, "lims.analysisVersionId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(WorksheetId, "lims.worksheetId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(VerificationId, "lims.verificationId");
 LIMS_DEFINE_STRONG_ID_SHAPE_TAG(ConflictId, "lims.conflictId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(InstrumentId, "lims.instrumentId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(InstrumentEventId, "lims.instrumentEventId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(InstrumentBookingId, "lims.instrumentBookingId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(PlateId, "lims.plateId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(StabilityStudyId, "lims.stabilityStudyId");
+LIMS_DEFINE_STRONG_ID_SHAPE_TAG(StabilityPullId, "lims.stabilityPullId");
 
 /// @brief Unit metadata and the exact conversion graph for `LimsUnit`.
 ///

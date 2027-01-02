@@ -2,11 +2,14 @@
 #pragma once
 
 #include <cstdint>
+#include <morph/client/source.hpp>
 #include <morph/ui/view.hpp>
+#include <morph/util/datetime.hpp>
 #include <morph/util/rational.hpp>
 #include <string>
 #include <string_view>
 #include <testkit/screen_harness.hpp>
+#include <utility>
 
 #include "lims/lab/dto/analysis_dto.hpp"
 #include "lims/lab/dto/sample_dto.hpp"
@@ -129,6 +132,50 @@ struct SeededSample {
         harness.click(testId);
     }
     return enabled;
+}
+
+/// @brief Mounts a lab screen in local mode, over the test's database.
+/// @param screenId The screen.
+/// @param user Who is signed in.
+/// @param params The screen's params.
+/// @param width The width class the window reports: `compact`, `medium` or `expanded`.
+/// @return The harness.
+[[nodiscard]] inline morph::examples::testing::ScreenHarness labScreen(std::string_view screenId,
+                                                                       std::string user = "tech",
+                                                                       morph::ui::ParamMap params = {},
+                                                                       std::string width = "expanded") {
+    return morph::examples::testing::ScreenHarness{limsApp(),
+                                                   std::string{screenId},
+                                                   morph::examples::testing::RigMode::Local,
+                                                   std::move(params),
+                                                   morph::client::LocalSetup{.db = {}, .user = std::move(user)},
+                                                   std::move(width)};
+}
+
+/// @brief Waits for the select with @p testId to offer the option keyed @p key, then chooses it.
+/// @param harness The harness the screen is mounted in.
+/// @param testId The select's test id.
+/// @param key The option's key, such as a record's id.
+/// @return Whether the option was offered and chosen.
+[[nodiscard]] inline bool chooseId(morph::examples::testing::ScreenHarness& harness, std::string_view testId,
+                                   std::int64_t key) {
+    bool const offered = harness.waitFor([&harness, testId, key] {
+        return prop(harness, "Select", testId, "options").contains(std::to_string(key) + ":");
+    });
+    if (offered) {
+        harness.backend().choose(harness.find("Select", testId).value(), morph::ui::Key{key});
+    }
+    return offered;
+}
+
+/// @brief Enters @p value in the date field with @p testId.
+/// @param harness The harness the screen is mounted in.
+/// @param testId The field's test id.
+/// @param value The instant.
+/// @throws std::bad_optional_access when no such field is mounted.
+inline void enterDate(morph::examples::testing::ScreenHarness& harness, std::string_view testId,
+                      morph::time::Timestamp value) {
+    harness.backend().setDateTime(harness.find("DateTimeInput", testId).value(), value);
 }
 
 }  // namespace lims::screens::test

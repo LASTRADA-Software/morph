@@ -10,6 +10,8 @@
 
 #include "lims/billing/core/types.hpp"
 #include "lims/lab/core/types.hpp"
+#include "lims/lab/dto/instrument_dto.hpp"
+#include "lims/lab/dto/stability_dto.hpp"
 #include "lims/ledger/core/types.hpp"
 #include "lims/org/dto/role_dto.hpp"
 
@@ -102,6 +104,41 @@ template <>
 struct StatusName<SampleState> {
     /// @brief The name.
     static constexpr std::string_view value = "SampleState";
+};
+
+/// @brief The catalogue name of `InstrumentState`.
+template <>
+struct StatusName<InstrumentState> {
+    /// @brief The name.
+    static constexpr std::string_view value = "InstrumentState";
+};
+
+/// @brief The catalogue name of `CalibrationState`.
+template <>
+struct StatusName<CalibrationState> {
+    /// @brief The name.
+    static constexpr std::string_view value = "CalibrationState";
+};
+
+/// @brief The catalogue name of `InstrumentEventKind`.
+template <>
+struct StatusName<InstrumentEventKind> {
+    /// @brief The name.
+    static constexpr std::string_view value = "InstrumentEventKind";
+};
+
+/// @brief The catalogue name of `StorageCondition`.
+template <>
+struct StatusName<StorageCondition> {
+    /// @brief The name.
+    static constexpr std::string_view value = "StorageCondition";
+};
+
+/// @brief The catalogue name of `StabilityTestTiming`.
+template <>
+struct StatusName<StabilityTestTiming> {
+    /// @brief The name.
+    static constexpr std::string_view value = "StabilityTestTiming";
 };
 
 /// @brief The catalogue name of `AccountType`.

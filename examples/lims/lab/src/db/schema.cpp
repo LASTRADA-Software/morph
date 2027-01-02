@@ -49,6 +49,16 @@ constexpr auto limsSamplesRef() {
 constexpr auto limsResultsRef() {
     return SqlForeignKeyReferenceDefinition{.tableName = "lims_results", .columnName = "id"};
 }
+constexpr auto limsInstrumentsRef() {
+    return SqlForeignKeyReferenceDefinition{.tableName = "lims_instruments", .columnName = "id"};
+}
+constexpr auto limsPlatesRef() {
+    return SqlForeignKeyReferenceDefinition{.tableName = "lims_plates", .columnName = "id"};
+}
+constexpr auto limsStabilityStudiesRef() {
+    return SqlForeignKeyReferenceDefinition{.tableName = "lims_stability_studies", .columnName = "id"};
+}
+constexpr auto orgSitesRef() { return SqlForeignKeyReferenceDefinition{.tableName = "org_sites", .columnName = "id"}; }
 }  // namespace
 
 LIGHTWEIGHT_SQL_MIGRATION(20260823000001, "Create lims_clients table") {
@@ -218,5 +228,78 @@ LIGHTWEIGHT_SQL_MIGRATION(20261110000007, "Create lims_outbox") {
         .RequiredColumn("recorded_at", Bigint());
     // An event id names one result at one sample version, so it is written once; the index refuses a second row.
     plan.CreateUniqueIndex("idx_lims_outbox_event", "lims_outbox", {"event_id"});
+}
+
+LIGHTWEIGHT_SQL_MIGRATION(20270102000001, "Create lims_instruments, their events and bookings") {
+    plan.CreateTableIfNotExists("lims_instruments")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("site_id", Bigint(), orgSitesRef())
+        .RequiredColumn("code", Varchar(32))
+        .RequiredColumn("name", Varchar(128))
+        .RequiredColumn("location", Varchar(128))
+        .RequiredColumn("serial_number", Varchar(64))
+        .RequiredColumn("state", Integer())
+        .RequiredColumn("state_reason", Varchar(255))
+        .RequiredColumn("calibration_due_at", Bigint())
+        .RequiredColumn("calibration_interval_days", Integer())
+        .RequiredColumn("revision", Bigint());
+    // An instrument's code is the label on it, so a site has each code once.
+    plan.CreateUniqueIndex("idx_lims_instruments_code", "lims_instruments", {"site_id", "code"});
+    plan.CreateTableIfNotExists("lims_instrument_events")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("instrument_id", Bigint(), limsInstrumentsRef())
+        .RequiredColumn("kind", Integer())
+        .RequiredColumn("note", Varchar(255))
+        .RequiredColumn("recorded_by", Varchar(64))
+        .RequiredColumn("recorded_at", Bigint());
+    plan.CreateTableIfNotExists("lims_instrument_bookings")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("instrument_id", Bigint(), limsInstrumentsRef())
+        .RequiredColumn("purpose", Varchar(128))
+        .RequiredColumn("booked_by", Varchar(64))
+        .RequiredColumn("starts_at", Bigint())
+        .RequiredColumn("ends_at", Bigint());
+}
+
+LIGHTWEIGHT_SQL_MIGRATION(20270102000002, "Create lims_plates and lims_plate_wells") {
+    plan.CreateTableIfNotExists("lims_plates")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("site_id", Bigint(), orgSitesRef())
+        .RequiredColumn("assay", Varchar(128))
+        .RequiredColumn("version", Bigint())
+        .RequiredColumn("saved_by", Varchar(64))
+        .RequiredColumn("saved_at", Bigint());
+    plan.CreateTableIfNotExists("lims_plate_wells")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("plate_id", Bigint(), limsPlatesRef())
+        .RequiredColumn("well", Varchar(4))
+        .RequiredForeignKey("sample_id", Bigint(), limsSamplesRef());
+    plan.CreateUniqueIndex("idx_lims_plate_wells_well", "lims_plate_wells", {"plate_id", "well"});
+}
+
+LIGHTWEIGHT_SQL_MIGRATION(20270102000003, "Create lims_stability_studies, their pulls and tests") {
+    plan.CreateTableIfNotExists("lims_stability_studies")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("site_id", Bigint(), orgSitesRef())
+        .RequiredColumn("product", Varchar(128))
+        .RequiredColumn("lot", Varchar(64))
+        .RequiredColumn("starts_on", Bigint())
+        .RequiredColumn("containers_set_aside", Integer())
+        .RequiredColumn("containers_per_pull", Integer())
+        .RequiredColumn("created_by", Varchar(64))
+        .RequiredColumn("created_at", Bigint());
+    plan.CreateTableIfNotExists("lims_stability_pulls")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("study_id", Bigint(), limsStabilityStudiesRef())
+        .RequiredColumn("storage_condition", Integer())
+        .RequiredColumn("month", Integer())
+        .RequiredColumn("due_at", Bigint())
+        .RequiredColumn("taken_by", Varchar(64))
+        .RequiredColumn("taken_at", Bigint());
+    plan.CreateTableIfNotExists("lims_stability_tests")
+        .PrimaryKeyWithAutoIncrement("id", Bigint())
+        .RequiredForeignKey("study_id", Bigint(), limsStabilityStudiesRef())
+        .RequiredForeignKey("analysis_id", Bigint(), limsAnalysesRef())
+        .RequiredColumn("timing", Integer());
 }
 // NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp,misc-use-internal-linkage,misc-use-anonymous-namespace,cppcoreguidelines-avoid-non-const-global-variables)
