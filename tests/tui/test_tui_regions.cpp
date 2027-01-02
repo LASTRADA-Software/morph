@@ -4,10 +4,12 @@
 // field state, commit, chords, nested menus and several roots.
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 #include <core/tui/InputEvent.hpp>
 #include <core/tui/KeyCode.hpp>
 #include <core/tui/Modifier.hpp>
 #include <core/tui/Screen.hpp>
+#include <functional>
 #include <morph/ui/view.hpp>
 #include <optional>
 #include <string>
@@ -353,6 +355,58 @@ TEST_CASE("tui chords: a field's chord wins over its own key, and a key no editi
                                            .modifiers = core::tui::Modifier::Ctrl,
                                            .codepoint = U's'}) == core::tui::EventResult::Handled);
     CHECK(chords == std::vector<std::string>{"Enter", "Ctrl+S"});
+}
+
+// Mutations: compare the chord's spelling with `Escape` (`Esc` commits before its handler); leave the field out of
+// what Esc gives up (hiding it, or moving the focus, commits).
+TEST_CASE("tui chords: Esc commits nothing that is typed, whatever its handler does to the field", "[tui][chords]") {
+    std::string const spelled = GENERATE("Esc", "Escape");
+    CAPTURE(spelled);
+    Harness harness{30, 4};
+    auto const column = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const field = harness.make<TextInputImpl>(column.get(), ui::TextInputMode::SingleLine);
+    auto const other = harness.make<ButtonImpl>(column.get());
+    std::vector<std::string> commits;
+    field->setOnCommit([&](std::string text) { commits.push_back(std::move(text)); });
+    int pressed = 0;
+    std::function<void()> then = [] {};
+    column->setKeys({spelled, "F5"}, [&](std::string const& chord) {
+        ++pressed;
+        if (chord == spelled) {
+            then();
+        }
+    });
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    static_cast<void>(harness.type("ab"));
+    SECTION("the field stays, and is committed by the next chord") {
+        static_cast<void>(harness.key(core::tui::KeyCode::Escape));
+        CHECK(pressed == 1);
+        CHECK(commits.empty());
+        static_cast<void>(harness.key(core::tui::KeyCode::F5));
+        CHECK(commits == std::vector<std::string>{"ab"});
+    }
+    SECTION("the handler hides the field") {
+        then = [&] { field->setVisible(false); };
+        static_cast<void>(harness.key(core::tui::KeyCode::Escape));
+        static_cast<void>(harness.draw());
+        CHECK(pressed == 1);
+        CHECK(commits.empty());
+    }
+    SECTION("the handler hides what the field is in") {
+        then = [&] { column->setVisible(false); };
+        static_cast<void>(harness.key(core::tui::KeyCode::Escape));
+        static_cast<void>(harness.draw());
+        CHECK(commits.empty());
+    }
+    SECTION("the handler moves the focus, and the field commits once it was back") {
+        then = [&] { harness.focus(*other); };
+        static_cast<void>(harness.key(core::tui::KeyCode::Escape));
+        CHECK(commits.empty());
+        harness.focus(*field);
+        harness.focus(*other);
+        CHECK(commits == std::vector<std::string>{"ab"});
+    }
 }
 
 // Mutation: give every root the whole screen (the second root is then drawn over the first).

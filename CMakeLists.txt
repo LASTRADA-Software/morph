@@ -504,6 +504,7 @@ endif()
 add_library(morph ${_morph_library_type}
     src/ui/process_state.cpp
     src/ui/document.cpp
+    src/ui/document_size.cpp
     src/ui/expression.cpp
     src/ui/interpreter.cpp
     src/ui/interpreter_elements.cpp
@@ -735,6 +736,7 @@ target_sources(morph
         include/morph/ui/table_dialogs.hpp
         include/morph/ui/table_filter_menu.hpp
         include/morph/ui/measure.hpp
+        include/morph/ui/refetch_hold.hpp
         include/morph/ui/table_rows.hpp
         include/morph/ui/form_rows.hpp
         include/morph/ui/grid.hpp
@@ -744,6 +746,7 @@ target_sources(morph
         include/morph/ui/message.hpp
         include/morph/ui/expression.hpp
         include/morph/ui/document.hpp
+        include/morph/ui/document_size.hpp
         include/morph/ui/interpreter.hpp
         include/morph/ui/confirming_dispatcher.hpp
         include/morph/ui/queueing_dispatcher.hpp
@@ -1422,6 +1425,8 @@ if(MORPH_BUILD_QT)
     )
     target_link_libraries(morph_qt_impl PUBLIC morph_qt)
     set_target_properties(morph_qt_impl PROPERTIES AUTOMOC ON)
+    # An MSVC debug build of the server has more sections than a plain object file holds.
+    apply_bigobj(morph_qt_impl)
 
     if(MORPH_ENABLE_DICTATION)
         target_sources(morph_qt

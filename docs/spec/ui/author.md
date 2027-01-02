@@ -59,7 +59,7 @@ by name.
 | `x.orElse(y)` | `coalesce(x, y)` |
 | `x.at(&T::member)`, `x.at("name")` | A field read: `{"ref": "x.member"}`, `{"row": "member"}`, and below a computed value `{"get": e, "path": "member"}` |
 | `ref<T>("name.path")`, `row(&T::member)`, `row("path")`, `row<T>()` | `{"ref": ...}`, `{"row": ...}` |
-| `cond(c, a, b)`, `obj({{"k", e}})`, `list({...})` | `{"if": [...]}`, `{"obj": ...}`, `{"list": ...}` |
+| `cond(c, a, b)`, `cond<T>({{c1, a1}, {c2, a2}}, b)`, `obj({{"k", e}})`, `list({...})` | `{"if": [...]}` (the second with several conditions in one list), `{"obj": ...}`, `{"list": ...}` |
 | `map(list, "x", fn)`, `filter(list, "x", fn)`, `filter(list, &T::flag)` | The comprehensions; `fn` receives the element's handle |
 | `sorted(list, "x", by, order?)` | The `sort` form: `by` receives the element's handle and gives the value to order by; `order` is absent for ascending |
 | `runs(list, "x", by)` | The `runs` form: `by` receives the element's handle and gives the value a run shares |
@@ -109,6 +109,8 @@ case, the rows of a `forEach` or `table` — takes a builder function that recei
 | `leadPlacement(expr)`, `titleRole(expr)`, `headSurface(expr)`, `pageSurface(expr)` | Where the head's lead sits (`"below"`, `"inline"` or `"end"`; a literal is checked at load), the text role of the head's title (`"heading"`, or `"headline"`; a literal is checked at load), the surface the shell draws its top bar on while the screen is shown (a surface name, `null` for none), and the surface it draws the page area on (a surface name, `null` for `page`) |
 | `subtitle(expr)`, `status(HeadBadgeOptions)`, `action(ActionButtonOptions)`, `menu(MenuItem)`, `menuLabel(expr)`, `tool(HeadSearchOptions)`, `tool(HeadSelectOptions)` | The screen's head: its subtitle, and a status badge, an action, an entry of its own menu or a tool appended in order; the menu trigger's accessible name. `ActionButtonOptions{id, label, icon, iconOnly, emphasis, enabled, visible, onClick}` draws `icon` alone while its `iconOnly` condition holds (it needs an `icon`), `HeadSearchOptions{id, label, value, placeholder, onChange, onSubmit, width, visible, enabled}` and `HeadSelectOptions{id, label, options, selected, onChoose, width, visible, enabled}` write a `headTool` of their kind; a `width` of 0 writes none |
 | `component(name, {.qml \| .host + .version, .props, .events, .fallback})` | `components.name`, returning the `ComponentRef` `custom` names; a prop's type is a `PropType` (`String`, `Bool`, `Int`, `Exact`, `Number`, `Json`, `Data`, `File`) |
+| `part(name, {{param, type}, ...}, body)` | `parts.name`, returning the `PartRef` `place(part, {{param, value}, ...})` names; `body` declares on the part's own scope and returns its view, which reads a param with `arg<T>(param)` |
+| `movingPart(name, body)` | `parts.name` with `"moves": true`, returning the `PartRef` that `placeWhen(part, condition)` names |
 | `columnsPoint`, `arrangePoint`, `choicePoint`, `valuePoint<T>`, `point(name, "layout" \| "saved")` | `customize.name`, returning the `Point` `customize`, `resetPrefs` and `pref` name; a `valuePoint` with a null fallback writes no `default` |
 
 - **Actions are types.** A query, evaluation, mutation, `form`, `dataTable`, `collection` or
@@ -211,7 +213,8 @@ expression of one),
   only when not the default.
 - **`menu`** takes `MenuItem{id, label, icon, keys, checked, enabled, onClick, items, separator, description,
   visible}` entries, each key written only when given (`id` names an entry of a screen head's own menu, `Scope::menu`;
-  a `menu` node's entries give none); `menuSeparator()` is an entry with `separator`, which writes nothing else.
+  a `menu` node's entries give none); `menuSeparator()` is an entry with `separator`, which writes nothing else;
+  `menuHeading(label, visible)` is one with `heading`, which writes its `label` and `visible` only.
   `menuButton(MenuButtonOptions{label, icon, emphasis}, items)` writes a `style: button` menu; an icon-only one names
   itself with `.a11y(...)`.
 - **`banner`** also takes `BannerOptions{actionStyle (BannerActionStyle: Ghost, Button, Link), actionStretch}`; `actionRun(text)` is the run of its `spans` that is a `Link` action's text, at its place in the sentence.

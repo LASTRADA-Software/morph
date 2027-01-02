@@ -1031,7 +1031,7 @@ an application's inventory.
 | `"ui-texts"` | empty; the locale is `session.locale` | `{locale, messages}`: each text by its message key | `authorize(session, "ui", "texts")`. A session with no locale, or one that is not a BCP 47-shaped tag of at most 35 bytes, is refused with the reason; a server given no text source answers `err "no texts are served"`. |
 
 Every refusal is `err "unauthorized"`. A request body over 64 KiB, that is not
-JSON, nests deeper than 64 levels or carries a must-understand (`!`) key is
+JSON, nests deeper than 80 levels or carries a must-understand (`!`) key is
 refused with the reason.
 
 **Additive, no version bump.** No `Envelope` member is added or retyped: the

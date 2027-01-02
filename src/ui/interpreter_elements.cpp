@@ -5,6 +5,7 @@
 #include <morph/util/json_write.hpp>
 
 #include "interpreter_grid_detail.hpp"
+#include "query_holds.hpp"
 #include "table_values.hpp"
 
 namespace morph::ui::detail {
@@ -220,8 +221,9 @@ void ScreenCore::collect(DocNode const& node, RtScope& scope, std::vector<Comman
     if (hides) {
         hiders.push_back(Hider{.node = &node, .part = {}});
     }
-    // A `custom` node holds its component fallback's scope, which `ready` walks while the node is shown.
-    bool holdsScopes = createsScope || node.kind == "custom";
+    // A `custom` node holds its component fallback's scope and a `place` its part's, which `ready` walks while the
+    // node is shown.
+    bool holdsScopes = createsScope || node.kind == "custom" || node.kind == "place";
     for (auto const& [key, nodes] : node.children) {
         KeySpec const* const keyed = spec == nullptr ? nullptr : keySpec(*spec, key);
         if (createsScope && keyed != nullptr && (keyed->flags & kInner) != 0) {
@@ -1294,21 +1296,24 @@ bool ScreenCore::touchedWithin(ElementState const& element) {
         return false;
     }
     std::string const inside = element.node->path + "/";
-    std::vector<RtScope const*> pending{element.scope};
+    // Each scope with whether all of it is inside the group: what a component's fallback or a part holds is, though it
+    // is written elsewhere in the document.
+    std::vector<std::pair<RtScope const*, bool>> pending{{element.scope, false}};
     while (!pending.empty()) {
-        RtScope const* const scope = pending.back();
+        auto const [scope, whole] = pending.back();
         pending.pop_back();
         static_cast<void>(scope->shape.get());
-        if (std::ranges::any_of(scope->elements, [&inside](std::unique_ptr<ElementState> const& other) {
-                return other->node->path.starts_with(inside) && other->touched.get();
+        if (std::ranges::any_of(scope->elements, [&inside, whole](std::unique_ptr<ElementState> const& other) {
+                return (whole || other->node->path.starts_with(inside)) && other->touched.get();
             })) {
             return true;
         }
-        // A switch's case, a row and a component inside the group have scopes of their own; an overlay is its own.
+        // A switch's case, a row, a component and a part inside the group have scopes of their own; an overlay is its
+        // own.
         for (RtScope const* const child : scope->children) {
             if (child->owner == nullptr && child->holder != nullptr &&
                 (scope != element.scope || child->holder->path.starts_with(inside))) {
-                pending.push_back(child);
+                pending.emplace_back(child, whole || child->contentOf != nullptr);
             }
         }
     }
@@ -1421,15 +1426,17 @@ void ScreenCore::runOne(Command const& command, CommandCtx const& ctx, Done done
         case CommandKind::Close: {
             ElementState* target = nullptr;
             if (command.kind == CommandKind::Close && command.target == "self") {
-                // `self` is the innermost dialog or drawer whose content holds the command, found lexically. A
-                // component's fallback scope has no parent, so the walk stops at its boundary as its names do.
+                // `self` is the innermost dialog or drawer whose content holds the command, found lexically: the walk
+                // stops at a component's fallback and at a part, which may stand in any dialog or in none.
                 RtScope const* walk = &scope;
-                while (walk->owner == nullptr && walk->parent) {
+                while (walk->owner == nullptr && walk->contentOf == nullptr && walk->parent) {
                     walk = walk->parent.get();
                 }
                 target = walk->owner;
                 if (target == nullptr && walk != rootScope.lock().get()) {
-                    report(command.path, "`close: self` inside a component names no dialog or drawer");
+                    report(command.path, walk->parent == nullptr
+                                             ? "`close: self` inside a component names no dialog or drawer"
+                                             : "`close: self` inside a part names no dialog or drawer of the part");
                     finish(false);
                     return;
                 }
@@ -1758,8 +1765,10 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         std::size_t left = 0;
         bool ok = true;
         Done done;
+        std::shared_ptr<QueryHold> hold;
     };
-    auto const state = std::make_shared<Each>(Each{.left = items.size(), .ok = true, .done = std::move(done)});
+    auto const state =
+        std::make_shared<Each>(Each{.left = items.size(), .ok = true, .done = std::move(done), .hold = nullptr});
     std::vector<Value> bodies;
     std::vector<std::shared_ptr<Bindings const>> bound;
     for (Value const& item : items) {
@@ -1786,11 +1795,14 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
         }
         return;
     }
-    // An exclusive mutation refuses a run while another is in flight, so its elements go one after another.
+    // An exclusive mutation refuses a run while another is in flight, so its elements go one after another. Those
+    // still to come hold the instance's reads back, as runs that wait in a queue do.
+    state->hold = session.holdQueries(mutation.typeId(), target.token, mutation.decl().action);
     auto const step = std::make_shared<std::function<void(std::size_t)>>();
     *step = [&mutation, bodies, bound, state, target,
              weakStep = std::weak_ptr<std::function<void(std::size_t)>>{step}](std::size_t index) {
         if (index == bodies.size()) {
+            endHold(state->hold);
             state->done(state->ok);
             return;
         }
@@ -1799,6 +1811,7 @@ void ScreenCore::runMutation(Command const& command, CommandCtx const& ctx, Done
             bodies.at(index), bound.at(index),
             [self, state, index](bool succeeded, Value const&) {
                 if (!succeeded) {
+                    endHold(state->hold);
                     state->done(false);
                     return;
                 }

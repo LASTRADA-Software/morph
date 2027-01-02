@@ -551,6 +551,13 @@
         "action": {"values": ["Lims_CaptureConcentration"], "needed": true}
       }
     },
+    "place": {
+      "node": {"kind": "place", "part": "First", "args": {"p": 1}},
+      "top": {"view": {"kind": "column", "children": ["$node", {"kind": "place", "part": "First", "args": {"p": 0}}, {"kind": "place", "part": "Other", "args": {"p": 0}}]},
+              "parts": {"First": {"params": {"p": "any"}, "view": {"kind": "text", "text": {"fn": "format", "args": ["{0}", {"ref": "args.p"}]}}},
+                        "Other": {"params": {"p": "any"}, "view": {"kind": "text", "text": "other"}}}},
+      "keys": {"part": ["First", "Other"], "args": {"values": [{"p": 1}], "needed": true}, "when": {"values": [true], "refused": "`when` chooses the place of a part that `moves`"}}
+    },
     "custom": {
       "node": {"kind": "custom", "name": "Gauge"},
       "top": {"components": {"Gauge": {"host": "gauge", "version": 1, "props": {"p": "json"}, "events": {"picked": "any"}, "fallback": {"kind": "text", "text": "fall"}}, "Other": {"host": "gauge", "version": 2, "fallback": {"kind": "text", "text": "other"}}}},
@@ -651,6 +658,7 @@
         "checked": [true],
         "items": {"values": [[{"label": "Sub"}]], "instead": {"label": "One"}},
         "separator": {"values": [true], "instead": {}, "node": {"kind": "menu", "items": [{"label": "A"}, "$part", {"label": "B"}]}},
+        "heading": {"values": [true], "instead": {"label": "One"}, "node": {"kind": "menu", "items": ["$part", {"label": "B"}]}},
         "description": ["d"]
       }
     },
@@ -865,6 +873,7 @@
         "checked": [true],
         "items": {"values": [[{"id": "sub", "label": "Sub", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}], [{"id": "sub", "label": "Other", "onClick": [{"host": "fired", "args": {"obj": {"event": {"ref": "event"}}}}]}]], "instead": {"label": "One"}, "needed": true},
         "separator": {"values": [true], "instead": {}, "needed": true},
+        "heading": {"values": [true], "instead": {"label": "One"}, "needed": true},
         "description": ["d"]
       }
     },

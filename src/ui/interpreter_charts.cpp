@@ -2,6 +2,7 @@
 
 // Charts, summaries and arranged tables.
 
+#include <array>
 #include <functional>
 #include <map>
 #include <morph/ui/chart_type.hpp>
@@ -1256,15 +1257,37 @@ void ScreenCore::ownQueries(DocNode const& node, QueryWalk& walk) {
 }
 // NOLINTEND(misc-no-recursion)
 
+// In three steps, for the children are lowered in the second: what the other two need on the stack is gone by then, so
+// a level of nesting takes little of it.
 Node ScreenCore::lowerBoundary(DocNode const& node, LowerCtx const& ctx) {
-    auto const boundary = std::make_shared<BoundaryRuntime>();
+    LowerCtx inner{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = boundaryQueries(node, ctx)};
+    std::array<Node, 3> shown;
+    auto const lowered = [this, &node, &inner](std::string_view part, Node& into) {
+        std::span<DocNodePtr const> const nodes = node.nodes(part);
+        into = nodes.empty() ? ui::spacer() : lowerAll(nodes, inner);
+    };
+    lowered("loading", shown.at(0));
+    inner.bindings = boundaryBindings(ctx, inner.boundary);
+    lowered("error", shown.at(1));
+    inner.bindings = ctx.bindings;
+    lowered("children", shown.at(2));
+    return boundarySwitch(node, ctx, inner.boundary, shown);
+}
+
+std::shared_ptr<BoundaryRuntime> ScreenCore::boundaryQueries(DocNode const& node, LowerCtx const& ctx) {
+    auto boundary = std::make_shared<BoundaryRuntime>();
     QueryWalk walk;
     walk.scope = ctx.scope.get();
     walk.boundary = boundary.get();
     for (DocNodePtr const& child : node.nodes("children")) {
         ownQueries(*child, walk);
     }
-    auto const bindings = std::make_shared<Bindings>(*ctx.bindings);
+    return boundary;
+}
+
+std::shared_ptr<Bindings const> ScreenCore::boundaryBindings(LowerCtx const& ctx,
+                                                             std::shared_ptr<BoundaryRuntime> const& boundary) {
+    auto bindings = std::make_shared<Bindings>(*ctx.bindings);
     bindings->push_back(Binding{
         .name = "boundary",
         .read =
@@ -1278,15 +1301,15 @@ Node ScreenCore::lowerBoundary(DocNode const& node, LowerCtx const& ctx) {
                 return Value{ValueRecord{{"error", Value{}}}};
             },
     });
-    LowerCtx const errorCtx{.scope = ctx.scope, .bindings = bindings, .boundary = boundary};
-    LowerCtx const childCtx{.scope = ctx.scope, .bindings = ctx.bindings, .boundary = boundary};
-    auto const group = [this](std::span<DocNodePtr const> nodes, LowerCtx const& where) -> Node {
-        return nodes.empty() ? ui::spacer() : lowerAll(nodes, where);
-    };
+    return bindings;
+}
+
+Node ScreenCore::boundarySwitch(DocNode const& node, LowerCtx const& ctx,
+                                std::shared_ptr<BoundaryRuntime> const& boundary, std::array<Node, 3>& nodes) {
     Switch spec;
-    spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{0}}, .node = group(node.nodes("loading"), childCtx)});
-    spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{1}}, .node = group(node.nodes("error"), errorCtx)});
-    spec.cases.push_back(SwitchCase{.key = Key{std::int64_t{2}}, .node = group(node.nodes("children"), childCtx)});
+    for (std::size_t at = 0; at < nodes.size(); ++at) {
+        spec.cases.push_back(SwitchCase{.key = Key{static_cast<std::int64_t>(at)}, .node = std::move(nodes.at(at))});
+    }
     auto const shown = [boundary] {
         bool loading = false;
         for (QueryRuntime const* const query : boundary->queries) {
@@ -1349,43 +1372,110 @@ CustomProp ScreenCore::customProp(DocNode const& node, LowerCtx const& ctx,
     };
 }
 
+std::function<Value()> ScreenCore::recordOf(DocNode const& node, std::string_view key, LowerCtx const& ctx) {
+    std::vector<std::pair<std::string, ExprPtr>> fields;
+    for (DocNodePtr const& record : node.partList(key)) {
+        for (auto const& [name, expr] : record->props) {
+            fields.emplace_back(name, expr);
+        }
+    }
+    return [scope = ctx.scope, outer = ctx.bindings, fields = std::move(fields)] {
+        ValueRecord record;
+        for (auto const& [name, expr] : fields) {
+            record.insert_or_assign(name, evalIn(*scope, outer.get(), expr));
+        }
+        return Value{std::move(record)};
+    };
+}
+
+namespace {
+
+// Makes @p scope the content of the node it is lowered for, which is in @p around, and names there what the node
+// gives.
+void standFor(RtScope& scope, DocNode const& node, std::shared_ptr<RtScope> const& around, std::string const& given,
+              std::function<Value()> read) {
+    // Not the parent, which would let what is lowered see the node's names; listed as content of the scope around the
+    // node, so a dialog there counts and resets its inputs, while the node is shown.
+    scope.contentOf = around;
+    scope.holder = &node;
+    around->children.push_back(&scope);
+    around->noteChildren();
+    // Read when asked: a pooled table cell shows another row later.
+    scope.usePrefix = [&node, outer = around.get()] { return focusKeyOf(node.path, *outer) + ">"; };
+    // A name of the scope and not only a binding, so that what `declare` wires and every nested scope finds it.
+    NameRef name;
+    name.category = NameCategory::Let;
+    name.let = &scope.nodes.computed(std::move(read));
+    scope.names.insert_or_assign(given, std::move(name));
+}
+
+}  // namespace
+
+Node ScreenCore::lowerMoving(Part const& part, DocNode const& node, LowerCtx const& ctx) {
+    std::weak_ptr<MovingContent const>& lowered = _movingParts[&part];
+    auto content = lowered.lock();
+    if (content == nullptr) {
+        // One scope, wherever its places are: content of the screen's, and one key for its elements. No dialog or
+        // drawer holds a place of it, so none asks whether the part is `ready`, and the node it is held by decides
+        // nothing.
+        auto const root = rootScope.lock();
+        auto const scope = std::make_shared<RtScope>(*this, nullptr, nullptr, root->nodes.depth() + 1);
+        standFor(*scope, node, root, "args", [] { return Value{ValueRecord{}}; });
+        scope->usePrefix = [&part] { return part.path + ">"; };
+        scope->parent = root;
+        scope->drawn = true;
+        declare(*scope, &part.scope, {part.view.get()}, {});
+        content = std::make_shared<MovingContent const>(MovingContent{
+            .node =
+                keeping(lower(*part.view,
+                              LowerCtx{.scope = scope, .bindings = std::make_shared<Bindings>(), .boundary = nullptr}),
+                        scope)});
+        lowered = content;
+    }
+    Moving spec{.content = std::move(content), .when = bindProp<bool>(ctx, node.prop("when"), true, boolOf)};
+    spec.order = static_cast<std::size_t>(std::ranges::find(part.places, node.path) - part.places.begin());
+    commonOf(node, ctx, nullptr, spec.common);
+    // The column is sized as what it holds, unless the place says otherwise.
+    if (node.prop("sizing") == nullptr) {
+        LayoutHints const hints = holderHints(std::array<DocNode const*, 1>{part.view.get()}, &part.scope, ctx);
+        spec.common.layout.width = hints.width;
+        spec.common.layout.height = hints.height;
+    }
+    return ui::moving(std::move(spec));
+}
+
+Node ScreenCore::lowerPlace(DocNode const& node, LowerCtx const& ctx) {
+    // A loaded document's place names a declared part.
+    Part const& part = _doc->parts.find(node.name("part"))->second;
+    if (part.moves) {
+        return lowerMoving(part, node, ctx);
+    }
+    auto const scope = std::make_shared<RtScope>(*this, nullptr, nullptr, ctx.scope->nodes.depth() + 1);
+    standFor(*scope, node, ctx.scope, "args", recordOf(node, "args", ctx));
+    // Set here and not given to the constructor, which would list the part as the screen's content.
+    scope->parent = rootScope.lock();
+    scope->drawn = true;
+    declare(*scope, &part.scope, {part.view.get()}, {});
+    // What the part declares runs also where nothing in its view reads it.
+    Node lowered = keeping(
+        lower(*part.view, LowerCtx{.scope = scope, .bindings = std::make_shared<Bindings>(), .boundary = nullptr}),
+        scope);
+    if (!givesCommonKey(node)) {
+        return lowered;
+    }
+    Column around{.children = {std::move(lowered)}};
+    commonOf(node, ctx, nullptr, around.common);
+    return ui::column(std::move(around));
+}
+
 Node ScreenCore::lowerCustom(DocNode const& node, LowerCtx const& ctx) {
     std::string const name{node.name("name")};
     // A loaded document's custom node names a declared component, and every component has a fallback.
     Component const& component = _doc->components.at(name);
-    std::vector<std::pair<std::string, ExprPtr>> props;
-    for (DocNodePtr const& record : node.partList("props")) {
-        for (auto const& [key, expr] : record->props) {
-            props.emplace_back(key, expr);
-        }
-    }
     auto const bindings = std::make_shared<Bindings>();
-    bindings->push_back(Binding{
-        .name = "props",
-        .read =
-            [scope = ctx.scope, outer = ctx.bindings, props = std::move(props)] {
-                ValueRecord record;
-                for (auto const& [key, expr] : props) {
-                    record.insert_or_assign(key, evalIn(*scope, outer.get(), expr));
-                }
-                return Value{std::move(record)};
-            },
-    });
+    bindings->push_back(Binding{.name = "props", .read = recordOf(node, "props", ctx)});
     auto const scope = std::make_shared<RtScope>(*this, nullptr, nullptr, ctx.scope->nodes.depth() + 1);
-    scope->formatSource = ctx.scope;
-    // Not the parent, which would let the fallback see the use site's names; listed as the use site's content, so a
-    // dialog around the `custom` node counts and resets the fallback's inputs, while the node is shown.
-    scope->contentOf = ctx.scope;
-    scope->holder = &node;
-    ctx.scope->children.push_back(scope.get());
-    ctx.scope->noteChildren();
-    // Read when asked: a pooled table cell shows another row later.
-    scope->usePrefix = [&node, outer = ctx.scope.get()] { return focusKeyOf(node.path, *outer) + ">"; };
-    // A name of the scope and not only a binding, so that what `declare` wires and every nested scope finds it.
-    NameRef propsName;
-    propsName.category = NameCategory::Let;
-    propsName.let = &scope->nodes.computed(bindings->back().read);
-    scope->names.insert_or_assign("props", std::move(propsName));
+    standFor(*scope, node, ctx.scope, "props", bindings->back().read);
     DocNode const& fallback = *component.fallback;
     declare(*scope, nullptr, {&fallback}, {});
     Node lowered = lower(fallback, LowerCtx{.scope = scope, .bindings = bindings, .boundary = nullptr});

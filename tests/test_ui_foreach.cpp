@@ -116,6 +116,11 @@ public:
     void setKeys(std::vector<std::string> const& /*chords*/, std::function<void(std::string)> /*onChord*/) override {}
     void focus() override {}
 
+    void takeChild(ui::Widget& child, std::size_t index) override {
+        static_cast<void>(child);
+        static_cast<void>(index);
+        throw std::logic_error{"a ForEach takes no child from elsewhere"};
+    }
     void moveChild(ui::Widget& child, std::size_t index) override {
         if (_failingMove == _moves) {
             throw std::runtime_error{"the backend could not move the widget"};

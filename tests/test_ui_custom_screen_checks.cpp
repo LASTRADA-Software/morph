@@ -65,7 +65,9 @@ TEST_CASE("checks: 1, the bounds", "[ui][custom-screens][checks]") {
     REQUIRE(large);
     CHECK(large->reason.contains("longer than 64 bytes"));
     // An unknown base: only the bounds, which run before the base, can answer with this wording.
-    auto const deep = f.check(std::string(65, '[') + std::string(65, ']'), "lims.nothing");
+    auto const deep =
+        f.check(std::string(morph::ui::kMaxJsonDepth + 1, '[') + std::string(morph::ui::kMaxJsonDepth + 1, ']'),
+                "lims.nothing");
     REQUIRE(deep);
     CHECK(deep->reason.contains("a custom screen nests deeper"));
 }
@@ -128,6 +130,47 @@ TEST_CASE("checks: 6, permission", "[ui][custom-screens][checks]") {
     REQUIRE(refusal);
     CHECK(refusal->path == "/mutations/verify");
     CHECK(refusal->reason.contains("may not run action `Lims_Verify`"));
+}
+
+// Mutations: walk only the view for the accessibility rules, the base rule or the actions a screen runs (the part's
+// breach passes each).
+TEST_CASE("checks: what a part does is checked as what the view does", "[ui][custom-screens][checks][parts]") {
+    Fixture const f;
+    std::string const button = R"({"kind":"button","label":"Verify","onClick":[{"run":"verify"}]})";
+    auto const withPart = [&button](std::string const& view) {
+        return replaced(replaced(baseScreen("custom:mine"), button, R"({"kind":"place","part":"p"})"), R"("view":)",
+                        R"("parts":{"p":{"view":)" + view + R"(}},"view":)");
+    };
+    CHECK_FALSE(f.check(withPart(button)));
+
+    auto const unlabelled = f.check(withPart(R"({"kind":"button","label":"","onClick":[{"run":"verify"}]})"));
+    REQUIRE(unlabelled);
+    CHECK(unlabelled->path.starts_with("/parts/p/view"));
+    auto const beyondBase = f.check(withPart(R"({"kind":"button","label":"Out","onClick":[{"signOut":true}]})"));
+    REQUIRE(beyondBase);
+    CHECK(beyondBase->reason.contains("signOut"));
+
+    f.authorizer->denied["alice"] = {{"Lims_Sample", "Lims_Report"}};
+    auto const forbidden = f.check(withPart(R"({"kind":"form","model":"sample","action":"Lims_Report"})"));
+    REQUIRE(forbidden);
+    CHECK(forbidden->reason.contains("Lims_Report"));
+}
+
+// Mutation: test the bound on placed parts only as the walk returns (the thread that checks a stored screen
+// overflows).
+TEST_CASE("checks: a long chain of parts in a stored screen is refused", "[ui][custom-screens][checks][parts]") {
+    Fixture const f;
+    std::string parts;
+    for (int at = 1000; at < 5000; ++at) {
+        parts += R"("p)" + std::to_string(at) + R"(":{"view":{"kind":"place","part":"p)" + std::to_string(at + 1) +
+                 R"("}},)";
+    }
+    auto const refused = f.check(replaced(
+        replaced(baseScreen("custom:mine"), R"({"kind":"button","label":"Verify","onClick":[{"run":"verify"}]})",
+                 R"({"kind":"place","part":"p1000"})"),
+        R"("view":)", R"("parts":{)" + parts + R"("p5000":{"view":{"kind":"text","text":"x"}}},"view":)"));
+    REQUIRE(refused);
+    CHECK(refused->reason.contains("nests deeper than 80 levels"));
 }
 
 TEST_CASE("checks: the first failing check answers", "[ui][custom-screens][checks]") {

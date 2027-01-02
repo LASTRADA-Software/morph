@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "tui/container_widgets.hpp"
+#include "tui/field_widgets.hpp"
 #include "tui/leaf_widgets.hpp"
 #include "tui_harness.hpp"
 
@@ -23,11 +24,13 @@ using core::tui::EventResult;
 using core::tui::KeyCode;
 using morph::tui::detail::ButtonImpl;
 using morph::tui::detail::CheckboxImpl;
+using morph::tui::detail::ContainerBase;
 using morph::tui::detail::Direction;
 using morph::tui::detail::SlotImpl;
 using morph::tui::detail::SpacerImpl;
 using morph::tui::detail::StackImpl;
 using morph::tui::detail::TextImpl;
+using morph::tui::detail::TextInputImpl;
 using morph::tui::testing::Harness;
 using morph::tui::testing::ResizableOutput;
 using Rows = std::vector<std::string>;
@@ -578,6 +581,39 @@ TEST_CASE("tui widgets: moveChild keeps a pressed child's pointer capture and fo
     CHECK(harness.focused(*first));
     CHECK(harness.send(releaseAt({.x = 1, .y = 0})) == EventResult::Handled);
     CHECK(clicks == 1);
+}
+
+// Mutations: move the view without keeping the focus (the next key goes nowhere); keep the focus without telling the
+// field it is not left (it commits "ab").
+TEST_CASE("tui widgets: a field taken into another container goes on being edited", "[tui][widgets]") {
+    Harness harness{20, 4};
+    auto const root = harness.make<StackImpl>(nullptr, ui::Axis::Vertical);
+    auto const left = harness.make<StackImpl>(root.get(), ui::Axis::Vertical);
+    auto const right = harness.make<StackImpl>(root.get(), ui::Axis::Vertical);
+    auto const card = harness.make<StackImpl>(left.get(), ui::Axis::Vertical);
+    auto const field = harness.make<TextInputImpl>(card.get(), ui::TextInputMode::SingleLine);
+    std::vector<std::string> commits;
+    field->setOnCommit([&commits](std::string text) { commits.push_back(std::move(text)); });
+    static_cast<void>(harness.draw());
+    harness.focus(*field);
+    static_cast<void>(harness.type("ab"));
+    static_cast<void>(harness.key(KeyCode::Left));
+
+    right->takeChild(*card, 0);
+    static_cast<void>(harness.draw());
+    CHECK(harness.focused(*field));
+    static_cast<void>(harness.type("X"));
+    CHECK(field->probeText() == "aXb");
+    CHECK(commits.empty());
+    CHECK(ContainerBase::of(*left).children().empty());
+    CHECK(ContainerBase::of(*right).children().size() == 1);
+
+    // Out of sight the focus cannot stay, and the field is left.
+    left->setVisible(false);
+    left->takeChild(*card, 0);
+    static_cast<void>(harness.draw());
+    CHECK_FALSE(harness.focused(*field));
+    CHECK(commits == std::vector<std::string>{"aXb"});
 }
 
 TEST_CASE("tui widgets: Tab order follows the children's order after moves in both directions", "[tui][widgets]") {

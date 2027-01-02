@@ -130,6 +130,16 @@ public:
     /// @param child One of this container's children.
     /// @param index The new position; past the end means last.
     virtual void moveChild(Widget& child, std::size_t index) = 0;
+
+    /// @brief Takes @p child from the container that holds it, and puts it before the child now at @p index.
+    ///
+    /// The child is moved, not recreated: it and everything inside it keep their native state, such as the text a user
+    /// typed, the scroll position, the focus, the cursor and the selection, and they report nothing of it: a field
+    /// being edited is not left, so it commits nothing. Where the focus cannot stay, as this container is not shown,
+    /// the field is left as at any other loss of the focus.
+    /// @param child A child of another container of the same backend, which neither is this container nor holds it.
+    /// @param index The position; past the end means last.
+    virtual void takeChild(Widget& child, std::size_t index) = 0;
 };
 
 /// @brief A widget that shows a value: text, or an input. A new field is editable, not required, without errors and
@@ -2249,6 +2259,24 @@ public:
     /// @param onWidthClass The listener, given the new class; empty clears it.
     virtual void setOnWidthClass(std::function<void(std::string const&)> onWidthClass) = 0;
 
+    /// @brief The height class of the surface this backend draws on, now: `compact`, `medium` or `expanded`
+    ///        (`heightClassOf`), what `{"env": "heightClass"}` reads. An on-screen keyboard does not change it. A
+    ///        backend that does not know its height keeps this default.
+    /// @return The class.
+    [[nodiscard]] virtual std::string heightClass() const { return "expanded"; }
+
+    /// @brief What the user points with, now: `coarse` for a finger, `fine` for a mouse or a pen, what
+    ///        `{"env": "pointer"}` reads. The last press decides. A backend without a touch screen keeps this default.
+    /// @return `fine` or `coarse`.
+    [[nodiscard]] virtual std::string pointer() const { return "fine"; }
+
+    /// @brief Registers the one listener told of each later change of `heightClass()` or `pointer()`, on the owner
+    ///        and outside any layout pass; of a new pointer once nothing is pressed any more. It is not called at
+    ///        once. A backend where neither changes keeps this default.
+    /// @param onSurface The listener; empty clears it.
+    // NOLINTNEXTLINE(performance-unnecessary-value-param): a sink every override moves from; the default drops it.
+    virtual void setOnSurface(std::function<void()> onSurface) { static_cast<void>(onSurface); }
+
     /// @brief Puts text on the system clipboard: Qt Quick's clipboard, the terminal's through an OSC 52 sequence.
     ///        A backend without a clipboard keeps this default.
     /// @param text The text, UTF-8.
@@ -2279,5 +2307,12 @@ inline constexpr int kExpandedWidthUnits = 108;
 /// @param units The width, in units: a terminal's columns, or a window's width over its unit width.
 /// @return The class: `compact`, `medium` or `expanded`.
 [[nodiscard]] MORPH_API std::string widthClassOf(double units);
+
+/// @brief A height in the unit of `widthClassOf` as a height class: `compact` below 75 units, `medium` below 140,
+///        `expanded` otherwise. A terminal counts a row as two units, since a cell is about twice as high as it is
+///        wide.
+/// @param units The height, in units.
+/// @return The class: `compact`, `medium` or `expanded`.
+[[nodiscard]] MORPH_API std::string heightClassOf(double units);
 
 }  // namespace morph::ui

@@ -768,6 +768,28 @@ public:
         tellListeners();
     }
 
+    /// @brief Makes `take` throw, as a toolkit that cannot move a widget, or no longer.
+    /// @param refused Whether it throws.
+    void refuseTakes(bool refused) noexcept { _refusesTakes = refused; }
+
+    /// @brief Moves a widget into another container, as `ContainerWidget::takeChild` defines it, and logs it.
+    /// @param widgetId The widget.
+    /// @param parentId The container that takes it.
+    /// @param index The position; past the end means last.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the widget, then the container that takes it
+    void take(int widgetId, int parentId, std::size_t index) {
+        if (_refusesTakes) {
+            throw std::runtime_error{"RecordingBackend: told to refuse takeChild"};
+        }
+        Record& record = at(widgetId);
+        std::erase(siblingsOf(record.parent), widgetId);
+        record.parent = parentId;
+        std::vector<int>& siblings = siblingsOf(parentId);
+        siblings.insert(siblings.begin() + static_cast<std::ptrdiff_t>(std::min(index, siblings.size())), widgetId);
+        _log.push_back("take " + label(record) + " into " + label(at(parentId)) + " at " + std::to_string(index));
+        tellListeners();
+    }
+
     /// @brief Forgets a destroyed widget and logs it. Its remaining children become roots.
     /// @param widgetId The widget; an unknown id does nothing.
     void destroy(int widgetId) {
@@ -990,6 +1012,7 @@ private:
     std::vector<std::string> _log;
     int _nextId = 0;
     int _focused = 0;
+    bool _refusesTakes = false;
 };
 
 /// @brief The `Widget` half of every fake: records itself on construction, records `Common`'s setters, and records
@@ -1151,6 +1174,23 @@ public:
             throw std::logic_error{"RecordingBackend: moveChild of a widget that is not this container's child"};
         }
         records.move(childId, index);
+    }
+
+    /// @brief Takes a child from its container and logs it. Its properties, its handlers and the focus stay.
+    /// @param child A child of another container.
+    /// @param index The position; past the end means last.
+    /// @throws std::logic_error when @p child is in no container or in this one, or holds this one.
+    void takeChild(Widget& child, std::size_t index) override {
+        RecordStore& records = this->store();
+        int const childId = records.idOf(child);
+        bool refused = records.at(childId).parent == 0 || records.at(childId).parent == this->id();
+        for (int at = this->id(); at != 0 && !refused; at = records.at(at).parent) {
+            refused = at == childId;
+        }
+        if (refused) {
+            throw std::logic_error{"RecordingBackend: takeChild of a widget that is not another container's child"};
+        }
+        records.take(childId, this->id(), index);
     }
 };
 
@@ -4268,6 +4308,32 @@ public:
         _onWidthClass = std::move(onWidthClass);
     }
 
+    /// @brief The height class it reports: `expanded` until `setSurface`.
+    /// @return The class.
+    [[nodiscard]] std::string heightClass() const override { return _heightClass; }
+
+    /// @brief What it says the user points with: `fine` until `setSurface`.
+    /// @return `fine` or `coarse`.
+    [[nodiscard]] std::string pointer() const override { return _pointer; }
+
+    /// @brief Registers the listener `setSurface` tells of a change; it is not called at once.
+    /// @param onSurface The listener; empty clears it.
+    void setOnSurface(std::function<void()> onSurface) override { _onSurface = std::move(onSurface); }
+
+    /// @brief Changes the height class and the pointer it reports, and tells the listener when one of them changed.
+    /// @param heightClass The class: `compact`, `medium` or `expanded`.
+    /// @param pointer     `fine` or `coarse`.
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the height class, then the pointer, as they are named.
+    void setSurface(std::string heightClass, std::string pointer) {
+        bool const changed = heightClass != _heightClass || pointer != _pointer;
+        _heightClass = std::move(heightClass);
+        _pointer = std::move(pointer);
+        // A copy: the listener may replace itself.
+        if (auto const listener = _onSurface; changed && listener) {
+            listener();
+        }
+    }
+
     /// @brief Changes the width class it reports, as a resize would, and tells the listener when the class changed.
     /// @param name The class: `compact`, `medium` or `expanded`.
     void setWidthClass(std::string name) {
@@ -4315,6 +4381,10 @@ public:
 
     /// @brief Empties the operation log.
     void clearLog() { _store->clearLog(); }
+
+    /// @brief Makes every `ContainerWidget::takeChild` throw, or no longer.
+    /// @param refused Whether it throws.
+    void refuseTakes(bool refused) { _store->refuseTakes(refused); }
 
     /// @brief The first live widget, by id, of a kind whose property has a value.
     /// @param kind The kind, as the dump shows it.
@@ -6134,6 +6204,9 @@ private:
     std::unordered_set<std::string> _components;
     std::string _widthClass = "expanded";
     std::function<void(std::string const&)> _onWidthClass;
+    std::string _heightClass = "expanded";
+    std::string _pointer = "fine";
+    std::function<void()> _onSurface;
 };
 
 }  // namespace morph::ui::testing

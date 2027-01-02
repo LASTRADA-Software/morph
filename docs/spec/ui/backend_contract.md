@@ -109,6 +109,14 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 
   The mount gives `setOnSubmit` an empty handler for a text input without `onSubmit`, and a backend reads an empty
   handler as "this field does not submit".
+- **A chord commits what is typed, Escape gives it up.** When a chord an ancestor declares runs, the focused field first
+  commits what was typed and not yet reported, so a chord that saves saves it. The plain Escape key, declared as `Esc`
+  or `Escape`, commits nothing; nor does a field that its handler, or the dialog or drawer Escape closes, hides or takes
+  the focus from. What the key sets reaches the widgets on a later turn, so the edit stays given up until the user's
+  next key or press. The text stays as it is, and a field that still has the focus then, or gets it back, goes on being
+  edited.
+  What was typed has reached `onChange` at each key all the same: what Escape leaves out is the commit, and with it the
+  value of a field that reports only when it commits.
 - **Read-only.** A field made read-only by `setReadOnly(true)` shows its value, takes focus and lets its text be
   selected, and reports no edit, submit or commit; `setReadOnly(false)` makes it editable again. What was typed and not
   yet reported (a date, a colour) is reported as the field becomes read-only, so it never shows a value it has not. It
@@ -132,7 +140,7 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
   icon, emphasis})` sets: the label is its text and accessible name; an icon-only trigger draws its
   icon from the theme's set, `more` as `⋯` when the set does not name it, and another icon the set
   does not name as the widget's accessible name, so a trigger is never blank. `setItems` replaces
-  the whole tree of `MenuEntry{label, icon, keys, checked, enabled, items, separator, description}`.
+  the whole tree of `MenuEntry{label, icon, keys, checked, enabled, items, separator, description, heading}`.
   `keys` is only shown beside the label; `checked` engaged shows a check mark that only `setItems`
   moves; an entry with `items` opens its submenu; a `separator` is a line between entries, never
   chosen or opened; a `description` is a muted line of help with its entry. `onActivate` receives
@@ -225,6 +233,14 @@ What the mount does with these widgets is [`view_tree.md`](view_tree.md).
 native state — properties, handlers, focus, selection, the text a user typed into it. A backend
 whose toolkit can only remove and re-add a child must carry that state across. Only the mount
 reorders children, and only through this.
+
+`ContainerWidget::takeChild(child, index)` takes `child` from the container that holds it and puts it before the child
+now at `index`. As with `moveChild`, the child and all it holds keep their native state, the text a user typed, the
+scroll positions, the focus, the cursor and the selection included, and report nothing: **a field being edited is not
+left, so it commits nothing.** A toolkit that takes the focus from a widget as its parent changes gives it back within
+the call. Only where the focus cannot stay, as the new container is not shown, is the field left as at any other loss of
+the focus. A component of the application is outside this promise: it may see its focus go and come back. Only the
+mount calls it, for content that moves ([`view_tree.md`](view_tree.md)).
 
 | Container | Children |
 |---|---|
@@ -418,7 +434,7 @@ child does. Across, a child its maximum stops from filling is placed by its alig
 | Interface | Setters | Handlers |
 |---|---|---|
 | `Widget` | `setVisible`, `setEnabled`, `setLayout(LayoutHints)`, `setDragKey(optional<Key>)`, `setAccessibleName`, `setAccessibleRole`, `setTestId`, `setTooltip`, `setSurface` (may be called again, and restyles the widget and everything inside it; empty is the theme's default), `focus()` | `setDropTarget(accepts, onDrop, positions)` (`setDropHandler(accepts, onDrop)` for a target that takes a drop onto itself only), `setKeys(chords, onChord)` (the chord pressed) |
-| `ContainerWidget` | `moveChild(child, index)` | — |
+| `ContainerWidget` | `moveChild(child, index)`, `takeChild(child, index)` | — |
 | `FieldWidget` (base of Text and the seven inputs) | `setReadOnly`, `setRequired`, `setErrors(messages)`, `setStale`, `setDescription`, `setCaptionHint`, `setTone` (a text refuses `setDescription` and `setCaptionHint`; its tone is its colour, whatever its role) | — |
 | `TextWidget` | `setText`, `setRole`, `setSpans`, `setAlign(TextAlign)` (once, only when the document gives an alignment) | — |
 | `ButtonWidget` | `setLabel`, `setEmphasis`, `setIcon` (once, for a button with an icon), `setStyle` (once, for an item), `setShape`, `setSize`, `setMono` (each once, only for a non-default value), `setSelected`, `content()` (an item's content, asked for only when it has some) | `setOnClick` (Enter, Space or a click) |
@@ -508,6 +524,13 @@ so the initial value has one write path, before the first mount. Both are pure, 
 nothing. Every backend classes its width in units through `ui::widthClassOf(units)` (`compact` below 80, `medium` below
 108 (`kExpandedWidthUnits`), `expanded` otherwise), so the thresholds live in one place: the terminal its viewport's columns, Qt Quick its host
 item's width over `Theme.unitWidth`.
+
+**The height class and the pointer.** `heightClass()` and `pointer()` are what `{"env": "heightClass"}` and
+`{"env": "pointer"}` read, and `setOnSurface(listener)` registers the one listener told of each later change of either,
+as `setOnWidthClass` does. They have defaults, `expanded`, `fine` and no report, for a backend that knows neither. The
+thresholds are `ui::heightClassOf(units)`'s: the terminal gives it twice its rows, Qt Quick the host item's height over
+`Theme.unitWidth`, and nothing while an on-screen keyboard is shown. Qt Quick takes the pointer from the device of the
+last press in the window and reports a change after the release, so that no layout moves under a finger.
 
 ### A slider's value text
 

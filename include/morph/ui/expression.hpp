@@ -71,7 +71,7 @@ enum class ExprKind : std::uint8_t {
     Can,        ///< `{"can": "m"}`: whether the principal may run a mutation or query.
     Pref,       ///< `{"pref": "point.path"}`: the user's choice at a customization point.
     Call,       ///< `{"fn": "name", "args": [...]}`, and `{"t": ...}`.
-    If,         ///< `{"if": [cond, then, else]}`.
+    If,         ///< `{"if": [cond, then, else]}`, or `[cond, then, cond, then, …, else]`.
     Object,     ///< `{"obj": {...}}`.
     List,       ///< `{"list": [...]}`.
     Map,        ///< `{"map": e, "as": "x", "to": e}`.

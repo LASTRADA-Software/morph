@@ -465,6 +465,45 @@ TEST_CASE("qt_quick widgets: typing into a text input reports each edit, Enter c
     CHECK(log.empty());
 }
 
+// Mutations: only change the item's parent (the focus and the selection are gone); give the focus back without telling
+// the field it is not left (it commits "abc").
+TEST_CASE("qt_quick widgets: a field taken into another container goes on being edited", "[qt_quick]") {
+    ui::TextInputMode const mode = GENERATE(ui::TextInputMode::SingleLine, ui::TextInputMode::Multiline);
+    CAPTURE(static_cast<int>(mode));
+    Scene scene;
+    auto root = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto left = scene.backend().createStack(root.get(), ui::Axis::Vertical);
+    auto scroll = scene.backend().createScroll(root.get(), ui::Axis::Vertical);
+    auto right = scene.backend().createStack(scroll.get(), ui::Axis::Vertical);
+    auto card = scene.backend().createStack(left.get(), ui::Axis::Vertical);
+    auto input = scene.backend().createTextInput(card.get(), mode);
+    std::vector<std::string> commits;
+    input->setOnCommit([&commits](std::string const& text) { commits.push_back(text); });
+    scene.settle();
+    input->focus();
+    scene.type(QStringLiteral("abc"));
+    QQuickItem& control = Scene::controlOf(*input);
+    QMetaObject::invokeMethod(&control, "select", Q_ARG(int, 2), Q_ARG(int, 1));
+
+    right->takeChild(*card, 0);
+    scene.settle();
+    CHECK(control.hasActiveFocus());
+    CHECK(control.property("selectedText").toString() == QStringLiteral("b"));
+    CHECK(control.property("cursorPosition").toInt() == 1);
+    CHECK(commits.empty());
+    scene.type(QStringLiteral("X"));
+    left->takeChild(*card, 0);
+    scene.settle();
+    scene.type(QStringLiteral("Y"));
+    CHECK(commits.empty());
+
+    // Out of sight the focus cannot stay, and the field is left.
+    scroll->setVisible(false);
+    right->takeChild(*card, 0);
+    scene.settle();
+    CHECK(commits == std::vector<std::string>{"aXYc"});
+}
+
 // Mutation: never show the unit label (no visible `kg` inside the field).
 TEST_CASE("qt_quick widgets: a text input draws its unit inside the field, and the text stops before it",
           "[qt_quick]") {
@@ -541,6 +580,83 @@ TEST_CASE("qt_quick widgets: a setter writes the text without echoing it, and ke
     input->setText("other");
     CHECK(impl.shownText() == "other");
     CHECK(changes == 0);
+}
+
+// Mutations: compare the chord's spelling with `Escape` (`Esc` commits before its handler); leave the field out of
+// what Esc gives up (hiding it, or moving the focus, commits); never end it (the field commits nothing any more).
+TEST_CASE("qt_quick widgets: Esc commits nothing that is typed, whatever its handler does to the field",
+          "[qt_quick]") {
+    std::string const spelled = GENERATE("Esc", "Escape");
+    ui::TextInputMode const mode = GENERATE(ui::TextInputMode::SingleLine, ui::TextInputMode::Multiline);
+    CAPTURE(spelled, static_cast<int>(mode));
+    Scene scene;
+    auto column = scene.backend().createStack(nullptr, ui::Axis::Vertical);
+    auto input = scene.backend().createTextInput(column.get(), mode);
+    auto other = scene.backend().createButton(column.get());
+    std::vector<std::string> commits;
+    input->setOnCommit([&commits](std::string const& text) { commits.push_back(text); });
+    int pressed = 0;
+    std::function<void()> then = [] {};
+    column->setKeys({spelled, "F5"}, [&](std::string const& chord) {
+        ++pressed;
+        if (chord == spelled) {
+            then();
+        }
+    });
+    scene.settle();
+    input->focus();
+    scene.type(QStringLiteral("ab"));
+    SECTION("the field stays, and is committed by the next chord") {
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(pressed == 1);
+        CHECK(commits.empty());
+        scene.key(Qt::Key_F5);
+        CHECK(commits == std::vector<std::string>{"ab"});
+    }
+    SECTION("the handler hides the field") {
+        then = [&] { input->setVisible(false); };
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(pressed == 1);
+        CHECK(commits.empty());
+    }
+    SECTION("the handler hides what the field is in") {
+        then = [&] { column->setVisible(false); };
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(commits.empty());
+    }
+    SECTION("the handler moves the focus, and the field commits once it was back") {
+        then = [&] { other->focus(); };
+        scene.key(Qt::Key_Escape);
+        scene.settle();
+        CHECK(commits.empty());
+        input->focus();
+        scene.settle();
+        other->focus();
+        scene.settle();
+        CHECK(commits == std::vector<std::string>{"ab"});
+    }
+}
+
+// Mutation (QML): let the popup close on Escape without the field inside giving up its edit.
+TEST_CASE("qt_quick widgets: Esc closes a dialog over a field without committing it", "[qt_quick]") {
+    Scene scene;
+    auto dialog = scene.backend().createDialog(nullptr);
+    auto input = scene.backend().createTextInput(dialog.get(), ui::TextInputMode::SingleLine);
+    std::vector<std::string> commits;
+    input->setOnCommit([&commits](std::string const& text) { commits.push_back(text); });
+    int dismissed = 0;
+    dialog->setOnDismiss([&dismissed] { ++dismissed; });
+    dialog->setOpen(true);
+    scene.settle();
+    input->focus();
+    scene.type(QStringLiteral("ab"));
+    scene.key(Qt::Key_Escape);
+    scene.settle();
+    CHECK(dismissed == 1);
+    CHECK(commits.empty());
 }
 
 TEST_CASE("qt_quick widgets: a password input masks, a multi-line input commits on focus leaving", "[qt_quick]") {
@@ -2365,6 +2481,54 @@ TEST_CASE("qt_quick widgets: each named key and modifier maps to Qt's own", "[qt
     CHECK(detail::chordMatches("Ctrl+Alt+Shift+Meta+F5", Qt::Key_F5,
                                Qt::ControlModifier | Qt::AltModifier | Qt::ShiftModifier | Qt::MetaModifier));
     CHECK(detail::chordKey("Ctrl++") == QKeyCombination{Qt::ControlModifier, Qt::Key_Plus});
+}
+
+// Mutations: report the pointer at the press (the layout moves under the finger); take a hover for a press.
+TEST_CASE("qt_quick widgets: the pointer is the last press's, told once it is let go", "[qt_quick]") {
+    Scene scene;
+    auto button = scene.backend().createButton(nullptr);
+    scene.settle();
+    std::unique_ptr<QPointingDevice> const screen{QTest::createTouchDevice()};
+    std::vector<std::string> heard;
+    scene.backend().setOnSurface([&] { heard.push_back(scene.backend().pointer()); });
+    QPoint const at{5, 5};
+    scene.click(Scene::itemOf(*button));
+    scene.settle();
+    CHECK(scene.backend().pointer() == "fine");
+    heard.clear();
+    QTest::touchEvent(&scene.window(), screen.get()).press(0, at);
+    scene.settle();
+    CHECK(heard.empty());
+    QTest::touchEvent(&scene.window(), screen.get()).release(0, at);
+    scene.settle();
+    CHECK(heard == std::vector<std::string>{"coarse"});
+    QTest::mouseMove(&scene.window(), at);
+    scene.settle();
+    CHECK(scene.backend().pointer() == "coarse");
+    QTest::mouseClick(&scene.window(), Qt::LeftButton, {}, at);
+    scene.settle();
+    CHECK(heard == std::vector<std::string>{"coarse", "fine"});
+}
+
+// Mutation: class the host by its height in pixels, or by another unit than its width.
+TEST_CASE("qt_quick widgets: the backend's height class follows the host's height in units", "[qt_quick]") {
+    Scene scene;
+    scene.settle();
+    auto* const theme = scene.engine().singletonInstance<QObject*>(QStringLiteral("MorphUi"), QStringLiteral("Theme"));
+    REQUIRE(theme != nullptr);
+    double const unit = theme->property("unitWidth").toDouble();
+    REQUIRE(unit > 0);
+    scene.window().resize(800, static_cast<int>(std::ceil(100 * unit)));
+    scene.settle();
+    CHECK(scene.backend().heightClass() == "medium");
+    std::vector<std::string> heard;
+    scene.backend().setOnSurface([&] { heard.push_back(scene.backend().heightClass()); });
+    scene.window().resize(800, static_cast<int>(std::ceil(110 * unit)));
+    scene.settle();
+    CHECK(heard.empty());
+    scene.window().resize(800, static_cast<int>(std::floor(60 * unit)));
+    scene.settle();
+    CHECK(heard == std::vector<std::string>{"compact"});
 }
 
 // Mutation: class the host by its width in pixels (800 px is then `medium`, and the resizes below report other

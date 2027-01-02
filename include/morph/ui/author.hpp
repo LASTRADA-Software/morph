@@ -1357,6 +1357,30 @@ template <typename T>
     return Handle<T>::raw(std::move(json));
 }
 
+/// @brief `{"if": [c1, a1, c2, a2, ..., b]}`: the value of the first condition that is true.
+/// @tparam T The value type of the branches.
+/// @param branches  The conditions, in the order they are tried, each with its value; at least one.
+/// @param otherwise The value when none is true.
+/// @return The choice.
+/// @throws AuthoringError when @p branches is empty.
+template <typename T>
+[[nodiscard]] Handle<T> cond(std::vector<std::pair<Handle<bool>, Handle<T>>> const& branches,
+                             Handle<T> const& otherwise) {
+    if (branches.empty()) {
+        throw AuthoringError{"`cond` needs a condition"};
+    }
+    Json::array_t operands;
+    operands.reserve((branches.size() * 2) + 1);
+    for (auto const& [condition, then] : branches) {
+        operands.push_back(condition.json());
+        operands.push_back(then.json());
+    }
+    operands.push_back(otherwise.json());
+    Json json = Json::object_t{};
+    detail::put(json, "if", std::move(operands));
+    return Handle<T>::raw(std::move(json));
+}
+
 /// @brief `{"obj": {...}}`: a record built from expressions.
 /// @param fields The fields, in order.
 /// @return The record.
@@ -1556,7 +1580,8 @@ template <typename Class>
     return filter<Class>(source, "item", [member](Handle<Class> const& item) { return item.at(member); });
 }
 
-/// @brief A client environment value, `{"env": name}`: `widthClass`, `locale`, `platform`, `online`, `backend`.
+/// @brief A client environment value, `{"env": name}`: `widthClass`, `heightClass`, `pointer`, `locale`, `platform`,
+/// `online`, `backend`.
 /// @param name The name.
 /// @return The read.
 [[nodiscard]] inline AnyHandle env(std::string const& name) { return AnyHandle::raw(detail::single("env", name)); }
@@ -1579,6 +1604,15 @@ template <typename Class>
 /// @param name The prop.
 /// @return `{"ref": "props.name"}`.
 [[nodiscard]] inline AnyHandle prop(std::string const& name) { return author::ref("props." + name); }
+
+/// @brief What a place gives its part, inside the part.
+/// @tparam T The param's type; left out, the read is untyped.
+/// @param name The param.
+/// @return `{"ref": "args.name"}`.
+template <typename T = Any>
+[[nodiscard]] Handle<T> arg(std::string const& name) {
+    return author::ref<T>("args." + name);
+}
 
 /// @brief The payload of the event whose command list runs.
 /// @return `{"ref": "event"}`.
@@ -2802,6 +2836,21 @@ private:
     std::string _name;
 };
 
+/// @brief A declared part, for `place` nodes.
+class PartRef {
+public:
+    /// @brief A part by name.
+    /// @param name The part's name.
+    explicit PartRef(std::string name) : _name{std::move(name)} {}
+
+    /// @brief The part's name.
+    /// @return The name.
+    [[nodiscard]] std::string const& name() const noexcept { return _name; }
+
+private:
+    std::string _name;
+};
+
 /// @brief A customization point (spec 5 §12b).
 class Point {
 public:
@@ -2849,7 +2898,18 @@ struct MenuItem {
     AnyHandle description;
     /// @brief Whether the entry is shown, a condition; absent shows it.
     AnyHandle visible;
+    /// @brief Whether the item is the heading of the entries after it, its `label`; a heading writes no other key but
+    ///        `visible`.
+    bool heading = false;
 };
+
+/// @brief The heading of the menu entries after it, up to the next heading or separator.
+/// @param label   The text.
+/// @param visible When it is shown, a condition; absent shows it.
+/// @return The item.
+[[nodiscard]] inline MenuItem menuHeading(AnyHandle label, AnyHandle visible = {}) {
+    return MenuItem{.label = std::move(label), .visible = std::move(visible), .heading = true};
+}
 
 /// @brief A line between menu entries.
 /// @return The item.
@@ -2872,6 +2932,12 @@ namespace detail {
             detail::put(json, key, value.json());
         }
     };
+    if (item.heading) {
+        detail::put(json, "heading", true);
+        put("label", item.label);
+        put("visible", item.visible);
+        return json;
+    }
     if (!item.id.empty()) {
         detail::put(json, "id", item.id);
     }
@@ -3240,6 +3306,48 @@ public:
         return ComponentRef{name};
     }
 
+    /// @brief A part: a piece of the view that is written once and shown wherever `place` names it.
+    /// @param name   The part's name.
+    /// @param params What a place gives it, by name, each with its document type (`string`, `bool?`); read in the body
+    ///               through `arg`.
+    /// @param body   Declares on the part's own scope, which each place has for itself, and returns the view.
+    /// @return The reference `place` nodes name.
+    PartRef part(std::string const& name, std::vector<std::pair<std::string, std::string>> const& params,
+                 std::function<Node(DeclScope&)> const& body) {
+        DeclScope scope;
+        Node const view = body(scope);
+        Json decl = Json::object_t{};
+        if (!params.empty()) {
+            Json types = Json::object_t{};
+            for (auto const& [param, type] : params) {
+                detail::put(types, param, type);
+            }
+            detail::put(decl, "params", std::move(types));
+        }
+        if (!scope.empty()) {
+            Json declared = Json::object_t{};
+            scope.writeTo(declared);
+            detail::put(decl, "scope", std::move(declared));
+        }
+        detail::put(decl, "view", view.json());
+        recordedFacts().merge(scope.facts());
+        recordedFacts().merge(view.facts());
+        detail::put(_parts, name, std::move(decl));
+        return PartRef{name};
+    }
+
+    /// @brief A part that moves: it is built once, and the first of its places whose condition holds shows it, with
+    ///        what is typed in it, the focus and the scroll positions. It takes no params.
+    /// @param name The part's name.
+    /// @param body Declares on the part's own scope and returns the view.
+    /// @return The reference `placeWhen` nodes name.
+    PartRef movingPart(std::string const& name, std::function<Node(DeclScope&)> const& body) {
+        PartRef made = part(name, {}, body);
+        Json& decl = std::get<Json::object_t>(_parts.data).find(name)->second;
+        detail::put(decl, "moves", true);
+        return made;
+    }
+
     /// @brief A `columns` point: the user reorders, hides and resizes a table's columns.
     /// @param name  The point's name.
     /// @param table The table.
@@ -3329,6 +3437,7 @@ public:
             detail::put(out, "prefetch", _prefetch);
         }
         detail::putSection(out, "components", _components);
+        detail::putSection(out, "parts", _parts);
         detail::putSection(out, "customize", _customize);
         detail::put(out, "view", view.json());
         return out;
@@ -3347,6 +3456,7 @@ private:
     std::string _showErrors;
     Json::array_t _prefetch;
     Json _components = Json::object_t{};
+    Json _parts = Json::object_t{};
     Json _customize = Json::object_t{};
 };
 
@@ -6326,6 +6436,34 @@ struct CustomOptions {
     return node.done();
 }
 
+/// @brief A `place` node: shows a part here, with a scope of its own.
+/// @param part The part.
+/// @param args What it is given, by param, each read here and followed.
+/// @return The node.
+[[nodiscard]] inline Node place(PartRef const& part, std::vector<std::pair<std::string, AnyHandle>> const& args = {}) {
+    detail::NodeWriter node{"place"};
+    node.text("part", part.name());
+    if (!args.empty()) {
+        Json given = Json::object_t{};
+        for (auto const& [name, value] : args) {
+            detail::put(given, name, value.json());
+        }
+        node.raw("args", std::move(given));
+    }
+    return node.done();
+}
+
+/// @brief A `place` node of a part that moves.
+/// @param part The part.
+/// @param when Whether the part may be here; the first place in the document whose condition holds shows it.
+/// @return The node.
+[[nodiscard]] inline Node placeWhen(PartRef const& part, AnyHandle const& when) {
+    detail::NodeWriter node{"place"};
+    node.text("part", part.name());
+    node.put("when", when);
+    return node.done();
+}
+
 // ── Accessibility ────────────────────────────────────────────────────────────────────────────────────────────────
 
 namespace detail {
@@ -6445,13 +6583,18 @@ inline std::optional<Refusal> accessibilityOf(DocNode const& node, std::string c
 /// `a11y.name`; a button without a `label`, every `custom` node and every `table` has an `a11y.name`; every `dialog`
 /// and `drawer` has a `title` or an `a11y.name`, and every `group` a `label` or an `a11y.name`. An `icon` never
 /// counts, and neither does a label or name written as the constant `""` or `null`. A form field takes its field's
-/// label, so a `form` is not checked. The view and every component's fallback are walked; the client does not run
-/// these rules.
+/// label, so a `form` is not checked. The view, every part's and every component's fallback are walked; the client
+/// does not run these rules.
 /// @param document The loaded document.
 /// @return The first rule broken, with the node's path, or nothing.
 [[nodiscard]] inline std::optional<Refusal> checkAccessibility(Document const& document) {
     if (document.view) {
         if (auto refusal = detail::accessibilityOf(*document.view, document.id)) {
+            return refusal;
+        }
+    }
+    for (auto const& [name, part] : document.parts) {
+        if (auto refusal = detail::accessibilityOf(*part.view, document.id)) {
             return refusal;
         }
     }

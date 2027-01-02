@@ -248,6 +248,8 @@ std::string entries(std::vector<ui::HeadMenuEntry> const& level) {
         out += out.empty() ? "" : " ";
         if (entry.separator) {
             out += '-';
+        } else if (entry.heading) {
+            out += '#' + entry.label;
         } else {
             out += (entry.id.empty() ? entry.label : entry.id) + (entry.enabled ? "" : "!");
             if (!entry.items.empty()) {
@@ -265,6 +267,52 @@ TEST_CASE("gallery: a head menu leaves out hidden entries and the separators the
     Harness h;
     auto const screen = h.mount(kHead);
     CHECK(entries(screen->menu()) == "off! - Export![csv] bare");
+}
+
+// Mutations: send a heading that names no shown entry (before another heading, before a separator, last); keep the
+// separator such a heading leaves last.
+TEST_CASE("gallery: a menu leaves out the headings that name no shown entry", "[ui][interpreter][head]") {
+    constexpr std::string_view kEntries = R"([
+        { "heading": true, "label": "None shown" }, { ID "label": "Gone", "visible": false },
+        { "heading": true, "label": "File" }, { ID "label": "Open" },
+        { "heading": true, "label": "Before a line" }, { "separator": true },
+        { "heading": true, "label": "Hidden", "visible": false }, { ID "label": "Close" },
+        { "separator": true }, { "heading": true, "label": "Last" } ])";
+    auto const entriesWith = [&](bool ids) {
+        std::string out{kEntries};
+        int next = 0;
+        for (std::size_t at = out.find("ID "); at != std::string::npos; at = out.find("ID ")) {
+            out.replace(at, 3, ids ? R"("id": "e)" + std::to_string(next++) + R"(", )" : "");
+        }
+        return out;
+    };
+    Harness h;
+    auto const screen =
+        h.mount(R"({ "vocab": "ui/1", "id": "menus", "title": "Menus", "menu": )" + entriesWith(true) +
+                R"(, "view": { "kind": "menu", "testId": "m", "items": )" + entriesWith(false) + "} }");
+    CHECK(entries(screen->menu()) == "#File e1 - e2");
+    int const menu = h.byTestId("Menu", "m");
+    CHECK(h.backend.prop(menu, "items") == "[File;heading,Open,;separator,Close]");
+}
+
+// Mutation: run what a heading's place names (the entry after it, or nothing at all with a throw).
+TEST_CASE("gallery: the entry after a heading is the one that is chosen", "[ui][interpreter]") {
+    Harness h;
+    auto const screen = h.mount(R"({
+      "vocab": "ui/1", "id": "menu", "state": { "log": { "init": "" } },
+      "view": { "kind": "column", "children": [
+        { "kind": "text", "testId": "log", "text": { "ref": "log" } },
+        { "kind": "menu", "testId": "m", "items": [
+          { "heading": true, "label": "Empty" },
+          { "heading": true, "label": "File" },
+          { "label": "Open", "onClick": [ { "set": "log", "value": "open" } ] } ] } ] } })");
+    int const menu = h.byTestId("Menu", "m");
+    h.backend.chooseMenuEntry(menu, {0});
+    h.settle();
+    CHECK(h.text("log").empty());
+    h.backend.chooseMenuEntry(menu, {1});
+    h.settle();
+    CHECK(h.text("log") == "open");
 }
 
 // Mutation: run a disabled submenu's entry (`csv` is then chosen), or a hidden one's (`deep`).

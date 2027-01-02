@@ -1012,22 +1012,13 @@ void WindowRows::holdRefetches(std::uint64_t run) {
     if (scheduler == nullptr) {
         return;
     }
-    if (_holding.empty()) {
-        _holdTimer = scheduler->after(_session->options().retainHold, _scope.token().guard([this] {
-            _holdTimer = {};
-            _holding.clear();
-            flushMarked();
-        }));
-    }
-    _holding.insert(run);
+    _hold.hold(*scheduler, _session->options().retainHold, run, [this] { flushMarked(); });
 }
 
 void WindowRows::releaseRefetches(std::uint64_t run) {
-    if (_holding.erase(run) == 0 || !_holding.empty()) {
-        return;
+    if (_hold.release(run)) {
+        flushMarked();
     }
-    _holdTimer = {};
-    flushMarked();
 }
 
 std::expected<ViewSelection, SelectAllRefusal> WindowRows::selectView() const {
@@ -1942,7 +1933,7 @@ void WindowRows::heard(effects::RecordChange const& change) {
         }
     }
     // While a run holds the refetches, the event only marks what it would fetch.
-    if (!_holding.empty()) {
+    if (_hold.active()) {
         if (keys) {
             _marked.insert(_marked.end(), keys->begin(), keys->end());
         } else {
@@ -1959,7 +1950,7 @@ void WindowRows::heard(effects::RecordChange const& change) {
 }
 
 void WindowRows::refetch(std::vector<table::RowId> const& keys) {
-    if (!_holding.empty()) {
+    if (_hold.active()) {
         _marked.insert(_marked.end(), keys.begin(), keys.end());
         return;
     }

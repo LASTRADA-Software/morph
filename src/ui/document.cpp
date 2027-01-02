@@ -9,6 +9,7 @@
 #include <format>
 #include <functional>
 #include <initializer_list>
+#include <iterator>
 #include <limits>
 #include <map>
 #include <memory>
@@ -194,7 +195,7 @@ constexpr std::array<KeySpec, 5> kMenuKeys = {{{"items", Shape::Parts, "menuItem
                                                {"icon", Shape::Expr},
                                                {"emphasis", Shape::Text}}};
 /// @brief The keys of a menu item part.
-constexpr std::array<KeySpec, 10> kMenuItemKeys = {{{"label", Shape::Expr},
+constexpr std::array<KeySpec, 11> kMenuItemKeys = {{{"label", Shape::Expr},
                                                     {"icon", Shape::Expr},
                                                     {"keys", Shape::Text},
                                                     {"checked", Shape::Expr},
@@ -202,11 +203,12 @@ constexpr std::array<KeySpec, 10> kMenuItemKeys = {{{"label", Shape::Expr},
                                                     {"onClick", Shape::Commands, {}, 0, EventClass::Press},
                                                     {"items", Shape::Parts, "menuItem"},
                                                     {"separator", Shape::Flag},
+                                                    {"heading", Shape::Flag},
                                                     {"description", Shape::Expr},
                                                     {"visible", Shape::Condition}}};
 /// @brief The keys of a `headMenuItem` part: an entry of a screen head's own menu, a menu item with the `id` that
 ///        `ScreenHead::choose` takes; its submenu's entries are head menu items too.
-constexpr std::array<KeySpec, 11> kHeadMenuItemKeys = {{{"id", Shape::Name},
+constexpr std::array<KeySpec, 12> kHeadMenuItemKeys = {{{"id", Shape::Name},
                                                         {"label", Shape::Expr},
                                                         {"icon", Shape::Expr},
                                                         {"keys", Shape::Text},
@@ -215,6 +217,7 @@ constexpr std::array<KeySpec, 11> kHeadMenuItemKeys = {{{"id", Shape::Name},
                                                         {"onClick", Shape::Commands, {}, 0, EventClass::Press},
                                                         {"items", Shape::Parts, "headMenuItem"},
                                                         {"separator", Shape::Flag},
+                                                        {"heading", Shape::Flag},
                                                         {"description", Shape::Expr},
                                                         {"visible", Shape::Condition}}};
 /// @brief The keys of a `headTool` part: a search field or a select of a screen's head.
@@ -673,6 +676,9 @@ constexpr std::array<KeySpec, 8> kCollectionKeys = {{{"model", Shape::Name, {}, 
 constexpr std::array<KeySpec, 3> kCustomKeys = {{{"name", Shape::Text, {}, kRequired},
                                                  {"props", Shape::ExprRecord},
                                                  {"on", Shape::CommandRecord, {}, 0, EventClass::ComponentEvent}}};
+/// @brief The keys of `place`.
+constexpr std::array<KeySpec, 3> kPlaceKeys = {
+    {{"part", Shape::Name, {}, kRequired}, {"args", Shape::ExprRecord}, {"when", Shape::Condition}}};
 /// @brief The keys of an `a11y` part.
 constexpr std::array<KeySpec, 2> kA11yKeys = {{{"name", Shape::Expr}, {"role", Shape::Text}}};
 /// @brief The keys of a `drag` part.
@@ -729,6 +735,7 @@ constexpr auto kKinds = std::to_array<KindSpec>({
     {"collection", kCollectionKeys},
     {"wizard", kCollectionKeys},
     {"custom", kCustomKeys},
+    {"place", kPlaceKeys},
     {"menuItem", kMenuItemKeys, kPart},
     {"case", kCaseKeys, kPart | kScope},
     {"tab", kTabKeys, kPart},
@@ -885,6 +892,7 @@ public:
                 doc.components.emplace(name, component(name, entry, pointerAppend("/components", name)));
             }
         }
+        placedParts(*object, doc);
         if (Json const* const points = member(*object, "customize")) {
             for (auto const& [name, entry] : objectOf(*points, "/customize", "`customize` is an object")) {
                 // `{"resetPrefs": "all"}` names every point.
@@ -1908,6 +1916,83 @@ private:
         return keys;
     }
 
+    // How many objects and arrays @p json nests, itself included.
+    // NOLINTNEXTLINE(misc-no-recursion): as deep as the text, which `parseJson` bounds.
+    [[nodiscard]] static std::size_t levelsOf(Json const& json) {
+        std::size_t inside = 0;
+        if (auto const* const object = std::get_if<Json::object_t>(&json.data)) {
+            for (auto const& [key, value] : *object) {
+                static_cast<void>(key);
+                inside = std::max(inside, levelsOf(value));
+            }
+            return inside + 1;
+        }
+        if (auto const* const array = std::get_if<Json::array_t>(&json.data)) {
+            for (Json const& value : *array) {
+                inside = std::max(inside, levelsOf(value));
+            }
+            return inside + 1;
+        }
+        return 0;
+    }
+
+    /// @brief Reads a screen's `parts`.
+    /// @param object The document's JSON object.
+    /// @param doc    The document being built, which gets them.
+    void placedParts(Json::object_t const& object, Document& doc) {
+        Json const* const parts = member(object, "parts");
+        if (parts == nullptr) {
+            return;
+        }
+        if (doc.id == "app") {
+            refuse("/parts", "`parts` are a screen's; the app document has no view to place them in");
+        }
+        for (auto const& [name, entry] : objectOf(*parts, "/parts", "`parts` maps names to parts")) {
+            doc.parts.emplace(name, placedPart(name, entry, pointerAppend("/parts", name)));
+        }
+    }
+
+    [[nodiscard]] Part placedPart(std::string const& name, Json const& json, std::string const& path) {
+        checkName(name, path);
+        auto const& fields = objectOf(json, path, "a part is an object with a `view`");
+        refuseMustUnderstand(fields, path);
+        Part decl;
+        decl.name = name;
+        decl.path = path;
+        if (Json const* const params = member(fields, "params")) {
+            std::string const where = pointerAppend(path, "params");
+            for (auto const& [param, type] : objectOf(*params, where, "`params` maps names to types")) {
+                std::string const paramPath = pointerAppend(where, param);
+                checkName(param, paramPath);
+                decl.params.emplace_back(param, typeOf(type, paramPath));
+            }
+        }
+        if (Json const* const moves = member(fields, "moves")) {
+            auto const* const flag = std::get_if<bool>(&moves->data);
+            if (flag == nullptr) {
+                refuse(pointerAppend(path, "moves"), "`moves` is true or false");
+            }
+            decl.moves = *flag;
+            if (decl.moves && !decl.params.empty()) {
+                refuse(pointerAppend(path, "params"),
+                       "a part that moves takes no params, since its places may differ; it reads the screen");
+            }
+        }
+        if (Json const* const declarations = member(fields, "scope")) {
+            std::string const where = pointerAppend(path, "scope");
+            auto const& scoped = objectOf(*declarations, where, "`scope` holds a scope's declarations");
+            refuseMustUnderstand(scoped, where);
+            decl.scope = scope(scoped, where);
+        }
+        Json const* const view = member(fields, "view");
+        if (view == nullptr) {
+            refuse(path, "a part has a `view`");
+        }
+        decl.view = node(*view, pointerAppend(path, "view"));
+        decl.levels = levelsOf(*view);
+        return decl;
+    }
+
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): a component's rules, one after another.
     [[nodiscard]] Component component(std::string const& name, Json const& json, std::string const& path) {
         checkName(name, path);
@@ -2303,6 +2388,14 @@ private:
 
 struct ScopeInfo;
 
+/// @brief A `place` node, and a scope: the one it stands in, or its part's.
+struct PlaceEntry {
+    /// @brief The node.
+    DocNode const* node = nullptr;
+    /// @brief The scope.
+    ScopeInfo* scope = nullptr;
+};
+
 /// @brief One declared name of a scope.
 struct NameEntry {
     /// @brief What it declares.
@@ -2351,6 +2444,17 @@ struct ScopeInfo {
     bool screen = false;
     /// @brief The names it declares.
     std::map<std::string, NameEntry, std::less<>> names;
+    /// @brief The part whose own scope it is; `nullptr` for any other scope.
+    Part const* part = nullptr;
+    /// @brief For a part's scope, its params: what `args` is read by.
+    std::map<std::string, NameEntry, std::less<>> args;
+    /// @brief For a part's scope, every place of the part, in document order.
+    std::vector<PlaceEntry> places;
+    /// @brief The places that stand in it directly, each with the scope of its part, and the switch cases it encloses
+    ///        directly, which have no node; in document order.
+    std::vector<PlaceEntry> below;
+    /// @brief For a part's scope, the elements a `focus` reaches in it and in the parts it places.
+    std::set<std::string, std::less<>> reach;
 };
 
 /// @brief Where an expression or command is checked: its scope and what is valid there.
@@ -2503,11 +2607,18 @@ public:
             static_cast<void>(chord);
             collectTransfers(commands, screen);
         }
+        // Before the view, whose places are noted in their parts' scopes.
+        for (auto const& [name, part] : _doc->parts) {
+            declarePart(name, part, screen);
+        }
         if (_doc->view) {
             collect(*_doc->view, screen);
         }
         for (DocNodePtr const& part : headParts()) {
             collectPart(*part, screen, screen, *part);
+        }
+        for (auto const& [name, part] : _doc->parts) {
+            collect(*part.view, *_partScopes.at(name));
         }
         std::vector<ScopeInfo*> componentScopes;
         for (auto const& [name, component] : _doc->components) {
@@ -2516,6 +2627,8 @@ public:
             collect(*component.fallback, fallbackScope);
             componentScopes.push_back(&fallbackScope);
         }
+        std::vector<ScopeInfo*> const placed = placedParts();
+        noteReach(placed);
 
         CheckContext const root{
             .scope = &screen,
@@ -2593,6 +2706,21 @@ public:
                 refuse(pointerAppend(_doc->view->path, "sizing"), std::string{kPercentPlaces});
             }
         }
+        // A part after every place of it: what its `args` are computed from is known by then.
+        for (ScopeInfo* const scope : placed) {
+            CheckContext const context{
+                .scope = scope,
+                .commands = false,
+                .boundaryError = false,
+                .onClose = false,
+                .bindings = {},
+            };
+            checkScope(scope->part->scope, context);
+            checkNode(*scope->part->view, context);
+            if (hasPercentWidth(*scope->part->view)) {
+                refuse(pointerAppend(scope->part->view->path, "sizing"), std::string{kPercentPlaces});
+            }
+        }
         std::size_t index = 0;
         for (auto const& [name, component] : _doc->components) {
             static_cast<void>(name);
@@ -2621,6 +2749,17 @@ public:
     /// @return The table, keyed by node; the validator keeps none.
     [[nodiscard]] std::map<DocNode const*, TypeKind> takeDateValueKinds() noexcept {
         return std::move(_dateValueKinds);
+    }
+
+    /// @brief The places of a part.
+    /// @param part The part's name.
+    /// @return Each `place` node's JSON Pointer, in document order.
+    [[nodiscard]] std::vector<std::string> placesOf(std::string const& part) const {
+        std::vector<std::string> paths;
+        for (PlaceEntry const& place : _partScopes.at(part)->places) {
+            paths.push_back(place.node->path);
+        }
+        return paths;
     }
 
     /// @brief Where each `focus` command's target resolved, keyed by the command's JSON Pointer.
@@ -2687,7 +2826,7 @@ public:
     // The type of a derived name, read by the one being derived, whose chain it lengthens: a chain is as long whatever
     // order its names are derived in.
     [[nodiscard]] std::expected<Type, std::string> linkedTo(NameEntry const& entry, std::string_view name) {
-        if (entry.derivedFrom && !_derivingEntries.empty()) {
+        if ((entry.derivedFrom || entry.scope->args.contains(name)) && !_derivingEntries.empty()) {
             NameEntry& reader = *_derivingEntries.back();
             reader.chain = std::max(reader.chain, entry.chain + 1);
             if (reader.chain > kMaxReferenceChain) {
@@ -2707,6 +2846,278 @@ public:
     [[nodiscard]] Document const& document() const noexcept { return *_doc; }
 
 private:
+    void declarePart(std::string const& name, Part const& part, ScopeInfo& screen) {
+        ScopeInfo& scope = newScope(&screen, false);
+        scope.part = &part;
+        _partScopes.emplace(name, &scope);
+        declare(part.scope, scope);
+        NameEntry args;
+        args.category = NameCategory::Let;
+        args.path = pointerAppend(part.path, "params");
+        args.type = Type::of(TypeKind::Record);
+        args.scope = &scope;
+        if (auto const found = scope.names.find("args"); found != scope.names.end()) {
+            refuse(found->second.path, "`args` is what a part's place gives it and cannot be declared");
+        }
+        scope.names.emplace("args", std::move(args));
+        for (auto const& [param, type] : part.params) {
+            NameEntry entry;
+            entry.category = NameCategory::Let;
+            entry.path = pointerAppend(pointerAppend(part.path, "params"), param);
+            entry.type = type;
+            entry.scope = &scope;
+            scope.args.emplace(param, std::move(entry));
+        }
+    }
+
+    // Notes a `place` in its part's scope and in the scope it stands in.
+    void notePlace(DocNode const& node, ScopeInfo& scope) {
+        auto const part = _partScopes.find(node.name("part"));
+        if (part == _partScopes.end()) {
+            refuse(pointerAppend(node.path, "part"),
+                   "`" + std::string{node.name("part")} + "` is not a part of this document");
+        }
+        ScopeInfo const* top = &scope;
+        while (top->parent != nullptr) {
+            top = top->parent;
+        }
+        if (!top->screen) {
+            refuse(node.path, "a component's fallback sees no name of the screen, so it places no part");
+        }
+        if (part->second->part->moves) {
+            checkMovingPlace(node, scope);
+        } else if (node.prop("when") != nullptr) {
+            refuse(pointerAppend(node.path, "when"), "`when` chooses the place of a part that `moves`; use `visible`");
+        }
+        part->second->places.push_back(PlaceEntry{.node = &node, .scope = &scope});
+        scope.below.push_back(PlaceEntry{.node = &node, .scope = part->second});
+    }
+
+    // A part that moves is one, so nothing that there may be several of holds a place of it; and what opens over the
+    // screen keeps the focus inside, which a card on its way out would take along.
+    static void checkMovingPlace(DocNode const& node, ScopeInfo const& scope) {
+        for (ScopeInfo const* around = &scope; !around->screen; around = around->parent) {
+            if (around->switchNode == nullptr) {
+                refuse(node.path,
+                       "a part that moves is placed in the screen's view, not in a row, a dialog, a drawer "
+                       "or another part");
+            }
+        }
+        if (node.prop("visible") != nullptr) {
+            refuse(pointerAppend(node.path, "visible"), "`when` decides whether a part that moves is shown here");
+        }
+    }
+
+    // The scope of the screen's view or of the part that @p scope is in; null for none.
+    [[nodiscard]] static ScopeInfo const* unitOf(ScopeInfo const* scope) {
+        while (scope != nullptr && scope->part == nullptr && scope->parent != nullptr) {
+            scope = scope->parent;
+        }
+        return scope;
+    }
+
+    // What a part adds to the view at each of its places.
+    struct PlacedSize {
+        std::size_t levels = 0;
+        std::size_t nodes = 0;
+    };
+
+    // NOLINTNEXTLINE(misc-no-recursion): a document is a tree of nodes and parts.
+    [[nodiscard]] static std::size_t nodesOf(DocNode const& node) {
+        std::size_t count = 1;
+        for (auto const* const nested : {&node.children, &node.parts}) {
+            for (auto const& [key, children] : *nested) {
+                static_cast<void>(key);
+                for (DocNodePtr const& child : children) {
+                    count += nodesOf(*child);
+                }
+            }
+        }
+        return count;
+    }
+
+    // Adds what @p part adds at the place @p node, @p above being the levels around the node. Building a
+    // place goes as deep as building a column, which is two levels; one that gives a common property has a column
+    // around the part too.
+    static void putIn(PlacedSize& total, DocNode const& node, std::size_t above, PlacedSize const& part) {
+        total.levels = std::max(total.levels, above + (givesCommonKey(node) ? 4U : 2U) + part.levels);
+        total.nodes = std::min(total.nodes + part.nodes, kMaxPlacedNodes + 1);
+        if (total.levels > kMaxPlacedDepth) {
+            refuseDepth(node.path);
+        }
+        if (total.nodes > kMaxPlacedNodes) {
+            refuse(node.path,
+                   std::format("with its parts put in, the view holds more than {} nodes", kMaxPlacedNodes));
+        }
+    }
+
+    [[noreturn]] static void refuseDepth(std::string const& path) {
+        refuse(path, std::format("with its parts put in, the view nests deeper than {} levels here; a part adds its "
+                                 "own levels to those around its place",
+                                 kMaxPlacedDepth));
+    }
+
+    // Checks that every part is placed, that none contains itself, and that the view with every part put in stays
+    // within its bounds. The parts' scopes, each after those of every part that places it.
+    // NOLINTNEXTLINE(readability-function-cognitive-complexity): one depth-first walk, its cycle report beside it
+    [[nodiscard]] std::vector<ScopeInfo*> placedParts() {
+        std::map<ScopeInfo const*, std::vector<std::pair<DocNode const*, ScopeInfo*>>> inside;
+        for (auto const& [name, scope] : _partScopes) {
+            if (scope->places.empty()) {
+                refuse(scope->part->path, "the part `" + name + "` is placed nowhere");
+            }
+            for (PlaceEntry const& place : scope->places) {
+                inside[unitOf(place.scope)].emplace_back(place.node, scope);
+            }
+        }
+        auto const segments = [](std::string_view path) {
+            return static_cast<std::size_t>(std::ranges::count(path, '/'));
+        };
+        std::vector<ScopeInfo*> finished;
+        // 1 on the current path, 2 finished.
+        std::map<ScopeInfo const*, int> state;
+        std::map<ScopeInfo const*, PlacedSize> sizes;
+        std::vector<ScopeInfo const*> trail;
+        std::function<void(ScopeInfo*)> visit = [&](ScopeInfo* from) {
+            state[from] = 1;
+            trail.push_back(from);
+            // On the way down, before this walk itself goes too deep: each place adds two levels.
+            if (trail.size() > kMaxPlacedDepth) {
+                refuseDepth(from->part->path);
+            }
+            Part const& part = *from->part;
+            PlacedSize size{.levels = part.levels, .nodes = nodesOf(*part.view)};
+            for (auto const& [node, target] : inside[from]) {
+                if (state[target] == 1) {
+                    std::string cycle = "the parts form a cycle: ";
+                    for (auto step = std::ranges::find(trail, target); step != trail.end(); ++step) {
+                        cycle += (*step)->part->name + " → ";
+                    }
+                    refuse(node->path, cycle + target->part->name);
+                }
+                if (state[target] == 0) {
+                    visit(target);
+                }
+                putIn(size, *node, segments(node->path) - segments(part.view->path), sizes.at(target));
+            }
+            trail.pop_back();
+            state[from] = 2;
+            sizes.emplace(from, size);
+            finished.push_back(from);
+        };
+        for (auto const& [name, scope] : _partScopes) {
+            static_cast<void>(name);
+            if (state[scope] == 0) {
+                visit(scope);
+            }
+        }
+        if (!_partScopes.empty()) {
+            PlacedSize whole{.levels = 0, .nodes = nodesOf(*_doc->view)};
+            for (auto const& [scope, places] : inside) {
+                if (scope->part != nullptr) {
+                    continue;
+                }
+                for (auto const& [node, target] : places) {
+                    putIn(whole, *node, segments(node->path), sizes.at(target));
+                }
+            }
+        }
+        std::ranges::reverse(finished);
+        for (ScopeInfo const* const scope : finished) {
+            if (scope->part->moves) {
+                checkHandedOver(*scope);
+            }
+        }
+        return finished;
+    }
+
+    // The case or `default` of a switch that @p path is in, the innermost, with a slash at its end; empty for none.
+    [[nodiscard]] static std::string_view switchBranchOf(std::string_view path) {
+        static constexpr std::string_view kCases = "/cases/";
+        static constexpr std::string_view kDefault = "/default/";
+        std::size_t const inCase = path.rfind(kCases);
+        std::size_t const inDefault = path.rfind(kDefault);
+        std::size_t end = 0;
+        if (inCase != std::string_view::npos) {
+            end = path.find('/', inCase + kCases.size()) + 1;
+        }
+        if (inDefault != std::string_view::npos) {
+            end = std::max(end, inDefault + kDefault.size());
+        }
+        return path.substr(0, end);
+    }
+
+    // A case goes before the next one is mounted, in the same switch or in another that changes with it, so content
+    // lasts for certain only where one place stays mounted as long as any other is: one in a branch around them all.
+    void checkHandedOver(ScopeInfo const& scope) {
+        auto const stays = [&scope](PlaceEntry const& place) {
+            std::string_view const branch = switchBranchOf(place.node->path);
+            return std::ranges::all_of(scope.places,
+                                       [&](PlaceEntry const& each) { return each.node->path.starts_with(branch); });
+        };
+        if (std::ranges::any_of(scope.places, stays)) {
+            return;
+        }
+        warn(LoadWarningKind::ContentLost, scope.places.front().node->path,
+             std::format("the part `{}` moves, and its places are in different cases of a switch or of several: where "
+                         "one case goes before the next is mounted, the part is built anew and what was typed in it "
+                         "is lost; place it once outside the switches, or choose its places by `when`",
+                         scope.part->name));
+    }
+
+    // A place gives the params its part declares and no others, each a value of its type.
+    void checkPlace(DocNode const& node, CheckContext const& context) {
+        ScopeInfo& scope = *_partScopes.find(node.name("part"))->second;
+        std::string const named = "the part `" + scope.part->name + "`";
+        std::set<std::string_view> given;
+        for (DocNodePtr const& record : node.partList("args")) {
+            for (auto const& [name, expr] : record->props) {
+                auto const param = scope.args.find(name);
+                if (param == scope.args.end()) {
+                    refuse(expr->path, std::format("{} declares no param `{}`", named, name));
+                }
+                given.insert(name);
+                // What the argument reads lengthens the chain of whatever reads it inside the part.
+                _derivingEntries.push_back(&param->second);
+                Type const type = checkExpr(*expr, context);
+                _derivingEntries.pop_back();
+                if (!fitsDeclared(param->second.type, *expr, type)) {
+                    refuse(expr->path, std::format("the param `{}` of {} is {}; the value is {}", name, named,
+                                                   param->second.type.name(), type.name()));
+                }
+            }
+        }
+        for (auto const& [name, entry] : scope.args) {
+            if (!given.contains(name) && !entry.type.optional) {
+                refuse(node.path, std::format("{} needs `{}`, which this place does not give", named, name));
+            }
+        }
+    }
+
+    // Calls @p visit with each expression a place gives for what @p expr, a reference to `args`, reads, and with the
+    // place's scope. @p seen holds the params followed already.
+    template <typename Visit>
+    static void followArgs(NameEntry const& args, Expr const& expr, std::set<NameEntry const*>& seen,
+                           Visit const& visit) {
+        for (auto const& [name, param] : args.scope->args) {
+            if ((!expr.fieldPath.empty() && expr.fieldPath.front() != name) || !seen.insert(&param).second) {
+                continue;
+            }
+            for (PlaceEntry const& place : args.scope->places) {
+                for (DocNodePtr const& record : place.node->partList("args")) {
+                    if (ExprPtr const given = record->prop(name)) {
+                        visit(*given, place.scope);
+                    }
+                }
+            }
+        }
+    }
+
+    // Whether an entry is the `args` of a part, which is computed from what its places give.
+    [[nodiscard]] static bool isArgs(NameEntry const& entry) {
+        return entry.category == NameCategory::Let && entry.derivedFrom == nullptr;
+    }
+
     ScopeInfo& newScope(ScopeInfo* parent, bool row) {
         ScopeInfo& made = _scopes.emplace_back();
         made.parent = parent;
@@ -2836,6 +3247,9 @@ private:
             add(scope, node.id, std::move(entry));
             _elements.emplace(node.id, &node);
         }
+        if (node.kind == "place") {
+            notePlace(node, scope);
+        }
         ScopeInfo* inner = &scope;
         if (spec != nullptr && (spec->flags & kScope) != 0) {
             inner = &newScope(&scope, (spec->flags & kRowScope) != 0);
@@ -2869,6 +3283,9 @@ private:
         if (spec != nullptr && (spec->flags & kScope) != 0) {
             inner = &newScope(&outer, false);
             inner->switchNode = owner.kind == "switch" ? &owner : nullptr;
+            if (inner->switchNode != nullptr) {
+                outer.below.push_back(PlaceEntry{.node = nullptr, .scope = inner});
+            }
             _scopeOf.emplace(&part, inner);
             // NOLINTNEXTLINE(bugprone-unchecked-optional-access): the parser gives every switch case a scope.
             declare(*part.scope, *inner);
@@ -3001,9 +3418,112 @@ private:
         }
     }
 
+    // The declarations a `focus` of @p cmd reaches in the scopes of @p chain: @p named, what the chain names, with
+    // the cases of a switch whose `default` declares it; without one, those in the switch cases below the chain, which
+    // must all be cases of one switch, since at most one case is mounted.
+    static std::vector<NameEntry const*> focusedIn(Command const& cmd, std::span<ScopeInfo const* const> chain,
+                                                   NameEntry const* named) {
+        std::vector<NameEntry const*> inCases;
+        for (ScopeInfo const* const scope : chain) {
+            elementsInCases(*scope, cmd.target, inCases);
+        }
+        if (named == nullptr) {
+            for (NameEntry const* const entry : inCases) {
+                if (entry->scope->switchNode != inCases.front()->scope->switchNode) {
+                    refuse(cmd.path, "`" + cmd.target + "` is declared in the cases of two switches, at " +
+                                         inCases.front()->path + " and " + entry->path +
+                                         "; both may be mounted, so a focus cannot choose");
+                }
+            }
+            return inCases;
+        }
+        std::vector<NameEntry const*> found{named};
+        // One declared in a switch's `default` is unmounted while a case is shown: the case's own is reached then.
+        for (NameEntry const* const other : inCases) {
+            std::string const fallback =
+                other->scope->switchNode != nullptr ? other->scope->switchNode->path + "/default" : std::string{};
+            if (!fallback.empty() &&
+                (named->element->path == fallback || named->element->path.starts_with(fallback + "/"))) {
+                found.push_back(other);
+            }
+        }
+        return found;
+    }
+
+    // The names of the elements reached through a place of each part, parts inside it included; the parts are given
+    // outermost first.
+    static void noteReach(std::span<ScopeInfo* const> placed) {
+        for (ScopeInfo* const scope : placed | std::views::reverse) {
+            noteReachBelow(*scope, *scope);
+        }
+    }
+
+    // NOLINTNEXTLINE(misc-no-recursion): the scope tree, walked down through switch cases.
+    static void noteReachBelow(ScopeInfo const& scope, ScopeInfo& part) {
+        for (auto const& [name, entry] : scope.names) {
+            if (entry.category == NameCategory::Element) {
+                part.reach.insert(name);
+            }
+        }
+        for (PlaceEntry const& below : scope.below) {
+            if (below.node == nullptr) {
+                noteReachBelow(*below.scope, part);
+            } else {
+                part.reach.insert(below.scope->reach.begin(), below.scope->reach.end());
+            }
+        }
+    }
+
+    // Adds to @p target what a `focus` of @p cmd reaches through the places below @p scope, each after the @p steps
+    // that lead there. @p owner is the one part that declares it.
+    // NOLINTNEXTLINE(misc-no-recursion): the scope tree, walked down through places and switch cases.
+    void focusInPlaces(Command const& cmd, ScopeInfo const& scope, std::vector<FocusStep> const& steps,
+                       bool fromScreen, ScopeInfo const*& owner, FocusTarget& target) {
+        for (PlaceEntry const& below : scope.below) {
+            if (below.node == nullptr) {
+                focusInPlaces(cmd, *below.scope, steps, fromScreen, owner, target);
+                continue;
+            }
+            ScopeInfo const& part = *below.scope;
+            if (!part.reach.contains(cmd.target)) {
+                continue;
+            }
+            // A part that moves is the same one at every place.
+            if (part.part->moves && owner == &part) {
+                continue;
+            }
+            std::vector<FocusStep> inside = steps;
+            inside.push_back(part.part->moves ? FocusStep{.path = part.part->path, .rows = 0}
+                                              : FocusStep{.path = below.node->path, .rows = rowDepth(&scope)});
+            std::array<ScopeInfo const*, 1> const chain{&part};
+            for (NameEntry const* const entry : focusedIn(cmd, chain, elementIn(part, cmd.target))) {
+                if (owner != nullptr && owner != &part) {
+                    refuse(cmd.path, "`" + cmd.target + "` is declared in two parts this command reaches, `" +
+                                         owner->part->name + "` and `" + part.part->name +
+                                         "`; both may be mounted, so a focus cannot choose");
+                }
+                owner = &part;
+                if (target.candidates.size() >= kMaxFocusPlaces) {
+                    refuse(cmd.path, std::format("this command reaches `{}` in more than {} places", cmd.target,
+                                                 kMaxFocusPlaces));
+                }
+                if (++_placedCandidates > kMaxFocusPlacesInAll) {
+                    refuse(cmd.path, std::format("the document's `focus` commands reach more than {} places in all",
+                                                 kMaxFocusPlacesInAll));
+                }
+                target.candidates.push_back(FocusCandidate{.path = entry->element->path,
+                                                           .rows = rowDepth(entry->scope),
+                                                           .places = inside,
+                                                           .fromScreen = fromScreen});
+            }
+            focusInPlaces(cmd, part, inside, fromScreen, owner, target);
+        }
+    }
+
     // A `focus` target resolves to declarations. Without `row`: the element the scope chain names, else those in the
-    // switch cases below the chain, which must all be cases of one switch (at most one case is mounted). With `row`:
-    // the one row scope that declares it among the chain's and those below the chain through switch cases.
+    // switch cases below the chain (`focusedIn`), else those of the one part that declares it, at each of its places
+    // below the chain. With `row`: the one row scope that declares it among the chain's and those below the chain
+    // through switch cases.
     // NOLINTNEXTLINE(readability-function-cognitive-complexity): one rule per kind of target
     void checkFocus(Command const& cmd, CheckContext const& context) {
         FocusTarget target{.candidates = {}, .row = cmd.extra != nullptr};
@@ -3029,41 +3549,42 @@ private:
             target.candidates.push_back(FocusCandidate{
                 .path = elementIn(*found.front(), cmd.target)->element->path,
                 .rows = rowDepth(found.front()),
+                .places = {},
+                .fromScreen = unitOf(found.front()) != unitOf(context.scope),
             });
-        } else if (lookup(context.scope, cmd.target) != nullptr) {
-            NameEntry const& entry = require(context, cmd.target, cmd.path, {NameCategory::Element}, "an element");
-            target.candidates.push_back(FocusCandidate{.path = entry.element->path, .rows = rowDepth(entry.scope)});
-            // One declared in a switch's `default` is unmounted while a case is shown: the case's own is reached then.
-            std::vector<NameEntry const*> inCases;
-            for (ScopeInfo const* scope = context.scope; scope != nullptr; scope = scope->parent) {
-                elementsInCases(*scope, cmd.target, inCases);
+            _focusTargets.insert_or_assign(cmd.path, std::move(target));
+            return;
+        }
+        std::vector<ScopeInfo const*> chain;
+        for (ScopeInfo const* scope = context.scope; scope != nullptr; scope = scope->parent) {
+            chain.push_back(scope);
+        }
+        NameEntry const* const named =
+            lookup(context.scope, cmd.target) == nullptr
+                ? nullptr
+                : &require(context, cmd.target, cmd.path, {NameCategory::Element}, "an element");
+        for (NameEntry const* const entry : focusedIn(cmd, chain, named)) {
+            target.candidates.push_back(FocusCandidate{.path = entry->element->path,
+                                                       .rows = rowDepth(entry->scope),
+                                                       .places = {},
+                                                       .fromScreen = unitOf(entry->scope) != unitOf(context.scope)});
+        }
+        if (named == nullptr) {
+            FocusTarget placed{.candidates = {}, .row = false};
+            ScopeInfo const* owner = nullptr;
+            for (ScopeInfo const* const scope : chain) {
+                focusInPlaces(cmd, *scope, {}, unitOf(scope) != unitOf(context.scope), owner, placed);
             }
-            for (NameEntry const* const other : inCases) {
-                std::string const fallback =
-                    other->scope->switchNode != nullptr ? other->scope->switchNode->path + "/default" : std::string{};
-                if (!fallback.empty() &&
-                    (entry.element->path == fallback || entry.element->path.starts_with(fallback + "/"))) {
-                    target.candidates.push_back(
-                        FocusCandidate{.path = other->element->path, .rows = rowDepth(other->scope)});
-                }
-            }
-        } else {
-            std::vector<NameEntry const*> inCases;
-            for (ScopeInfo const* scope = context.scope; scope != nullptr; scope = scope->parent) {
-                elementsInCases(*scope, cmd.target, inCases);
-            }
-            if (inCases.empty()) {
+            if (target.candidates.empty() && placed.candidates.empty()) {
                 static_cast<void>(require(context, cmd.target, cmd.path, {NameCategory::Element}, "an element"));
             }
-            for (NameEntry const* const entry : inCases) {
-                if (entry->scope->switchNode != inCases.front()->scope->switchNode) {
-                    refuse(cmd.path, "`" + cmd.target + "` is declared in the cases of two switches, at " +
-                                         inCases.front()->path + " and " + entry->path +
-                                         "; both may be mounted, so a focus cannot choose");
-                }
-                target.candidates.push_back(
-                    FocusCandidate{.path = entry->element->path, .rows = rowDepth(entry->scope)});
+            if (!target.candidates.empty() && !placed.candidates.empty()) {
+                refuse(cmd.path, "`" + cmd.target + "` is declared in a switch's case, at " +
+                                     target.candidates.front().path + ", and in the part `" + owner->part->name +
+                                     "`; both may be mounted, so a focus cannot choose");
             }
+            target.candidates.insert(target.candidates.end(), std::make_move_iterator(placed.candidates.begin()),
+                                     std::make_move_iterator(placed.candidates.end()));
         }
         _focusTargets.insert_or_assign(cmd.path, std::move(target));
     }
@@ -3360,7 +3881,13 @@ private:
             refuse(pointerAppend(found->second->path, "divided"),
                    "an arranged `row` is drawn as a list, which draws no rules between its items");
         }
-        if (nodesNamed(*_doc->view, point.of) > 1) {
+        // A container is found by its id as it is drawn, in a part too.
+        std::size_t named = nodesNamed(*_doc->view, point.of);
+        for (auto const& [name, part] : _doc->parts) {
+            static_cast<void>(name);
+            named += nodesNamed(*part.view, point.of);
+        }
+        if (named > 1) {
             refuse(pointerAppend(point.path, "of"),
                    "an `arrange` point names one container; more than one node of the view has the id `" + point.of +
                        "`");
@@ -3991,6 +4518,8 @@ private:
     void checkKindRules(DocNode const& node, CheckContext const& context) {
         if (node.kind == "custom") {
             checkCustomProps(node);
+        } else if (node.kind == "place") {
+            checkPlace(node, context);
         } else if (node.kind == "tabs") {
             checkTabIds(node);
             checkTabsInset(node);
@@ -5344,16 +5873,20 @@ private:
     }
 
     // The head menu's entries, at every level: an entry that is chosen has an id, unique across the whole menu, since
-    // `ScreenHead::choose` names it by that id; a separator or a submenu is never chosen and takes none.
+    // `ScreenHead::choose` names it by that id; a separator, a heading or a submenu is never chosen and takes none.
     // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
     static void checkHeadMenu(std::span<DocNodePtr const> entries, std::set<std::string_view>& ids) {
         for (DocNodePtr const& entry : entries) {
             bool const submenu = !entry->partList("items").empty();
-            if (entry->flag("separator") || submenu) {
+            if (entry->flag("separator") || entry->flag("heading") || submenu) {
                 if (!entry->id.empty()) {
-                    refuse(pointerAppend(entry->path, "id"),
-                           submenu ? "a submenu is opened, not chosen, and takes no `id`"
-                                   : "a separator is a line between entries and takes no other key");
+                    std::string_view reason = "a separator is a line between entries and takes no other key";
+                    if (submenu) {
+                        reason = "a submenu is opened, not chosen, and takes no `id`";
+                    } else if (entry->flag("heading")) {
+                        reason = "a heading is not chosen and takes no `id`";
+                    }
+                    refuse(pointerAppend(entry->path, "id"), std::string{reason});
                 }
                 checkHeadMenu(entry->partList("items"), ids);
                 continue;
@@ -6215,7 +6748,7 @@ private:
     }
 
     // The chords of a cell menu's entry and of those under it: a table takes them while a cell has the focus.
-    // NOLINTNEXTLINE(misc-no-recursion): menu entries nest; parseJson bounds the depth at 64.
+    // NOLINTNEXTLINE(misc-no-recursion): menu entries nest; parseJson bounds the depth (`kMaxJsonDepth`).
     static void checkMenuChords(DocNode const& entry) {
         if (std::string const chord{entry.name("keys")}; !chord.empty()) {
             checkChord(chord, pointerAppend(entry.path, "keys"));
@@ -6225,7 +6758,28 @@ private:
         }
     }
 
+    // A heading names the entries after it: `true` beside a `label`, and nothing else but `visible`.
+    static void checkMenuHeading(DocNode const& node) {
+        if (!node.flag("heading")) {
+            refuse(pointerAppend(node.path, "heading"), "`heading` is `true`; leave it out for an entry");
+        }
+        if (node.prop("label") == nullptr) {
+            refuse(node.path, "a heading has a `label`, the text that names the entries after it");
+        }
+        bool const alone = node.events.empty() && node.parts.empty() && node.names.empty() && node.keys.empty() &&
+                           node.flags.size() == 1 && std::ranges::all_of(node.props, [](auto const& prop) {
+                               return prop.first == "label" || prop.first == "visible";
+                           });
+        if (!alone) {
+            refuse(node.path, "a heading takes no other key than `label` and `visible`");
+        }
+    }
+
     static void checkMenuItem(DocNode const& node) {
+        if (node.flags.contains("heading")) {
+            checkMenuHeading(node);
+            return;
+        }
         if (!node.flags.contains("separator")) {
             return;
         }
@@ -6493,6 +7047,11 @@ private:
             if (entry != nullptr &&
                 (entry->category == NameCategory::State || entry->category == NameCategory::Element)) {
                 out.insert(entry);
+            } else if (entry != nullptr && isArgs(*entry)) {
+                followArgs(*entry, expr, seenLets, [&](Expr const& given, ScopeInfo* place) {
+                    std::vector<std::string> inner;
+                    reads(given, place, out, inner, seenLets);
+                });
             } else if (entry != nullptr && entry->category == NameCategory::Let && seenLets.insert(entry).second) {
                 std::vector<std::string> inner;
                 reads(*entry->derivedFrom, entry->scope, out, inner, seenLets);
@@ -6645,6 +7204,11 @@ private:
                 }
             } else if (entry != nullptr && entry->category == NameCategory::State && entry->derivedFrom) {
                 out.push_back(ValueRead{.state = entry});
+            } else if (entry != nullptr && isArgs(*entry)) {
+                followArgs(*entry, expr, seenLets, [&](Expr const& given, ScopeInfo* place) {
+                    std::vector<std::string> inner;
+                    valueReads(given, place, inner, seenLets, out);
+                });
             } else if (entry != nullptr && entry->category == NameCategory::Let && entry->derivedFrom &&
                        seenLets.insert(entry).second) {
                 std::vector<std::string> inner;
@@ -6726,6 +7290,8 @@ private:
         // NOLINTBEGIN(cppcoreguidelines-avoid-const-or-ref-data-members): lives in one call, beside both
         NamedElements const& elements;
         std::vector<ValueEdge>& edges;
+        // The parts walked already: each place of one reads the same values.
+        std::set<Part const*> parts = {};  // NOLINT(readability-redundant-member-init): the walk starts with none
         // NOLINTEND(cppcoreguidelines-avoid-const-or-ref-data-members)
     };
 
@@ -6769,9 +7335,20 @@ private:
             }
             hiderEdges(walk);
         }
-        if (!top &&
-            ((spec != nullptr && (spec->flags & kScope) != 0) || node.kind == "custom" || node.kind == "switch")) {
+        if (!top && ((spec != nullptr && (spec->flags & kScope) != 0) || node.kind == "custom" ||
+                     node.kind == "switch" || node.kind == "place")) {
             hiderEdges(walk);
+        }
+        if (node.kind == "place") {
+            ScopeInfo* const placed = _partScopes.find(node.name("part"))->second;
+            if (walk.parts.insert(placed->part).second) {
+                for (CheckDecl const& check : placed->part->scope.checks) {
+                    if (check.blocking) {
+                        expressionEdges(check.assertion, placed, walk.edges);
+                    }
+                }
+                readyEdges(*placed->part->view, placed, walk);
+            }
         }
         ScopeInfo* const inner = _innerOf.at(&node);
         if (node.scope) {
@@ -7123,6 +7700,25 @@ private:
         }
     }
 
+    /// The first query read by what @p entry, the name @p expr reads, stands for: what the places of a part give, or a
+    /// `let`.
+    [[nodiscard]] static std::optional<std::string> queryBehind(NameEntry const& entry, Expr const& expr,
+                                                                std::set<NameEntry const*>& seenLets) {
+        std::optional<std::string> found;
+        std::vector<std::string> inner;
+        if (isArgs(entry)) {
+            followArgs(entry, expr, seenLets, [&](Expr const& given, ScopeInfo* place) {
+                inner.clear();
+                if (!found) {
+                    found = readQuery(given, place, inner, seenLets);
+                }
+            });
+        } else if (entry.category == NameCategory::Let && seenLets.insert(&entry).second) {
+            found = readQuery(*entry.derivedFrom, entry.scope, inner, seenLets);
+        }
+        return found;
+    }
+
     /// The first query whose value an expression reads, directly or through a `let`.
     [[nodiscard]] static std::optional<std::string> readQuery(Expr const& expr, ScopeInfo* scope,
                                                               std::vector<std::string>& locals,
@@ -7135,11 +7731,8 @@ private:
             if (entry != nullptr && entry->category == NameCategory::Query) {
                 return expr.name;
             }
-            if (entry != nullptr && entry->category == NameCategory::Let && seenLets.insert(entry).second) {
-                std::vector<std::string> inner;
-                if (auto found = readQuery(*entry->derivedFrom, entry->scope, inner, seenLets)) {
-                    return found;
-                }
+            if (auto found = entry == nullptr ? std::nullopt : queryBehind(*entry, expr, seenLets)) {
+                return found;
             }
         }
         bool const binds = bindsElement(expr.kind);
@@ -7189,6 +7782,7 @@ private:
     Document const* _doc;
     LoadOptions const* _options;
     std::deque<ScopeInfo> _scopes;
+    std::map<std::string, ScopeInfo*, std::less<>> _partScopes;
     std::map<DocNode const*, ScopeInfo*> _scopeOf;
     std::map<DocNode const*, ScopeInfo*> _innerOf;
     std::map<std::string, DocNode const*, std::less<>> _elements;
@@ -7201,6 +7795,8 @@ private:
     std::vector<std::pair<MutationDecl const*, ScopeInfo*>> _mutations;
     std::vector<std::pair<QueryDecl const*, ScopeInfo*>> _queryScopes;
     std::vector<LoadWarning> _warnings;
+    // How many places the `focus` commands checked so far reach in parts.
+    std::size_t _placedCandidates = 0;
     std::map<DocNode const*, TypeKind> _dateValueKinds;
     std::map<std::string, FocusTarget, std::less<>> _focusTargets;
     std::vector<std::string> _deriving;
@@ -7239,6 +7835,23 @@ std::expected<Type, std::string> ScopeResolver::ref(std::string_view head, std::
             return typeAlong(entry->type, head, path);
         case NameCategory::State:
         case NameCategory::Let: {
+            if (entry->category == NameCategory::Let && entry->derivedFrom == nullptr) {
+                // A part's `args`: read whole, it is read through every param.
+                for (auto& [name, param] : entry->scope->args) {
+                    if (!path.empty() && path.front() != name) {
+                        continue;
+                    }
+                    auto type = _validator.derivedType(param, name);
+                    if (!type || !path.empty()) {
+                        return type ? typeAlong(*type, name, path.subspan(1)) : type;
+                    }
+                }
+                if (!path.empty()) {
+                    return std::unexpected("the part `" + entry->scope->part->name + "` declares no param `" +
+                                           path.front() + "`");
+                }
+                return entry->type;
+            }
             auto type = _validator.derivedType(*entry, head);
             if (!type) {
                 return type;
@@ -7412,6 +8025,13 @@ KindSpec const* findKind(std::string_view kind, bool part) {
 
 std::span<KeySpec const> commonKeys() noexcept { return kCommonKeys; }
 
+bool givesCommonKey(DocNode const& node) {
+    return !node.id.empty() || !node.keys.empty() || std::ranges::any_of(kCommonKeys, [&node](KeySpec const& key) {
+        return node.props.contains(key.key) || node.names.contains(key.key) || node.flag(key.key) ||
+               node.parts.contains(key.key);
+    });
+}
+
 std::span<KeySpec const> fieldKeys() noexcept { return kFieldKeys; }
 
 }  // namespace detail
@@ -7433,6 +8053,9 @@ std::expected<Document, Refusal> loadDocument(Json const& json, LoadOptions cons
         doc.warnings = validator.takeWarnings();
         doc.dateValueKinds = validator.takeDateValueKinds();
         doc.focusTargets = validator.takeFocusTargets();
+        for (auto& [name, part] : doc.parts) {
+            part.places = validator.placesOf(name);
+        }
         return doc;
     } catch (detail::DocumentRefused const& refused) {
         Refusal refusal = refused.refusal();

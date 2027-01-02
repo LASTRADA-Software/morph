@@ -22,6 +22,7 @@
 
 #include "qt_quick/keys.hpp"
 #include "qt_quick/module_types.hpp"
+#include "qt_quick/pointer_watch.hpp"
 #include "qt_quick/relay.hpp"
 #include "qt_quick/settler.hpp"
 #include "qt_quick/table_accessible.hpp"
@@ -170,6 +171,11 @@ Context::Context(QQmlEngine& engine, QQuickItem& host, BackendOptions options)
     _rootsRelay->on(QStringLiteral("overflow"), &reportOverflow);
     _rootsRelay->on(QStringLiteral("widthUnits"), [this](QVariant const& units) { widthChanged(units.toDouble()); });
     widthChanged(_holder->property("widthUnits").toDouble());
+    _rootsRelay->on(QStringLiteral("heightUnits"), [this](QVariant const&) { _readHeight.ask(); });
+    heightChanged(_holder->property("heightUnits").toDouble());
+    _pointer = std::make_unique<PointerWatch>(
+        *_holder, [this] { surfaceChanged(); },
+        [](QQuickWindow& window) { keepFocusedEdit(window.activeFocusItem()); });
     contexts().push_back(this);
 }
 
@@ -189,6 +195,7 @@ Context::~Context() {
     if (_rootsRelay != nullptr) {
         _rootsRelay->kill();
     }
+    _pointer.reset();
     _roots.reset();
     // NOLINTNEXTLINE(cppcoreguidelines-owning-memory): the holder is the context's, made in its constructor.
     delete _holder.data();
@@ -239,6 +246,29 @@ void Context::widthChanged(double units) {
         listener(_widthClass);
     }
 }
+
+void Context::readHeight() {
+    if (!_holder.isNull() && !_holder->property("keyboardShown").toBool()) {
+        heightChanged(_holder->property("heightUnits").toDouble());
+    }
+}
+
+void Context::heightChanged(double units) {
+    std::string next = ui::heightClassOf(units);
+    if (next != _heightClass) {
+        _heightClass = std::move(next);
+        surfaceChanged();
+    }
+}
+
+void Context::surfaceChanged() const {
+    // A copy: the listener re-renders, which may replace it.
+    if (auto const listener = _onSurface) {
+        listener();
+    }
+}
+
+std::string Context::pointer() const { return _pointer->pointer(); }
 
 QQmlComponent& Context::component(QString const& type) {
     auto const found = _components.find(type);

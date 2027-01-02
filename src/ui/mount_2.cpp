@@ -57,9 +57,17 @@ constexpr std::string_view kDetailUnavailable = "The detail could not be loaded"
 // NOLINTNEXTLINE(misc-no-recursion): a submenu is a menu one level down.
 void Mounter::readMenuItems(std::vector<MenuItem> const& items, std::vector<MenuEntry>& shown,
                             std::vector<OpenItem>& kept) {
+    // A heading with no entry after it names nothing.
+    auto const dropHeading = [&] {
+        if (!shown.empty() && shown.back().heading) {
+            shown.pop_back();
+            kept.pop_back();
+        }
+    };
     for (std::size_t place = 0; place < items.size(); ++place) {
         MenuItem const& item = items.at(place);
         if (item.separator) {
+            dropHeading();
             if (!shown.empty() && !shown.back().separator) {
                 shown.push_back(MenuEntry{.separator = true, .place = place});
                 kept.emplace_back();
@@ -69,18 +77,23 @@ void Mounter::readMenuItems(std::vector<MenuItem> const& items, std::vector<Menu
         if (!item.visible.evaluate()) {
             continue;
         }
+        if (item.heading) {
+            dropHeading();
+        }
         MenuEntry entry{.label = item.label.evaluate(),
                         .icon = item.icon,
                         .keys = item.keys,
                         .checked = item.checked.evaluate(),
                         .enabled = item.enabled.evaluate(),
                         .description = item.description.evaluate(),
+                        .heading = item.heading,
                         .place = place};
         OpenItem open{.onSelect = item.onSelect, .items = {}};
         readMenuItems(item.items, entry.items, open.items);
         shown.push_back(std::move(entry));
         kept.push_back(std::move(open));
     }
+    dropHeading();
     if (!shown.empty() && shown.back().separator) {
         shown.pop_back();
         kept.pop_back();

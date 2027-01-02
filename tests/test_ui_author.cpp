@@ -619,6 +619,13 @@ TEST_CASE("a menu button writes its style and trigger, and a separator writes no
           R"("icon":"more","emphasis":"ghost"})");
 }
 
+// Mutations: write a heading's other keys (the loader refuses them); leave `heading` out (an entry that does nothing).
+TEST_CASE("a menu heading writes its label and when it is shown, and nothing else", "[ui][author]") {
+    CHECK(text(ui::menu({ui::menuHeading("File"), {.label = "Open"}, ui::menuHeading("Edit", false)}).json()) ==
+          R"({"kind":"menu","items":[{"heading":true,"label":"File"},{"label":"Open"},)"
+          R"({"heading":true,"label":"Edit","visible":false}]})");
+}
+
 // Mutation: drop `onRemove` from the badge's writer.
 TEST_CASE("a removable badge writes its remove commands and label", "[ui][author]") {
     CHECK(text(ui::badge({.text = "Result", .onRemove = ui::notify("gone"), .removeLabel = "Drop Result"}).json())

@@ -548,3 +548,45 @@ TEST_CASE("tui::Frontend: the width class is the screen's columns, and a resize 
     // 70 columns are compact; 90 and then 100 are both medium, reported once.
     CHECK(heard == std::vector<std::string>{"compact", "medium"});
 }
+
+namespace {
+
+/// A shell that records the backend's height class and pointer when it mounts and at each report after.
+struct SurfaceShell final : ui::MountedShell {
+    SurfaceShell(ui::IViewBackend& backend, std::vector<std::string>& heard) : _backend{&backend} {
+        auto const note = [&backend, &heard] { heard.push_back(backend.heightClass() + " " + backend.pointer()); };
+        note();
+        backend.setOnSurface(note);
+    }
+    ~SurfaceShell() override { _backend->setOnSurface({}); }
+    SurfaceShell(SurfaceShell const&) = delete;
+    SurfaceShell& operator=(SurfaceShell const&) = delete;
+    SurfaceShell(SurfaceShell&&) = delete;
+    SurfaceShell& operator=(SurfaceShell&&) = delete;
+
+private:
+    ui::IViewBackend* _backend;
+};
+
+}  // namespace
+
+// Mutations: count a row as one unit (40 rows are then still compact); report each resize, not each new class.
+TEST_CASE("tui::Frontend: the height class is twice the screen's rows, and a resize reports a new class",
+          "[tui][frontend]") {
+    Rig rig{{.width = 90, .height = 30}};
+    std::vector<std::string> heard;
+    morph::reactive::TimerHandle grow;
+    static_cast<void>(
+        rig.runShell([&rig, &heard, &grow](
+                         ui::AppContext& context, ui::IViewBackend& backend,
+                         std::expected<ui::Bundle, ui::ConnectError> /*opened*/) -> std::unique_ptr<ui::MountedShell> {
+            grow = context.scheduler().after(10ms, [&rig] {
+                rig.output->resize({.width = 90, .height = 40});
+                rig.source.pushEvents({core::tui::ResizeEvent{.columns = 90, .rows = 40},
+                                       core::tui::ResizeEvent{.columns = 90, .rows = 50}});
+                rig.source.closeInput();
+            });
+            return std::make_unique<SurfaceShell>(backend, heard);
+        }));
+    CHECK(heard == std::vector<std::string>{"compact fine", "medium fine"});
+}

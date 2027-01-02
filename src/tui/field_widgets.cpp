@@ -104,6 +104,7 @@ public:
         if (auto const* mouse = std::get_if<::core::tui::MouseEvent>(&event)) {
             return owner().pointer(*mouse);
         }
+        owner().context().userActs();
         if (!owner().actionable() || owner().blockedByDialog()) {
             return EventResult::Ignored;
         }
@@ -114,10 +115,17 @@ public:
         return key == nullptr || own != EventResult::Ignored || isActivation(*key) ? own : owner().targetChord(*key);
     }
 
+    void onFocus() override {
+        if (owner().context().givenUp == this) {
+            owner().context().userActs();
+        }
+    }
+
     /// Completes what was typed, unless the owner is being destroyed (it unregisters this view before clearing the
     /// focus) or the user cannot reach it. The owner's handler may destroy it, so nothing is touched afterwards.
     void onBlur() override {
-        if (owner().context().ownerOf(this) != &owner() || !owner().actionable() || owner().readOnly()) {
+        if (owner().context().ownerOf(this) != &owner() || owner().context().givenUp == this ||
+            !owner().actionable() || owner().readOnly()) {
             return;
         }
         _fields->left();

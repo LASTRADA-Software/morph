@@ -24,6 +24,20 @@ API surface).
   prop of type `file` gets the fetched picture with its state, one of type `data` is
   JSON with decimals as plain numbers, and a component whose node has a `sizing`
   fills it; before, only the column around it did.
+- **A document may nest 80 levels**, where 64 was the bound (`kMaxJsonDepth`). A
+  client or server of an earlier version refuses a document deeper than 64.
+- **Esc commits nothing.** A chord declared as `Esc`, as documents and the
+  `cancel` of a dialog or drawer do, no longer commits the focused field before
+  its handler runs; only `Escape` was left out before. Nor does a field commit
+  that the handler, or Esc closing a dialog, hides or takes the focus from.
+- **Several entries in a row read once.** While runs that declare
+  `changesInstance` on one instance are on their way, their replies only mark
+  the instance's queries, which are read after the last answer, or
+  `SessionOptions::queryHold` (600 ms) after the first run. Each reply used to
+  read them all. A query is `pending` from the mark until the newest value is
+  there, as before. A single run, a `refetch`, and the rows a reply carries are
+  not held back. A screen that counts on a read after each of several replies
+  says `refetch` in its `onSuccess`.
 - **`ProcedureContext::acquire` returns references** to handles the context keeps,
   as a `std::tuple<Acquired<Models>&...>`. `auto [a, b] = ...` and `std::get` work
   as before; a handle that is to outlive the context must be copied.
@@ -87,6 +101,26 @@ API surface).
 
 ### Added
 
+- **The height of the window and the pointer, for documents.** `{"env":
+  "heightClass"}` is `compact`, `medium` or `expanded` as `widthClass` is, and
+  `{"env": "pointer"}` is `fine` or `coarse` by the last press
+  (`IViewBackend::heightClass`, `pointer`, `setOnSurface`, all with defaults).
+- **A part that moves.** With `"moves": true` a part is built once and goes to
+  the first of its places whose `when` holds, with what is typed in it, the
+  focus and the selection. A back end must implement the new
+  `ContainerWidget::takeChild`. `Scope::movingPart` and `placeWhen` write it.
+- **How large a document is.** `documentSize` answers a document's bytes, its
+  nesting and its largest expression, with their paths, also for one the loader
+  refuses.
+- **Several conditions in one `if`.** `{"if": [c1, a1, c2, a2, b]}` nests no
+  deeper with each condition; the builder's `cond` takes a list.
+- **Parts: a piece of a screen written once and placed several times.** A
+  screen's `parts` declare them, a `place` node shows one, and `args` passes
+  values. Each place has its own scope. A document keeps its parts as parts, so
+  it nests less and each is checked once. `Scope::part`, `arg` and `place` write
+  them. A reader without parts refuses such a document.
+- **Headings in a document's menus.** A menu entry with `"heading": true` and a
+  `label` names the entries after it (`ui::menuHeading`, `ui::MenuItem::heading`).
 - **`morph::Secret<T>` keeps a password out of the journal.** The handler and the
   client get the value of such a member; the journal entry holds `"[secret]"`, a
   parse error does not quote it, a stored job refuses the action at compile time,

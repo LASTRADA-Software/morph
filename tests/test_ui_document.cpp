@@ -251,7 +251,8 @@ TEST_CASE("ui document: a refusal names the document", "[ui][document]") {
     CHECK(loaded->view->kind == "text");
 
     auto const kinds = morph::ui::nodeKinds();
-    CHECK(kinds.size() == 46);
+    CHECK(kinds.size() == 47);
+    CHECK(std::ranges::find(kinds, "place") != kinds.end());
     CHECK(std::ranges::find(kinds, "page") != kinds.end());
     CHECK(std::ranges::find(kinds, "pageRegion") != kinds.end());
     CHECK(std::ranges::find(kinds, "localeScope") != kinds.end());

@@ -323,11 +323,12 @@ std::unique_ptr<RowsTable> ScreenCore::makeRowsTable(ElementState& element, std:
             }
         }
         // Two dialogs, or two uses of a component, may each hold a table of the same id: each is named by where it is.
+        // The places of a part share one arrangement, so a place adds nothing.
         for (RtScope const* at = element.scope; at != nullptr;
              at = at->parent ? at->parent.get() : at->contentOf.get()) {
             if (at->owner != nullptr) {
                 qualifier += "/" + (at->owner->node->id.empty() ? at->owner->node->path : at->owner->node->id);
-            } else if (at->contentOf != nullptr && at->holder != nullptr) {
+            } else if (at->parent == nullptr && at->contentOf != nullptr && at->holder != nullptr) {
                 qualifier += "/" + (at->holder->id.empty() ? at->holder->path : at->holder->id);
             }
         }

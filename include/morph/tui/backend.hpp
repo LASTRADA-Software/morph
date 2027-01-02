@@ -131,12 +131,20 @@ public:
     /// @copydoc ui::IViewBackend::setOnWidthClass
     void setOnWidthClass(std::function<void(std::string const&)> onWidthClass) override;
 
+    /// @brief The screen's height class: its viewport's rows, two units each, classed by `ui::heightClassOf`.
+    /// @return The class.
+    [[nodiscard]] std::string heightClass() const override;
+
+    /// @copydoc ui::IViewBackend::setOnSurface
+    void setOnSurface(std::function<void()> onSurface) override;
+
     /// @brief Puts text on the clipboard through the terminal: an OSC 52 sequence written to the screen's output.
     /// @param text The text, UTF-8.
     /// @return True: the sequence was written; whether the terminal honours it cannot be known.
     bool copyText(std::string_view text) override;
 
-    /// @brief Calls the width class listener when the screen's class differs from the one last reported; a frontend
+    /// @brief Calls the listeners of the width and the height class when the screen's differ from those last reported;
+    ///        a frontend
     ///        calls it after dispatching a resize, outside the draw, so the re-render comes on the next turn.
     void refreshWidthClass();
 

@@ -75,7 +75,7 @@ using detail::EventClass;
     return false;
 }
 
-// NOLINTBEGIN(misc-no-recursion): view nodes, command lists and JSON nest; parseJson bounds the depth at 64.
+// NOLINTBEGIN(misc-no-recursion): view nodes, command lists and JSON nest; parseJson bounds the depth (`kMaxJsonDepth`).
 
 /// @brief Everything a document can cause that the base rule compares, each as a capability string, with the JSON
 ///        Pointer where the document first uses it.
@@ -102,6 +102,13 @@ public:
         }
         if (document.view) {
             node(*document.view);
+        }
+        // A part sees the names of the screen and its own, never those around its places.
+        for (auto const& [name, part] : document.parts) {
+            static_cast<void>(name);
+            enter(part.scope);
+            node(*part.view);
+            leave(part.scope);
         }
         leave(document.scope);
         // A component's fallback is a view of its own: it sees no name of the screen around it, as at load and at

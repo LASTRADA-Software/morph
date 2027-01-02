@@ -588,3 +588,29 @@ TEST_CASE("model table: with retainChanged an edited row is asked for as one to 
     change(h, {1});
     CHECK(lastQuery(h).retain == std::vector<table::RowId>{table::RowId{std::int64_t{1}}});
 }
+
+// Mutations: an edit that holds nothing (a read after each answer); one that waits behind its row's earlier edit
+// holding only once it is sent (a read between the two).
+TEST_CASE("query hold: row edits in a row read the instance's queries once, after the last answer",
+          "[ui][table][edit][hold][interpreter]") {
+    using namespace morph::ui::testing;
+    TableHarness h;
+    addEditActions(h);
+    h.extraActions.at("Lims_EditSpecimenCount")
+        .second.effects->push_back({.kind = "changesInstance", .record = std::nullopt});
+    std::string text = editDoc(R"(,"enterMoves":"none")");
+    std::string_view const view = R"("view":)";
+    text.insert(text.find(view), R"("queries":{"sum":{"model":"sample","action":"Lims_Sum"}},)");
+    auto const screen = mountEdits(h, text);
+    REQUIRE(h.dispatcher.count("Lims_Sum") == 1);
+    h.reply(h.dispatcher.last("Lims_Sum"), "1");
+    commitCount(h, "4");
+    std::size_t const first = h.dispatcher.last("Lims_EditSpecimenCount");
+    commitCount(h, "5");
+    REQUIRE(h.dispatcher.count("Lims_EditSpecimenCount") == 1);  // the same row: it waits for its turn
+    h.reply(first, R"({"rows":{"rows":[{"key":1}]}})");
+    REQUIRE(h.dispatcher.count("Lims_EditSpecimenCount") == 2);
+    CHECK(h.dispatcher.count("Lims_Sum") == 1);
+    h.reply(h.dispatcher.last("Lims_EditSpecimenCount"), R"({"rows":{"rows":[{"key":1}]}})");
+    CHECK(h.dispatcher.count("Lims_Sum") == 2);
+}

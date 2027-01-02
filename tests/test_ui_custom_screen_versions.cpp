@@ -641,3 +641,75 @@ TEST_CASE("custom screen versions: what an added element holds is not listed, th
     REQUIRE(changes.added.size() == 1);
     CHECK(changes.added.front().key == "panel");
 }
+
+namespace {
+
+/// @p view as the root column's children, with the parts @p parts.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): in the order they have in the document.
+std::string partsScreen(std::string_view head, std::string_view parts, std::string_view children) {
+    std::string text = R"({"vocab":"ui/1",)" + std::string{head};
+    if (!parts.empty()) {
+        text += R"(,"parts":{)" + std::string{parts} + "}";
+    }
+    return text + R"(,"view":{"kind":"column","id":"main","children":[)" + std::string{children} + "]}}";
+}
+
+/// The names of the parts @p text declares.
+std::vector<std::string> partNames(std::string const& text) {
+    std::vector<std::string> names;
+    morph::ui::Json const json = parsed(text);
+    auto const& object = json.get_object();
+    if (auto const* const parts = object.find("parts"); parts != object.end()) {
+        for (auto const& [name, part] : parts->second.get_object()) {
+            names.push_back(name);
+        }
+    }
+    return names;
+}
+
+constexpr std::string_view kBoxTwo = R"("box":{"view":{"kind":"column","id":"inside","children":[)"
+                                     R"({"kind":"text","id":"old","text":"Old"},)"
+                                     R"({"kind":"text","id":"late","since":"2.0","text":"Late"}]}})";
+
+}  // namespace
+
+// Mutations: walk only the view (nothing is listed); walk a part once per place (`box:late` is listed twice); key an
+// element of a part by its id alone (the choice names no change).
+TEST_CASE("custom screen versions: an element a part gained is listed once and taken over into the part",
+          "[ui][custom-screens][versions][parts]") {
+    std::string const places = R"({"kind":"place","part":"box"},{"kind":"place","part":"box"})";
+    std::string const base = partsScreen(R"("id":"lims.edit")", kBoxTwo, places);
+    std::string const copy = partsScreen(R"("id":"custom:x","knownVersion":"1.0")",
+                                         R"("box":{"view":{"kind":"column","id":"inside","children":[)"
+                                         R"({"kind":"text","id":"old","text":"Old"}]}})",
+                                         places);
+    auto const changes = changesOf(base, copy);
+    REQUIRE(changes.added.size() == 1);
+    CHECK(changes.added.front().key == "box:late");
+    CHECK(changes.added.front().id == "late");
+    std::string const updated = applied(base, copy, {.added = {{"box:late", AddedChoice::TakeOver}}, .removed = {}});
+    CHECK(childIds(updated, "/parts/box/view") == std::vector<std::string>{"old", "late"});
+    CHECK(changesOf(base, updated).added.empty());
+}
+
+// Mutations: do not add the base's part (the result names a part it lacks and is refused); keep a part that is placed
+// nowhere any more (refused too).
+TEST_CASE("custom screen versions: a place taken over brings its part and a dropped one takes it along",
+          "[ui][custom-screens][versions][parts]") {
+    std::string const plain =
+        partsScreen(R"("id":"custom:x","knownVersion":"1.0")", "", R"({"kind":"text","id":"intro","text":"Hello"})");
+    std::string const base = partsScreen(
+        R"("id":"lims.edit")", kBoxTwo,
+        R"({"kind":"text","id":"intro","text":"Hello"},{"kind":"place","id":"at","since":"2.0","part":"box"})");
+    std::string const taken = applied(base, plain, {.added = {{"at", AddedChoice::TakeOver}}, .removed = {}});
+    CHECK(partNames(taken) == std::vector<std::string>{"box"});
+
+    std::string const baseWithout =
+        partsScreen(R"("id":"lims.edit")", "", R"({"kind":"text","id":"intro","since":"3.0","text":"Hello"})");
+    std::string const copyWith = partsScreen(
+        R"("id":"custom:x","knownVersion":"1.0")", kBoxTwo,
+        R"({"kind":"text","id":"intro","text":"Hello"},{"kind":"place","id":"at","since":"1.0","part":"box"})");
+    std::string const dropped =
+        applied(baseWithout, copyWith, {.added = {}, .removed = {{"at", RemovedChoice::Drop}}});
+    CHECK(partNames(dropped).empty());
+}

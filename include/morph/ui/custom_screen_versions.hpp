@@ -39,8 +39,8 @@ enum class LayoutItemKind : std::uint8_t {
 
 /// @brief Where an element sits in the base.
 struct LayoutPlace {
-    /// @brief The id of the nearest element that holds it; empty when no element does and it sits in the document
-    ///        itself.
+    /// @brief The id of the nearest element that holds it, as `LayoutAddition::key` names it; empty when no element
+    ///        does and it sits in the document itself.
     std::string parent;
     /// @brief The JSON Pointer, from that element (or the document), of the member that holds it: `/children`,
     ///        `/tabs`, `/view/children`, `/actions`.
@@ -53,8 +53,8 @@ struct LayoutPlace {
 struct LayoutAddition {
     /// @brief An element, or a form's field.
     LayoutItemKind kind = LayoutItemKind::Element;
-    /// @brief What a choice names it by (`LayoutChoices`): an element's id, or `<form>/<field>`, where `<form>` is
-    ///        the form's id, or its action for a form without one.
+    /// @brief What a choice names it by (`LayoutChoices`): an element's id, `<part>:<id>` for one inside a part, or
+    ///        `<form>/<field>`, where `<form>` is the form's id, or its action for a form without one.
     std::string key;
     /// @brief The element's id, or the field's name.
     std::string id;

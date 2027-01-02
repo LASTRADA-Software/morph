@@ -14,7 +14,7 @@
 
 namespace morph::ui::detail {
 
-// NOLINTBEGIN(misc-no-recursion): view nodes nest, and the walk follows them; parseJson bounds the depth at 64.
+// NOLINTBEGIN(misc-no-recursion): view nodes nest, and the walk follows them; parseJson bounds the depth (`kMaxJsonDepth`).
 
 /// @brief The model types the model aliases open at one point of a document name, innermost declaration winning.
 class ModelAliases {
@@ -65,7 +65,8 @@ struct ActionUse {
 };
 
 /// @brief Collects the actions and model types a loaded document names, resolving each query's, mutation's and
-///        model-bound node's alias through the enclosing scopes, and where each action is first named.
+///        model-bound node's alias through the enclosing scopes, and where each action is first named. A part is
+///        walked once, with the screen's names open, however many places it has.
 ///
 /// Load-time validation has already resolved every alias and requires every alias to name a type, so each lookup
 /// here finds one. Component fallbacks are view trees of their own: they are walked after the screen's own scope is
@@ -89,6 +90,12 @@ public:
         enter(document.scope, true);
         if (document.view) {
             node(*document.view);
+        }
+        for (auto const& [name, part] : document.parts) {
+            static_cast<void>(name);
+            enter(part.scope, false);
+            node(*part.view);
+            leave(part.scope);
         }
         leave(document.scope);
         // A component's fallback sees none of the names of the screen around it, at load and at runtime, so it is

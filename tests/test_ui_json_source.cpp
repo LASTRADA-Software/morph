@@ -111,12 +111,13 @@ TEST_CASE("pointerOffset finds a member's name, an element, and escaped tokens i
     CHECK_FALSE(morph::ui::pointerOffset("{\"a\": [1, 2", "/a/5").has_value());
 }
 
-// Mutation: drop the depth bound (the 70-deep pointer is found).
+// Mutation: drop the depth bound (the pointer below it is found).
 TEST_CASE("pointerOffset stops at kMaxJsonDepth", "[ui][json-source]") {
-    std::string const deep = std::string(70, '[') + "1" + std::string(70, ']');
+    constexpr std::size_t kDeep = morph::ui::kMaxJsonDepth + 6;
+    std::string const deep = std::string(kDeep, '[') + "1" + std::string(kDeep, ']');
     std::string shallow;
     std::string tooDeep;
-    for (int level = 0; level < 70; ++level) {
+    for (std::size_t level = 0; level < kDeep; ++level) {
         tooDeep += "/0";
         if (level < 10) {
             shallow += "/0";

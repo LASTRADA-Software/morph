@@ -191,6 +191,9 @@ set(MORPH_RUNTIME_TEST_SOURCES
     test_push_channel.cpp
     test_push_watch.cpp
     test_push_cache.cpp
+    test_ui_query_hold.cpp
+    test_ui_document_depth.cpp
+    test_ui_document_size.cpp
     test_push_agent.cpp
     test_mcp_transport.cpp
     test_chat_settle.cpp
@@ -460,6 +463,7 @@ set(MORPH_UI_SHELL_TEST_SOURCES
     test_ui_spotlight_recording.cpp
     test_ui_common.cpp
     test_ui_custom.cpp
+    test_ui_parts.cpp
     test_ui_shell_frame.cpp
     test_ui_shell_tours.cpp
     test_ui_shell_parts.cpp

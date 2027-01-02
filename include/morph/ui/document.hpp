@@ -539,6 +539,39 @@ struct Component {
     DocNodePtr fallback;
 };
 
+/// @brief A part: a piece of a screen's view that is written once and shown by each `place` node that names it.
+struct Part {
+    /// @brief The part's name.
+    std::string name;
+    /// @brief The declaration's JSON Pointer.
+    std::string path;
+    /// @brief What a place gives it, in declaration order; read inside as `args.<name>`.
+    std::vector<std::pair<std::string, Type>> params;
+    /// @brief Whether it is built once and moves between its places with everything typed in it.
+    bool moves = false;
+    /// @brief The JSON Pointers of the `place` nodes that name it, in document order.
+    std::vector<std::string> places;
+    /// @brief The declarations each place has of its own; those of a part that moves are one.
+    ScopeDecl scope;
+    /// @brief The view each place shows.
+    DocNodePtr view;
+    /// @brief How many objects and arrays the JSON of `view` nests, itself included.
+    std::size_t levels = 0;
+};
+
+/// @brief How many levels a document's view may nest with every part put in at its places, counted as in the JSON:
+///        as many as the text may, since building the view needs the same stack for both.
+inline constexpr std::size_t kMaxPlacedDepth = kMaxJsonDepth;
+
+/// @brief How many nodes a document's view may hold with every part put in at its places.
+inline constexpr std::size_t kMaxPlacedNodes = 50'000;
+
+/// @brief How many places of a part one `focus` command may reach.
+inline constexpr std::size_t kMaxFocusPlaces = 256;
+
+/// @brief How many places of parts all `focus` commands of a document may reach together.
+inline constexpr std::size_t kMaxFocusPlacesInAll = 4096;
+
 /// @brief A customization point (spec 5 §12b).
 struct CustomizePoint {
     /// @brief The point's name.
@@ -561,6 +594,7 @@ struct CustomizePoint {
 enum class LoadWarningKind : std::uint8_t {
     WatchFeedback,  ///< A watch of a query runs a mutation that changes data, on any change of it.
     Uncovered,      ///< A mutation whose action declares nothing, and after which nothing refreshes.
+    ContentLost,    ///< A part that moves, none of whose places stays mounted as long as the others.
 };
 
 /// @brief A finding of load-time validation that does not refuse the document.
@@ -585,12 +619,24 @@ struct LoadWarning {
     }
 };
 
+/// @brief A `place` node on the way from a `focus` command to its target.
+struct FocusStep {
+    /// @brief The `place` node's JSON Pointer.
+    std::string path;
+    /// @brief How many row scopes enclose it, within the screen's view or the part it is in.
+    std::size_t rows = 0;
+};
+
 /// @brief A declaration a `focus` command may reach: an element's node, and how many row keys key it.
 struct FocusCandidate {
     /// @brief The declaring node's JSON Pointer.
     std::string path;
-    /// @brief How many row scopes enclose the declaration (within its document or component fallback).
+    /// @brief How many row scopes enclose the declaration (within its document, part or component fallback).
     std::size_t rows = 0;
+    /// @brief The places to go through, outermost first; empty for an element outside them.
+    std::vector<FocusStep> places;
+    /// @brief Whether the command is in a part and the way starts at the screen, not at that part's place.
+    bool fromScreen = false;
 };
 
 /// @brief Where a `focus` command's target resolved: the declarations of that name it may reach. At most one of
@@ -720,6 +766,8 @@ struct Document {
     std::vector<std::string> prefetch;
     /// @brief Custom components, by name.
     std::map<std::string, Component, std::less<>> components;
+    /// @brief The parts, by name.
+    std::map<std::string, Part, std::less<>> parts;
     /// @brief Customization points, by name.
     std::map<std::string, CustomizePoint, std::less<>> customize;
     /// @brief The view; `nullptr` for the app document.
@@ -809,6 +857,11 @@ struct KindSpec {
     /// @brief The element values beyond those every element has.
     std::span<std::string_view const> values = {};  // NOLINT(readability-redundant-member-init): rows leave it out
 };
+
+/// @brief Whether a node gives one of the properties every kind takes, its `id` included.
+/// @param node The node.
+/// @return Whether it does.
+[[nodiscard]] MORPH_API bool givesCommonKey(DocNode const& node);
 
 /// @brief Why an action bar takes no `gap`, and a horizontal `forEach` directly in it takes none either.
 inline constexpr char const* kActionBarGapRefusal =

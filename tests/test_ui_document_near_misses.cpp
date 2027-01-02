@@ -174,6 +174,19 @@ TEST_CASE("ui document near misses: a text's runs, a list entry's content and an
          "/view/items/0: a separator is a line between entries and takes no other key"},
         {R"({"kind": "menu", "label": "m", "style": "button", "items": [{"separator": true, "testId": "a"}]})",
          "loads"},
+        {R"({"kind": "menu", "items": [{"heading": true, "label": "a", "visible": {"ref": "s"}}, {"label": "b"}]})",
+         "/view/items/0/visible: `visible` is string; expected bool"},
+        {R"({"kind": "menu", "items": [{"heading": true, "label": "a", "visible": false}, {"label": "b"}]})", "loads"},
+        {R"({"kind": "menu", "items": [{"heading": false, "label": "a"}]})",
+         "/view/items/0/heading: `heading` is `true`; leave it out for an entry"},
+        {R"({"kind": "menu", "items": [{"heading": true}, {"label": "b"}]})",
+         "/view/items/0: a heading has a `label`, the text that names the entries after it"},
+        {R"({"kind": "menu", "items": [{"heading": true, "label": "a", "onClick": [{"set": "n", "value": 1}]}]})",
+         "/view/items/0: a heading takes no other key than `label` and `visible`"},
+        {R"({"kind": "menu", "items": [{"heading": true, "label": "a", "enabled": false}]})",
+         "/view/items/0: a heading takes no other key than `label` and `visible`"},
+        {R"({"kind": "menu", "items": [{"heading": true, "separator": true, "label": "a"}]})",
+         "/view/items/0: a heading takes no other key than `label` and `visible`"},
     });
 }
 

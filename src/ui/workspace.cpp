@@ -523,6 +523,8 @@ std::string Workspace::shapeOf(std::vector<HeadMenuEntry> const& entries) {
     for (HeadMenuEntry const& entry : entries) {
         if (entry.separator) {
             shape += '|';
+        } else if (entry.heading) {
+            shape += '#';
         } else if (!entry.items.empty()) {
             shape += '(' + shapeOf(entry.items) + ')';
         } else {
@@ -568,6 +570,11 @@ std::vector<MenuItem> Workspace::headMenuItems(WorkspaceTabId tab, reactive::Sig
             };
         };
         item.label = Prop<std::string>{read(&HeadMenuEntry::label, std::string{})};
+        if (entry.heading) {
+            item.heading = true;
+            items.push_back(std::move(item));
+            continue;
+        }
         item.description = Prop<std::string>{read(&HeadMenuEntry::description, std::string{})};
         item.enabled = Prop<bool>{read(&HeadMenuEntry::enabled, false)};
         item.checked = Prop<std::optional<bool>>{read(&HeadMenuEntry::checked, std::optional<bool>{})};

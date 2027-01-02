@@ -78,6 +78,7 @@ refused: a lab writes dates one way everywhere, so the pattern is the applicatio
 | `showErrors` | `showErrors` | `touched`, `submit` or `always` |
 | `prefetch` | `prefetch` | Screen queries started before the screen mounts |
 | `components` | `components` | Name to `Component` |
+| `parts` | `parts` | Name to `Part` ([Parts](#parts)); a screen's only |
 | `customize` | `customize` | Name to `CustomizePoint` |
 | `view` | `view` | The root `DocNode`; required on a screen |
 | — | `knownVersion` | A custom screen's: the base version it was last saved or updated against ([Element versions](#element-versions)); a version, or the document is refused at `/knownVersion` |
@@ -168,11 +169,17 @@ A tool is controlled: it shows `value` or `selected` and reports the user's edit
 input does; it changes only when the document's binding does. A key of the other kind is refused.
 
 A `headMenuItem` part takes a `menu` entry's keys (`label`, `icon`, `keys`, `checked`, `enabled`, `onClick`,
-`items`, `separator`, `description`, `visible`; `items` are head menu items too) and `id`, a name. An entry that is
-chosen, neither a separator nor a submenu, has an `id`, unique across the whole menu, which the shell names it by
-(`ScreenHead::choose`); a separator or a submenu takes none. The shell draws the menu after the actions as one
-icon button (`more`) that opens the entries; the head's actions are never moved into it, so an author who wants an
+`items`, `separator`, `heading`, `description`, `visible`; `items` are head menu items too) and `id`, a name. An
+entry that is chosen, neither a separator, a heading nor a submenu, has an `id`, unique across the whole menu, which the
+shell names it by (`ScreenHead::choose`); a separator, a heading or a submenu takes none. The shell draws the menu after
+the actions as one icon button (`more`) that opens the entries; the head's actions are never moved into it, so an author who wants an
 action there on `compact` writes it in both with opposite `visible` conditions.
+
+**Menu headings.** `"heading": true` makes a menu entry with a `label` the heading of the entries after it, up to the
+next heading, a separator or the end of its level, in a `menu`, a table's menus and a head menu alike. It takes no other
+key but `visible`. It is never chosen, the arrow keys skip it, and it is drawn muted, which is not the look of a disabled
+entry, and told to assistive technology as text. A heading without a shown entry after it is not sent. A reader that
+does not know the key shows an ordinary entry with that label, which does nothing.
 
 An `actionButton` part is one button of a list:
 
@@ -301,7 +308,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `textInput` | `value`, `placeholder`, `mode`, `icon` (an icon of the theme's icon set, drawn at the leading edge), `unit` (text, drawn muted at the trailing edge inside the field and announced after the field's description, such as `°C`), `prefix` (text, drawn muted at the leading edge inside the field, after the icon, and announced before the field's description, such as `±`), `decimals` (an integer expression, 0 or more: the places a number is entered with, which the frontend reads, and a text with more fraction digits than the places is invalid with the error `Too many decimal places`, through the same translation key and fallback as a `form` field's (`morph.forms.error.too-precise`); it follows its expression, so a change of places with text already typed keeps the text and checks it again; a value that is not a non-negative integer means no places, -1; one is refused beside a literal `mode: multiline`, and a computed one on an input that turns out multiline is reported once and left out), `emphasis` (`normal`, the default, or `prominent`: the screen's focal field, such as a scanner's, which the frontend draws so that it stands out), `align` (`start`, the default, `center` or `end`: where the text sits in the field; a literal name, and an `end` input draws its digits at one width each) — `unit`, `icon`, `prefix`, `emphasis` and `align` refused beside a literal `mode: multiline`, and a computed mode that turns out multiline is reported once and its unit, icon and prefix are left out, `mono` (a literal flag: the text and the placeholder in the `mono` text role's face; also on a multiline input), `wrap` (a literal flag, default `true`, only on a multiline input: with `false` a line longer than the field stays whole and the field scrolls sideways, as source text is read; refused beside a literal `mode` that is not `multiline`, and left out of a computed mode that turns out not to be multiline), `commitOn` (`change`, `blur`, `enter`), `label`, `showLabel` (a literal `bool`; default `false`), `onChange`, `onCommit`, `onSubmit` | `value`, `draft`, `dirty`, `focused`, `touched` |
 | `checkbox` | `label`, `checked`, `onToggle`, `onChange` | `checked` |
 | `select` | `options`, `selected`, `selectedLabel`, `multiple`, `search` and `onSearch` ([below](#select)), `style` (`dropdown`, the default, `radio`, or `segmented`: every option one segment of a row, one marked; a constant is checked at load, and a computed one that names none is reported once and drawn as a dropdown), `label`, `showLabel`, `onStale` (`clear`, `keep`), `onChoose`, `onChange` | `selected`, `selectedOption` |
-| `menu` | `items`: parts `{label, icon, keys, checked, enabled, onClick, items, description, visible}` (`description` a muted line of help with the entry; `visible` a condition, a hidden entry left out), or `{separator: true}` alone, a line between entries; `style` (`bar`, the default, or `button`: one button that opens the entries); for `style: button`, the trigger's `label`, `icon` and `emphasis` (as a button's) | |
+| `menu` | `items`: parts `{label, icon, keys, checked, enabled, onClick, items, description, visible}` (`description` a muted line of help with the entry; `visible` a condition, a hidden entry left out), or `{separator: true}` alone, a line between entries, or `{heading: true, label, visible}`, the heading of the entries after it (below); `style` (`bar`, the default, or `button`: one button that opens the entries); for `style: button`, the trigger's `label`, `icon` and `emphasis` (as a button's) | |
 | `group` | `label` (the legend, drawn in the `label` text role), `required` (the legend's mark only: a group has no value, so no `Required` is derived from it), `description` (a line under the children), `errors` (as on an input), `gap`, `children` | |
 | `column`, `row` | `children`, `gap`, `padding` (a spacing step, 0 to 5, that insets the children from every edge, default 0; or the constant list `{"lit": [vertical, horizontal]}` of two steps, each 0 to 5, for the ends and the sides apart; any other `lit` list is refused at load, a computed padding is one step, and one that yields a list is reported once and taken as 0), `pageEdge` (a literal boolean, default `false`: the stack insets its own content, so as the screen's shown root it lies at the page's edges and the shell does not inset the page; it means nothing anywhere else, and the loader does not refuse it there), `headJoined` (a literal boolean, default `false`, which needs `pageEdge` on the same stack and is refused without it: the stack's first child continues the head's block. As the shell's shown root the shell then draws its top bar on the `toolbarJoined` surface, with no rule under it, and the first child draws the rule under the whole block: `pinned`'s divided column draws it under its top bar, a `tabs` strip its own, and a hand-made root is `divided`), `selected` (a condition: this stack is the chosen entry of a list, as a check box inside it says. While true it draws the accent's 3 px bar at its leading edge, down its whole height, over its surface and under its children, clipped to its own surface's shape; there is no fill, so a `surface` chosen by condition and the bar compose, and no click: the control inside is the one target. The bar lies inside the stack's leading padding, so a stack with `selected` and no leading padding draws it over its first 3 px: give it padding. The stack becomes a `Grouping` for assistive technology unless it names a role, reports `selectable` and follows the condition as `selected`; name it, as an unnamed group is one screen readers pass over. A `grid` refuses it), `align` (across the axis: `start`, `center`, `end`, `stretch`, the default), `justify` (the spare length along the axis while no shown child stretches: `start`, the default, `center`, `end`, `between`, in equal gaps never less than `gap`); a `row` also takes `wrap` (a literal boolean, default `false`: the children continue on the next line when they do not fit, as the `StackWidget` row of the backend contract says; a `column` has no `wrap`, and the loader refuses it there); `divided` (a literal boolean, default `false`: a 1 px rule in the theme's divider colour is drawn between each two shown children, centred in the gap and taking 1 px of its own, so a gap of 0 still separates them; a column's rule is horizontal and a row's vertical, the line's height; the terminal draws none; the loader refuses it on a `row` that also has `wrap`, since a rule between lines and within them would be two rules) | |
 | `grid` | `children`, `gap`, `columns` (that many equal columns; a content-sized grid is as wide as its widest cell times the columns), `tracks` (in place of `columns`; parts `{width, align}`, one per column: `width` a sizing, default `{"stretch": 1}`, as a table column's; `align` `start`, the default, `center` or `end`, where a text's text and a label-width cell sit across the column, as a table column's `align`; a container cell fills it), `align` (each cell's content in its row, as a row's), `minColumnWidth` (a literal integer, 1 to 64 units: the grid shows as many of its `columns` as fit that width, at least one, so its columns follow the room the grid is given, not the window; it needs `columns` (absent, or a literal 1, has nothing to drop) and refuses `tracks`, which size their own columns; a computed value is refused. The grid's height follows the columns shown) | |
@@ -336,6 +343,7 @@ weight and face, so `{role: display, tone: err}` is a large red figure.
 | `form` | `model`, `action` (required), `schema` (an expression giving a definition record `{definition, version, schema}`, read once when the form is declared, that the form builds from instead of the catalog's schema; [`../forms/definition_values.md`](../forms/definition_values.md#in-ui1--a-form-whose-schema-comes-from-data)), `into` (with `schema`, required: the action member the fields' values go in, as a `DefinitionValues`), `with` (with `schema`: a record of the action's other members, read when the form submits), `prefill`, `key` (the identity of the record `prefill` holds), `submit` (`explicit` or `auto`; absent keeps the schema's mode), `showErrors` (not followed yet, and reported as such when the form is declared: [Not yet lowered](interpreter.md#not-yet-lowered)), `fields` (field name to overlay of expressions: `omit`, `hidden`, `label`, `unit`, `decimals`, `widget`, `blankAs`; an overlay may also name a `component` that draws the field, with `props`, a record of expressions. An overlay whose `widget` is the literal `grid` may give a `grid` part, the keys a `table` over a `form` takes beside its `form` and `field` (`columns`, `enterMoves`, `walk`, `onActivate`, `layout`, `onLayoutChange`, `configurable`, `onFiltersChange`, `cellMenu`, `headerMenu`, `headerEnabled`, `testId`), read as such a table's are: the grid that draws the field is that table; a `grid` part beside any other `widget` is refused, "a field's `grid` gives a grid widget its columns; give it `widget: \"grid\"`". An overlay's `decimals` overrides the schema's `x-decimalPlaces` for that field and means exactly what the key means in `InstanceConstraints`: the canonical unit's entry places (the most fraction digits it accepts) and the wire `dp`. Another unit of a Quantity keeps its own places, so a unit switch never rewrites or rejects a draft by places that belong to another unit; a literal overlay and a served key mean the same. On a Decimal, a Quantity and a plain Number it bounds what is accepted and is the places a value is shown at (on a Number, in place of `x-displayDecimals`); on an Integer it does nothing. A prefill is shown at the places the expression gives when it loads (the canonical unit's, as a served key would show it; the schema's when it gives none), so a Decimal or Quantity record with fewer places than the schema loads without trailing zeros, a Number record with fewer places is padded with zeros to them, and one with more places is not rounded. It follows its expression: a change re-checks the draft the field holds, a prefilled one included, which stays as typed and shows the field's `too-precise` error when it no longer fits. An expression that gives no places (null, negative, not an integer) restores the schema's places, whatever it gave before. The form builds from the catalog's static schema for the action, so the overlay is how a screen gives a field its record's places; the schema a form builds from is not decorated per instance, which is also why an instance's `minimum` and `maximum` have no client half here), `onSubmit`, `onSuccess`, `onError`, `title`, `submitLabel`, `showStatus` (a literal `bool`; default `true`), `columns` (a literal integer, 1 to 12), `fieldLayout` (`stacked`, the default, or `inline`: each label beside its control), `captionWidth` (the width of the inline label column in units, a literal integer from 1 to 64, refused without `fieldLayout: inline`; absent keeps the engine's 16; it is the document spelling of `inlineLabelWidth`, and means what it means on `keyValue`), `derive` (an action of the form's model, checked against the catalog as the form's `action` is, that the form calls with `{"body": <the body as far as it encodes>}` after a grid's commit to load its derived members, [`../table/editing.md`](../table/editing.md#derived-values)), `deriveDebounce` (a literal integer, milliseconds of no commit before a round of derived values, default 150: a round evaluates the action, for its computed members, and calls `derive` when the form names one, so the debounce times both and is taken without `derive`; refused when it is not a literal of 0 or more, "`deriveDebounce` is a literal count of milliseconds, 0 or more") | `ready`, `body`, `submitted`, `pending`, and each field as a record of `value`, `draft`, `valid`, `required`, `visible`, `readonly` and `errors` (`form.field.value`) |
 | `collection`, `wizard` | `model`, `action` (required), and `submitLabel`, `showStatus`, `columns`, `fieldLayout` and `captionWidth` as on `form`, reaching every form the view draws; `title` replaces its heading | |
 | `custom` | `name` (required), `props` (record of expressions), `on` (record of command lists) | |
+| `place` | `part` (required, a declared part's name), `args` (record of expressions); it gives a part a place ([Parts](#parts)) | |
 
 `gap` and `padding` are spacing steps, 0 to 5 ([`view_tree.md`](view_tree.md)); the mount clamps any other value.
 
@@ -373,6 +381,68 @@ and keeps a dialog from `ready`. A group counts as touched once any element insi
 policy its message shows as soon as the user has acted inside it.
 
 A node list is an array of nodes or one node. `nodeKinds()` lists the kinds.
+
+### Parts
+
+A part is a piece of a screen's view that is written once and shown by each `place` node that names it:
+
+```json
+"parts": {
+  "address": {
+    "params": { "title": "string", "wide": "bool?" },
+    "scope": { "state": { "open": { "type": "bool", "init": true } } },
+    "view": { "kind": "panel", "title": { "ref": "args.title" }, "children": [] }
+  }
+}
+```
+
+```json
+{ "kind": "place", "part": "address", "args": { "title": "Delivery" } }
+```
+
+- **Kept, not expanded.** A loaded `Document` holds each part once (`Document::parts`). It is checked once and lowered
+  at each place.
+- **What a part sees.** Its scope is a child of the screen's: a name resolves in the part first, then in the screen. It
+  sees nothing of what surrounds a place: not its `row`, not what a dialog or a row there declares, not its `event` or
+  `boundary`. What it needs of them is passed in `args`.
+- **Arguments.** A place's `args` are read where the place is, and followed. Inside the part they are `args.<name>`, and
+  `args` cannot be declared there. An argument the part does not declare, a missing one whose type is not optional, and
+  one that does not fit its type are refused at the place. An optional one left out is `null`.
+- **One scope per place.** Each place has its own states, element values, queries and mutations, so two places never
+  share typed text. The ids inside a part are unique within the part and are no names of the screen.
+- **Around a part.** A dialog around a place counts the part's errors in its `ready`, a `reset` of it resets the part,
+  and a `localeScope` formats it. `close: self` inside a part closes only a dialog or drawer of the part's own.
+- **`focus` reaches into parts.** A target the scope chain does not name is looked for in the parts placed below the
+  chain, through places and `switch` cases, never into a row, a dialog or a drawer. Two parts that declare it, or a part
+  and a case, are refused. Of several places of one part the first in document order that is mounted and takes the focus
+  gets it; a command may reach at most 256 (`kMaxFocusPlaces`), all commands together 4,096
+  (`kMaxFocusPlacesInAll`). Nothing else reads into a part.
+- **Common properties.** A place that gives one (`id`, `visible`, `sizing`, …) has a column around the part that carries
+  them; any other place shows the part's view itself. A part's view root takes no `alignSelf`, `bleed` or `percent`,
+  since what it stands in differs by place.
+- **Refused:** a place of an undeclared part, a part that is placed nowhere, `parts` in the app document, a place inside a
+  component's fallback, and parts that contain each other ("the parts form a cycle: A → B → A").
+- **Bounds.** With every part put in at its places, the view nests at most 80 levels (`kMaxPlacedDepth`), counted as in
+  the JSON, and holds at most 50,000 nodes and node parts (`kMaxPlacedNodes`). A place adds two levels to those of its
+  part's view, as a column does, and one with a common property four. Both are computed from one total per part before anything is checked or lowered, so a document
+  that multiplies parts costs nothing.
+- **Paths.** A refusal, a report at run time and a JSON Patch name a node of a part where it is written,
+  `/parts/<name>/view/...`.
+- **A table in a part** keeps its arrangement under its own id, without the place: every place of the part shares it, and
+  a table that moves into a part keeps what its users arranged.
+- **A part that moves** has `"moves": true`. It is built once and shown by one place at a time: the first in document
+  order of those mounted whose `when` (a condition; absent, it holds) is true. At a change the finished part goes to the
+  other place with everything typed in it, its focus, selection, queries and scroll positions; a running call goes on,
+  and no field commits because of the move. All conditions are read together, so a change from one place to another is
+  one move. While no place holds, the part stays where it is, hidden. It lives as long as one of its places is mounted:
+  two places in different cases of one `switch` are never mounted together and hand nothing over, so places that do are
+  told apart by `when`. Cases of two switches that change together hand nothing over either where the one that goes comes
+  first. A part whose places are in different such cases, with none around all the others, loads with the warning
+  `ContentLost`. Such a part takes no `params`, since its places may differ, and reads the screen; its places
+  are in the screen's view or a `switch` case there, not in a row, a dialog, a drawer or another part; and they give no
+  `visible`. What surrounds a place, such as a `localeScope`, does not reach into it. `when` is refused on a place of
+  any other part.
+- **Older readers** refuse the document, since `place` is a node kind they do not know.
 
 ### Element versions
 
@@ -586,7 +656,7 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
 - **Scopes.** The screen is a scope; so is every `dialog` and `drawer`, every `switch` case, and
   every row of a `forEach` or `table`. A scope-creating node writes its declarations under
   `"scope"`. A component's fallback is a scope of its own with no parent: it sees its `props` and
-  nothing of the screen.
+  nothing of the screen. Each place of a [part](#parts) is a scope whose parent is the screen's.
 - **What a scope declares.** Its params (the screen), model aliases, state, `let`, queries,
   mutations, the ids of the elements inside it that belong to no nested scope, and the transfer ids
   of the `upload` commands in it. All share one namespace per scope; a name declared twice is
@@ -666,7 +736,8 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   optional type, a list literal only with elements the element type holds). A `set` with a path writes into a
   record, so it names state typed `record` (or with no type) and never an input, whose draft is written whole.
 - **Cycles.** The `let` graph, the state inits, the watch graph, the element values and the component fallbacks
-  are acyclic. A state's `init` is in the graph whether or not the state declares its `type`. A watch's edges run
+  are acyclic, and no part contains itself. A read of a part's `args` counts as a read of what every place of it gives,
+  all places taken together. A state's `init` is in the graph whether or not the state declares its `type`. A watch's edges run
   from what it writes (`set`, `reset`) to the watches that read it in `on`, directly or through
   `let`; a watch that writes what it reads is a cycle of one. An element value's edges run from the value to the
   element values its own properties read, directly or through `let`: `visible` and `enabled` read those keys, the
@@ -689,14 +760,14 @@ at a time and the rest in document order; there is no load-on-scroll, so a long 
   `queries`, `mutations`, `watch` or `checks`: it reads the form in the scope around it and opens none of its own
   ("a table over a form or `layoutRows` has no scope of its own; declare this around it").
 - **An `arrange` point is in the view.** The `of` of an arrangement names a container of the document's own view, not
-  one inside a component's fallback, which is no part of the screen.
+  one inside a part or a component's fallback.
 - **Targets.** `set` names state, an input (`textInput`, `checkbox`, `select`, `dateTimeInput`,
   `slider`) or `app.name`, never a table: a table's selection changes through state its `selection` binds, and the
   refusal says so; `reset` state or a dialog; `run`, `signIn` and `upload` a mutation;
   `refetch` a query; `open` and `close` a dialog or drawer (`close` also `self`: the innermost dialog or drawer whose
-  content holds the command, or the screen when there is none; inside a component, only a dialog or drawer of the
-  component's own); `focus` an element of the command's scope chain, or else one declared in the `switch` cases
-  reachable below that chain (down through cases only, never into a row, dialog, drawer or component): the
+  content holds the command, or the screen when there is none; inside a component or a part, only a dialog or drawer
+  of its own); `focus` an element of the command's scope chain, or else one declared in the `switch` cases
+  or the [parts](#parts) reachable below that chain (never into a row, dialog, drawer or component): the
   declarations there must all be cases of one switch, since at most one case is mounted, and two switches declaring
   the name are refused with both paths. `focus` with `row` (an expression of a row key) names an element of a
   `forEach`'s or table's row scope: the one row scope declaring it among the command's own and those below its scope
@@ -783,17 +854,21 @@ where the session, the client environment, queries, mutations or the message cat
 `ui::Refusal` is the document id, a JSON Pointer (RFC 6901) into the document, and the reason;
 `message()` prints `document <id> at <path>: <reason>`. A refusal from inside an expression points
 at the expression node. Text that is not JSON (`loadDocumentText`), text that ends inside
-an object or array included, is refused at the root, and so is text nested deeper than 64
-objects and arrays (`kMaxJsonDepth`), which is checked before the JSON parser runs.
+an object or array included, is refused at the root, and so is text nested deeper than 80
+objects and arrays (`kMaxJsonDepth`), which is checked before the JSON parser runs. The bound is what every recursive
+pass over a document is measured to hold on a 1 MB stack. `documentSize(text)` (`document_size.hpp`) measures a
+document without loading it: its bytes, its nesting with the two deepest places, and its largest expression with its
+path. It answers for a refused document too, so an application can test how far its screens are from the bounds.
 
 ## Warnings
 
 `Document::warnings` holds the `LoadWarning{kind, path, text}` findings that do not refuse the document, in the order
-found; `message(documentId)` prints them as a refusal is printed. They need the catalog's `action` lookup, and a
-document loaded without it has none.
+found; `message(documentId)` prints them as a refusal is printed. `Uncovered` and `WatchFeedback` need the catalog's
+`action` lookup, and a document loaded without it has neither.
 
 | Kind | When |
 |---|---|
+| `ContentLost` | A part that moves has its places in different cases of one `switch`, or of several, and none around all the others. A case goes before the next one is mounted, so the part can be built anew at a change and what was typed in it is lost. A place outside the switches, also one whose `when` is false, keeps it. |
 | `Uncovered` | A mutation whose action declares nothing, not even `none`, and that has no `refetch` anywhere in its `onSuccess`. After it succeeds nothing on any screen updates. `effects::none` silences it for an action that changes nothing, such as one that opens or attaches. |
 | `WatchFeedback` | A `watch` declaration whose `source` is `any` (the default), whose `on` reads a query's value (`{"query": q}` or a `ref` to it, directly or through a `let`), and whose `do` runs (`run`, `upload`, `signIn`, at any depth) a mutation whose action declares an effect other than `none`. Another client's change refetches the query, the watch runs the mutation, and its change reaches the other client. `"source": "user"` silences it. |
 
@@ -840,7 +915,7 @@ registration reads an action's own description through it ([author.md](author.md
   nests deeper than `kMaxJsonDepth`, which every recursive pass over it relies on: before an `add`, a `replace`, a
   `copy` or a `move` runs, the depth of the value it puts (measured without recursion) plus the tokens of its `path`
   is checked, and an operation past the bound is refused as `op N (name path): the document would nest deeper than
-  64 levels`. A patch that doubles a value into itself is refused at the copy that would pass the bound, not after.
+  80 levels`. A patch that doubles a value into itself is refused at the copy that would pass the bound, not after.
   The operations follow RFC 6902 exactly: `test` compares numbers by their value, whatever kind each was read as
   (`1`, `1.0` and `1e0` are equal, and so are `0` and `-0`; an integer and a double are compared exactly, never
   through a double), objects by their members in any order and arrays element by element; a `move` whose `from`

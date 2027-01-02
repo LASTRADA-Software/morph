@@ -39,6 +39,9 @@ void Context::forget(WidgetBase& widget) {
     std::erase_if(focusedTables,
                   [&widget](TableImpl const* table) { return static_cast<WidgetBase const*>(table) == &widget; });
     std::erase(endedPresses, &widget);
+    if (givenUp == &widget.view()) {
+        givenUp = nullptr;
+    }
     if (pressed == &widget) {
         pressed = nullptr;
     }

@@ -800,6 +800,45 @@ struct Entry {
     return checks.result();
 }
 
+/// @brief Case: content that moves to another container keeps its widgets and the text a user typed, and the field
+///        does not take the move for being left.
+/// @param probe The backend under test.
+/// @return `nullopt`, or what went wrong.
+[[nodiscard]] inline std::optional<std::string> movedContentKeepsNativeState(ConformanceProbe& probe) {
+    reactive::Signal<bool> beside{probe.runtime(), false};
+    int commits = 0;
+    auto const content = std::make_shared<MovingContent const>(
+        MovingContent{.node = ui::textInput({.onCommit = [&commits](std::string const&) { ++commits; }})});
+    Mounted const view{
+        probe.runtime(), probe.backend(),
+        ui::column(
+            {.children = {ui::moving({.content = content, .order = 0, .when = [&beside] { return beside.get(); }}),
+                          ui::moving({.content = content, .order = 1})}})};
+    probe.settle();
+    ContainerWidget const& column = rootContainer(view);
+    auto const* const first = dynamic_cast<ContainerWidget*>(probe.childAt(column, 0));
+    auto const* const second = dynamic_cast<ContainerWidget*>(probe.childAt(column, 1));
+    if (first == nullptr || second == nullptr || probe.childCount(*second) != 1) {
+        return "two places of one content do not show it in the one that holds";
+    }
+    Widget* const field = probe.childAt(*second, 0);
+    probe.type(*field, "edited");
+    probe.settle();
+    commits = 0;
+    Checks checks;
+    beside.set(true);
+    probe.settle();
+    checks.that(probe.childCount(*second) == 0, "the container it was taken from still holds the content");
+    checks.that(probe.childAt(*first, 0) == field, "moving the content replaced its widget");
+    checks.text("the field after it moved; takeChild must keep a widget's native state", "edited",
+                childTexts(probe, *first));
+    beside.set(false);
+    probe.settle();
+    checks.text("the field after it moved back", "edited", childTexts(probe, *second));
+    checks.that(commits == 0, "a field that moved committed what was typed as if it had been left");
+    return checks.result();
+}
+
 /// @brief Case: a Dialog holds its content only while it is open.
 /// @param probe The backend under test.
 /// @return `nullopt`, or what went wrong.
@@ -6197,7 +6236,7 @@ struct MinColumnGridSpec {
 /// loops over these with its own `ConformanceProbe`.
 /// @return The cases.
 [[nodiscard]] inline std::span<ConformanceCase const> conformanceCases() {
-    static std::array<ConformanceCase, 90> const cases{{
+    static std::array<ConformanceCase, 91> const cases{{
         {.name = "a Text shows its constant text", .run = detail::textShowsItsText},
         {.name = "a bound Text updates once per batch and not for an equal write",
          .run = detail::boundTextUpdatesOncePerChange},
@@ -6212,6 +6251,7 @@ struct MinColumnGridSpec {
         {.name = "a ForEach updates a kept row in place", .run = detail::forEachUpdatesInPlace},
         {.name = "a ForEach follows inserts, removals and reorders", .run = detail::forEachInsertsRemovesReorders},
         {.name = "a moved widget keeps its native state", .run = detail::movedRowKeepsNativeState},
+        {.name = "moved content keeps its native state", .run = detail::movedContentKeepsNativeState},
         {.name = "a Dialog holds its content only while open", .run = detail::dialogHoldsContentWhileOpen},
         {.name = "a new Dialog is closed and a closed Dialog takes no input", .run = detail::closedDialogTakesNoInput},
         {.name = "a widget inside a hidden, disabled or collapsed container takes no input",

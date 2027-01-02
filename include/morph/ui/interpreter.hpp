@@ -472,10 +472,19 @@ struct SessionOptions {
     /// @brief The most values one paste into a grid writes or drops; a larger block is refused in the grid's status
     ///        line and nothing is written.
     std::size_t maxPasteCells = 10'000;
-    /// @brief The longest a model-backed table with `retainChanged` holds back the refetches its change events cause
-    ///        while an action of this session that changes it runs, waited for on `scheduler`: within it a row the
-    ///        action changed never leaves the view and comes back, past it other users' changes are not held up.
+    /// @brief The longest a model-backed table with `retainChanged` holds its refetches back while an action that
+    ///        changes it runs, from the first such action, waited for on `scheduler`; without one nothing is held.
+    ///
+    /// Within it a row the action changed never leaves the view and comes back; past it other users' changes are not
+    /// held up.
     std::chrono::milliseconds retainHold{2000};
+    /// @brief The longest the queries of an instance wait for the runs that change it, from the first of them, so that
+    ///        several in a row read once; waited for on `scheduler`, without which nothing is held. Zero holds
+    ///        nothing.
+    ///
+    /// It is how far results may lag behind a user who enters one value after another without a pause. Shorter than
+    /// `retainHold`, since what ends early here costs one more read and not a row that jumps.
+    std::chrono::milliseconds queryHold{600};
     /// @brief The application's id: the `application` of every table-state key.
     std::string application;
 };
@@ -590,8 +599,11 @@ struct MORPH_API CacheEntry {
     reactive::Signal<std::string> errorKind;
     /// @brief The last failure's action refusal; `null` when none or when it was not a refusal.
     reactive::Signal<Value> refusal;
-    /// @brief Whether a request is in flight.
+    /// @brief Whether a newer value is on its way: a request is in flight, or one is `owed`. What a document reads as
+    ///        the query's `pending`, so it never takes a value known to be old for the newest.
     reactive::Signal<bool> pending;
+    /// @brief Whether a request is in flight; an entry that is only `owed` one has none, and may be fetched.
+    bool inFlight = false;
     /// @brief The value the server last confirmed.
     Value confirmed;
     /// @brief The optimistic writes still waiting, oldest first.
@@ -605,6 +617,14 @@ struct MORPH_API CacheEntry {
     /// @brief Marked stale while a fetch was in flight: that fetch may have read before the change, so when it
     ///        settles the entry stays stale and fetches once more.
     bool refetchAfter = false;
+    /// @brief A write was put into the value while a fetch was in flight, which settles over it: the fetch that
+    ///        follows waits for no run, or the write would be gone from view until the last one is answered.
+    bool patchedInFlight = false;
+    /// @brief Marked stale while a run held its instance's reads: fetched when the hold ends, unless a fetch went out
+    ///        before.
+    bool owed = false;
+    /// @brief The value came from a fetch during which the entry was marked, so it may be from before the change.
+    bool outdated = false;
     /// @brief The mounted queries using it.
     int users = 0;
     /// @brief The eviction timer, while no query uses it.
@@ -655,6 +675,8 @@ struct MORPH_API Marks {
 };
 
 class EditLanes;
+class QueryHold;
+class QueryHolds;
 class QueryRuntime;
 class RtScope;
 class ScreenCore;
@@ -1181,6 +1203,20 @@ public:
     void actionSucceeded(std::string const& typeId, std::string const& actionId, Value const& reply, ReplyUse use,
                          std::string const& instanceToken);
 
+    /// @brief Takes a run's part in holding back the reads of the instance it changes, from when the run is accepted.
+    ///
+    /// While any run holds, a mark of an entry read through the instance fetches nothing; the last run's end, or
+    /// `SessionOptions::queryHold` after the first one began, fetches what was marked. Other instances, a fetch a
+    /// person starts and a query that mounts do not wait.
+    /// @param typeId        The model type.
+    /// @param instanceToken The instance token of the alias the run goes through.
+    /// @param actionId      The action.
+    /// @return The run's hold, ended by `detail::endHold` or its last copy's end; null for an action that does not
+    ///         declare `changesInstance`, for no instance, and without a scheduler.
+    [[nodiscard]] std::shared_ptr<detail::QueryHold> holdQueries(std::string const& typeId,
+                                                                 std::string const& instanceToken,
+                                                                 std::string_view actionId);
+
     /// @brief The connection to the server was made again (spec 8 §7, "Reconnect"): sends the whole watch set with
     ///        `replace: true`, then marks every entry but an `evaluate` one stale. A mounted entry refetches, and one
     ///        whose fetch is in flight fetches once more when that fetch settles, so a change missed while the
@@ -1245,6 +1281,11 @@ public:
     /// @param entry The entry.
     static void markStale(detail::CacheEntry& entry);
 
+    /// @brief Notes that a write was put into an entry's value: a fetch in flight may have read before the write and
+    ///        would settle over it, so the entry fetches once more then, whatever run is on its way.
+    /// @param entry The entry.
+    static void markPatched(detail::CacheEntry& entry);
+
     /// @brief Runs a read action and settles with its reply's JSON text, making no cache entry and reading none.
     ///
     /// A page window's fetches go through it. The reply is not read into a `Value`: a page's `Number` cells are JSON
@@ -1279,6 +1320,32 @@ private:
     // A cap of 0 moves nothing inline, and one above the largest would not fit an envelope once encoded.
     [[nodiscard]] static SessionOptions checkedOptions(SessionOptions options);
     [[nodiscard]] static std::shared_ptr<detail::EditLanes> makeEditLanes();
+
+    friend class detail::QueryHolds;
+
+    /// @brief Refetches a marked entry, or leaves it owed while a run holds its instance's reads.
+    /// @param entry The entry.
+    void refetchUnlessHeld(detail::CacheEntry& entry);
+
+    /// @brief Refetches an entry whose fetch has settled, when it was marked meanwhile.
+    /// @param entry The entry.
+    void refetchAfterFetch(detail::CacheEntry& entry);
+
+    /// @brief Refetches what an ended hold left owed. An entry no mounted query reads any more is pending no longer.
+    /// @param typeId        The model type.
+    /// @param instanceToken The instance's token.
+    void refetchOwed(std::string const& typeId, std::string const& instanceToken);
+
+    /// @brief Refetches every entry still owed a read, after all holds were dropped.
+    void refetchAllOwed();
+
+    /// @brief Refetches @p owed, each through its mounted queries.
+    /// @param owed The entries, no longer marked as owed.
+    void refetchThese(std::vector<std::shared_ptr<detail::CacheEntry>> const& owed);
+
+    /// @brief The holds of the runs on their way, made on first use.
+    /// @return It.
+    detail::QueryHolds& queryHolds();
 
     void settleReply(detail::CacheEntry& entry, std::string const& reply);
 
@@ -1351,7 +1418,8 @@ private:
     /// @brief Marks every entry but an `evaluate` one stale and refetches the mounted ones, in one batch.
     void markAllStale();
 
-    /// @brief Marks each entry of @p marks stale and refetches it through a mounted query that uses it.
+    /// @brief Marks each entry of @p marks stale and refetches it through a mounted query that uses it, unless a run
+    ///        holds the reads of its instance.
     /// @param marks The entries.
     void markAndRefetch(detail::Marks const& marks);
 
@@ -1442,6 +1510,8 @@ private:
     std::shared_ptr<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>> _callsInFlight =
         std::make_shared<std::map<std::uint64_t, std::shared_ptr<ModelChannel>>>();
     std::shared_ptr<detail::EditLanes> _editLanes = makeEditLanes();
+    /// Last, so it is destroyed first: a run's hold that ends with the session finds it gone.
+    std::shared_ptr<detail::QueryHolds> _queryHolds;
 };
 // ---------------------------------------------------------------------------------------------------------------
 // Runtime structures
@@ -1825,6 +1895,12 @@ public:
     /// @return The declaration, or `nullptr`.
     [[nodiscard]] NameRef const* find(std::string_view name) const;
 
+    /// @brief The scope this one is on the screen in: for a component's fallback and a part, that of the node it
+    /// stands
+    ///        for; else the enclosing scope. Names are looked up through `parent` instead.
+    /// @return The scope; `nullptr` for the screen's.
+    [[nodiscard]] RtScope* around() const noexcept { return contentOf != nullptr ? contentOf.get() : parent.get(); }
+
     /// @brief The innermost row, from this scope outwards.
     /// @return The row signal, or `nullptr`.
     [[nodiscard]] reactive::Signal<Value> const* innermostRow() const;
@@ -1862,12 +1938,13 @@ public:
     /// @brief The enclosing scope.
     std::shared_ptr<RtScope> parent;
     /// @brief The scopes this one encloses directly and that are alive now, in the order they were made: a scope adds
-    ///        itself to its parent's list when it is made and takes itself out when it goes. A component fallback's
-    ///        scope, which has no parent, is listed in its `contentOf`'s.
+    ///        itself to its parent's list when it is made and takes itself out when it goes. The scope of a
+    ///        component's fallback or of a part is listed in its `contentOf`'s.
     std::vector<RtScope*> children;
-    /// @brief For a component fallback's scope, the scope its `custom` node sits in. The fallback's names are isolated
-    ///        from it, so it is not the parent, but the fallback is its content: `ready` and `reset` reach the
-    ///        fallback through it. `nullptr` for any other scope.
+    /// @brief For the scope of a component's fallback or of a part, the scope its `custom` or `place` node sits in.
+    ///        Its names are isolated from it, so it is not the parent, but what the scope holds is its content:
+    ///        `ready` and `reset` reach it through this scope, which also decides the formatting. `nullptr` for any
+    ///        other scope.
     std::shared_ptr<RtScope> contentOf;
     /// @brief The row of a row scope.
     reactive::Signal<Value> const* row = nullptr;
@@ -1882,10 +1959,13 @@ public:
     /// @brief For a scope of a table row that holds no cell content (the row's own, a cell menu's) or one cell's: an
     ///        element of another cell of the row, by its id; empty for any other scope.
     std::function<ElementState*(std::string_view element)> rowElement;
-    /// @brief For a component fallback's scope, reads the focus key of the `custom` node it is lowered for, so one
-    ///        fallback lowered for two uses keys its elements apart; empty for any other scope.
+    /// @brief For the scope of a component's fallback or of a part, reads the focus key of the `custom` or `place`
+    /// node
+    ///        it is lowered for, so what is lowered for two nodes keys its elements apart; empty for any other scope.
     std::function<std::string()> usePrefix;
-    /// @brief Whether a component's fallback is on the screen: not while the backend draws the component itself.
+    /// @brief Whether a component's fallback is on the screen: not while the backend draws the component itself. A
+    /// part
+    ///        always is.
     bool drawn = false;
     /// @brief For a scope that only a menu's entries keep: called when an entry's commands start, and answers what to
     ///        call when they are done. It keeps the scope meanwhile, since the menu may be dropped before a reply the
@@ -1921,11 +2001,8 @@ public:
     reactive::Computed<std::shared_ptr<FormatContext const>>* localeFormat = nullptr;
     /// @brief Whether the scope declares nothing: the elements of its nodes are the enclosing scope's.
     bool transparent = false;
-    /// @brief For the scope of a component's fallback, whose names are isolated from the use site's: the use site's
-    ///        scope, which still decides the formatting.
-    std::shared_ptr<RtScope> formatSource;
     /// @brief The node that holds this scope: the switch of a case, the forEach, tree or table of a row, the `custom`
-    ///        node of a component fallback; `nullptr` for any other scope.
+    ///        node of a component fallback, the `place` of a part; `nullptr` for any other scope.
     DocNode const* holder = nullptr;
     /// @brief The case of the `holder` switch this scope is; `nullptr` for any other scope.
     DocNode const* casePart = nullptr;
@@ -2067,6 +2144,11 @@ public:
     /// @brief Whether a request is in flight or waiting out its debounce. A tracked read.
     /// @return It.
     [[nodiscard]] bool pending() const;
+
+    /// @brief Whether the value may be from before a change that is already answered, until a newer one arrives: also
+    ///        when the fetch for it fails. A tracked read.
+    /// @return True while it may.
+    [[nodiscard]] bool outdated() const;
 
     /// @brief The failure's text, `null` when none. A tracked read.
     /// @return It.
@@ -2260,6 +2342,8 @@ private:
         std::exception_ptr unbound;
         /// Held weakly: an entry the session dropped has no layer left to settle.
         std::vector<std::weak_ptr<CacheEntry>> layered;
+        /// Its part in holding back the reads of the instance it changes, also while it waits for its turn.
+        std::shared_ptr<QueryHold> hold;
     };
 
     using Queues = std::map<std::string, std::deque<std::shared_ptr<Run>>, std::less<>>;
@@ -3041,6 +3125,11 @@ private:
     std::vector<RowSpan> rowSpansOf(Value const& value, std::vector<std::string> const& columns,
                                     std::string const& path, bool& noted);
     Node lowerBoundary(DocNode const& node, LowerCtx const& ctx);
+    [[nodiscard]] std::shared_ptr<BoundaryRuntime> boundaryQueries(DocNode const& node, LowerCtx const& ctx);
+    [[nodiscard]] static std::shared_ptr<Bindings const> boundaryBindings(
+        LowerCtx const& ctx, std::shared_ptr<BoundaryRuntime> const& boundary);
+    [[nodiscard]] Node boundarySwitch(DocNode const& node, LowerCtx const& ctx,
+                                      std::shared_ptr<BoundaryRuntime> const& boundary, std::array<Node, 3>& nodes);
     /// A group: a column of its legend (a text carrying the mark), its children, its description and its shown
     /// errors, named and announced as a group.
     Node lowerGroup(DocNode const& node, LowerCtx const& ctx, ElementState* element, std::vector<Node> children);
@@ -3049,6 +3138,17 @@ private:
     ///        type's empty value.
     CustomProp customProp(DocNode const& node, LowerCtx const& ctx,
                           std::pair<std::string const, std::string> const& declared);
+
+    /// The part @p node, a `place`, names, lowered in a scope of its own: a child of the screen's scope, and content
+    /// of the place's.
+    Node lowerPlace(DocNode const& node, LowerCtx const& ctx);
+
+    /// The place @p node of @p part, which moves. The part is lowered with its first place and kept while one of them
+    /// is, so a place lowered again later finds it.
+    Node lowerMoving(Part const& part, DocNode const& node, LowerCtx const& ctx);
+
+    /// A record of the expressions under @p key of @p node, each read at the node.
+    static std::function<Value()> recordOf(DocNode const& node, std::string_view key, LowerCtx const& ctx);
     Node lowerChart(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     /// Everything a chart draws, read from its node in @p scope; the one tracked read of the chart's binding.
     ChartData chartData(DocNode const& node, RtScope const& scope, Bindings const* bindings);
@@ -3146,7 +3246,8 @@ private:
     Node lowerForm(DocNode const& node, LowerCtx const& ctx, ElementState* element);
     [[nodiscard]] FormSubmitter aliasCalls(ModelAlias* alias);
     [[nodiscard]] FormSubmitter aliasSubmits(ModelAlias* alias, std::string read = {});
-    [[nodiscard]] forms::SubmitTarget aliasTarget(ModelAlias* alias, std::string read = {});
+    [[nodiscard]] forms::SubmitTarget aliasTarget(ModelAlias* alias, std::string read = {},
+                                                  std::string const& waiting = {});
     [[nodiscard]] forms::FormSessionOptions engineOptions() const;
     void followFormatting(ElementState& element, RtScope& scope);
     void wireComposite(ElementState& element);
@@ -3297,6 +3398,8 @@ private:
     void logList(Commands const& commands);
 
     std::shared_ptr<Document const> _doc;
+    /// The parts that move, as lowered, while a place of each is kept.
+    std::map<Part const*, std::weak_ptr<MovingContent const>> _movingParts;
     SlotId _slots = 1;
     /// @brief Expires with the screen, so a reply that arrives after it is gone reports nothing.
     std::shared_ptr<bool> _alive = std::make_shared<bool>(true);
@@ -3414,7 +3517,7 @@ struct HeadAction {
 /// @brief An entry of a screen head's own menu, as its handle answers it: a menu entry with the id
 ///        `ScreenHead::choose` takes.
 struct HeadMenuEntry {
-    /// @brief The entry's id, what `ScreenHead::choose` takes; empty for a separator or a submenu.
+    /// @brief The entry's id, what `ScreenHead::choose` takes; empty for a separator, a heading or a submenu.
     std::string id;
     /// @brief The caption.
     std::string label;
@@ -3432,6 +3535,8 @@ struct HeadMenuEntry {
     bool separator = false;
     /// @brief A muted line of help with the entry; empty for none.
     std::string description;
+    /// @brief Whether it is the heading of the entries after it: its label only, never chosen.
+    bool heading = false;
 
     /// @brief Memberwise equality, submenus included.
     /// @return Whether every member matches.

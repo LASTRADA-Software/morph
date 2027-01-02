@@ -16,6 +16,8 @@
 #include <algorithm>
 #include <array>
 #include <iterator>
+#include <morph/ui/detail/chord.hpp>
+#include <optional>
 #include <utility>
 
 #include "qt_quick/keys.hpp"
@@ -26,7 +28,7 @@ namespace morph::qt_quick::detail {
 namespace {
 
 // Has the field @p focused is in report what was typed in it, when it is inside @p ancestor: a chord that saves then
-// saves it. Escape is how an edit is given up, so its chord does not come here.
+// saves it. Escape is how an edit is given up: `giveUpFocusedEdit`.
 void commitFocusedEdit(QQuickItem const& ancestor, QQuickItem* focused) {
     for (QQuickItem* at = focused; at != nullptr && at != &ancestor; at = at->parentItem()) {
         if (at->metaObject()->indexOfMethod("commitEdit()") >= 0) {
@@ -38,9 +40,29 @@ void commitFocusedEdit(QQuickItem const& ancestor, QQuickItem* focused) {
     }
 }
 
+// Has the field @p focused is in report nothing by what the Escape being handled runs, also when that hides it or
+// takes the focus on a later turn.
+void giveUpFocusedEdit(QQuickItem* focused) {
+    for (QQuickItem* at = focused; at != nullptr; at = at->parentItem()) {
+        if (at->metaObject()->indexOfMethod("giveUpEdit()") >= 0) {
+            QMetaObject::invokeMethod(at, "giveUpEdit", Qt::DirectConnection);
+            return;
+        }
+    }
+}
+
 Q_LOGGING_CATEGORY(lcLayout, "morph.layout")
 
 }  // namespace
+
+void keepFocusedEdit(QQuickItem* focused) {
+    for (QQuickItem* at = focused; at != nullptr; at = at->parentItem()) {
+        if (at->metaObject()->indexOfMethod("keepEdit()") >= 0) {
+            QMetaObject::invokeMethod(at, "keepEdit", Qt::DirectConnection);
+            return;
+        }
+    }
+}
 
 void reportOverflow(QVariant const& payload) {
     QVariantMap const map = payload.toMap();
@@ -374,8 +396,13 @@ void ItemBase::takeChords(std::vector<std::string> const& chords, std::function<
         std::string const chord = *found;  // NOLINT(performance-unnecessary-copy-initialization)
         auto const handler = onChord;
         QPointer<QQuickItem> const alive{_item.data()};
-        if (chord != "Escape" && _item != nullptr && _item->window() != nullptr) {
-            commitFocusedEdit(*_item, _item->window()->activeFocusItem());
+        if (QQuickItem* const focused =
+                _item != nullptr && _item->window() != nullptr ? _item->window()->activeFocusItem() : nullptr) {
+            if (ui::detail::isEscapeChord(chord)) {
+                giveUpFocusedEdit(focused);
+            } else {
+                commitFocusedEdit(*_item, focused);
+            }
         }
         if (handler && alive) {
             handler(chord);
@@ -470,6 +497,89 @@ void ContainerCore::release(ItemBase& child) noexcept {
     }
     releasing(child);
     _children.erase(found);
+}
+
+namespace {
+
+/// Keeps the focus where it is inside an item while the item changes its parent, which Qt takes the focus from: the
+/// field being edited is told not to take that for being left, and then gets the focus, the cursor and the selection
+/// back.
+class KeptFocus {
+public:
+    explicit KeptFocus(QQuickItem const& moved) {
+        QQuickItem* const focused = moved.window() != nullptr ? moved.window()->activeFocusItem() : nullptr;
+        if (focused == nullptr || (focused != &moved && !moved.isAncestorOf(focused))) {
+            return;
+        }
+        _focused = focused;
+        _start = focused->property("selectionStart");
+        _end = focused->property("selectionEnd");
+        _cursor = focused->property("cursorPosition");
+        for (QQuickItem* item = focused; item != nullptr && _field == nullptr; item = item->parentItem()) {
+            if (QVariant const givenUp = item->property("givenUp"); givenUp.isValid()) {
+                _field = item;
+                _givenUp = givenUp;
+                item->setProperty("givenUp", true);
+            }
+        }
+    }
+    KeptFocus(KeptFocus const&) = delete;
+    KeptFocus& operator=(KeptFocus const&) = delete;
+    KeptFocus(KeptFocus&&) = delete;
+    KeptFocus& operator=(KeptFocus&&) = delete;
+    ~KeptFocus() {
+        if (_focused != nullptr) {
+            _focused->forceActiveFocus(Qt::OtherFocusReason);
+            restoreCursor();
+        }
+        if (_field != nullptr) {
+            _field->setProperty("givenUp", _givenUp);
+        }
+    }
+
+private:
+    void restoreCursor() const {
+        if (!_cursor.isValid()) {
+            return;
+        }
+        int const cursor = _cursor.toInt();
+        int const start = _start.toInt();
+        int const end = _end.toInt();
+        if (!_start.isValid() || start == end) {
+            _focused->setProperty("cursorPosition", cursor);
+            return;
+        }
+        // The cursor ends up at the second position, so it stays on its side of the selection.
+        QMetaObject::invokeMethod(_focused, "select", Q_ARG(int, cursor == start ? end : start),
+                                  Q_ARG(int, cursor == start ? start : end));
+    }
+
+    QPointer<QQuickItem> _focused;
+    QPointer<QQuickItem> _field;
+    QVariant _givenUp;
+    QVariant _start;
+    QVariant _end;
+    QVariant _cursor;
+};
+
+}  // namespace
+
+void ContainerCore::take(ItemBase& child, std::size_t index) {
+    QQuickItem const* const item = child.item();
+    QQuickItem const* const content = contentFor(child);
+    // Where the item will not be shown the focus cannot stay, and the field is left as by any other loss of it.
+    std::optional<KeptFocus> kept;
+    if (item != nullptr && content != nullptr && content->isVisible()) {
+        kept.emplace(*item);
+    }
+    if (ContainerCore* const from = child.container()) {
+        from->release(child);
+    }
+    child.heldBy(*this);
+    adopt(child);
+    // What is inside the child may have inherited the other container's scheme.
+    passSchemeDown();
+    move(child, index);
 }
 
 void ContainerCore::move(ItemBase& child, std::size_t index) {

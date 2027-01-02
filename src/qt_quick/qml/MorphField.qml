@@ -24,6 +24,19 @@ MorphWidget {
     property Item control: null
     // What the field lays out for it: the control itself, or the viewport it scrolls in.
     property Item frame: root.control
+    // Whether Escape gave up what was typed: the field commits nothing when what that key runs hides it or takes the
+    // focus, which reaches it on a later turn. The user's next key or press while it has the focus, or the focus coming
+    // back, makes it an edit again (`keepEdit`); the text stays as it is.
+    property bool givenUp: false
+    function giveUpEdit(): void {
+        root.givenUp = true
+    }
+    readonly property bool editing: accessibleItem !== null && accessibleItem.activeFocus
+    onEditingChanged: root.keepEdit()
+    function keepEdit(): void {
+        if (root.editing)
+            root.givenUp = false
+    }
     // The widget's own message about text it refused, shown before the errors; empty for none.
     property string refusal: ""
     readonly property var shownErrors: root.refusal === "" ? root.errors : [root.refusal].concat(root.errors)

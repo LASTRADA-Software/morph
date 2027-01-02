@@ -36,6 +36,7 @@
 #include <morph/export.hpp>
 #include <morph/table/row_selection.hpp>
 #include <morph/ui/interpreter.hpp>
+#include <morph/ui/refetch_hold.hpp>
 #include <morph/ui/table_config.hpp>
 #include <optional>
 #include <set>
@@ -1999,9 +2000,8 @@ private:
     // Keys the latest reply that supplied them listed as unmatched, and those of them held.
     std::unordered_set<table::RowId> _unmatched;
     std::unordered_set<table::RowId> _unmatchedHeld;
-    // The runs holding the refetches, the hold's timer, and what events marked meanwhile.
-    std::set<std::uint64_t> _holding;
-    reactive::TimerHandle _holdTimer;
+    // What the runs hold back, and what events marked meanwhile.
+    RefetchHold _hold;
     std::vector<table::RowId> _marked;
     bool _markedAll = false;
     std::set<std::string, std::less<>> _staleRevisions;

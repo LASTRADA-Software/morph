@@ -18,6 +18,19 @@ Item {
         if (root.host)
             root.host.fire("widthUnits", root.widthUnits)
     }
+    // Its height, in the same unit. An on-screen keyboard that takes a part of the window is not a smaller window, so C++
+    // reads the height only while none is shown. It reads a turn later, since the window can shrink before the keyboard
+    // says it is there; `Qt.callLater` would run what the widgets left for later before they are settled.
+    readonly property real heightUnits: Theme.unitWidth > 0 ? height / Theme.unitWidth : 0
+    // Untyped, as QML's own types call it a plain object, which has no `visible`.
+    readonly property var inputMethod: Qt.inputMethod
+    readonly property bool keyboardShown: root.inputMethod.visible
+    onHeightUnitsChanged: root.reportHeight()
+    onKeyboardShownChanged: root.reportHeight()
+    function reportHeight(): void {
+        if (root.host)
+            root.host.fire("heightUnits", root.heightUnits)
+    }
 
     readonly property bool stretches: {
         for (const child of column.children) {

@@ -962,6 +962,25 @@ namespace {
     return ui::column(std::move(column));
 }
 
+[[nodiscard]] Node keeping(Node node, std::shared_ptr<RtScope> scope) {
+    if (node == nullptr) {
+        return holding({}, std::move(scope));
+    }
+    auto copy = std::make_shared<NodeData>(*node);
+    bool const kept = std::visit(
+        [&scope](auto& spec) {
+            if constexpr (requires { spec.common.visible; }) {
+                spec.common.visible = Prop<bool>{
+                    [held = scope, shown = spec.common.visible] { return held != nullptr && shown.evaluate(); }};
+                return true;
+            } else {
+                return false;
+            }
+        },
+        copy->kind);
+    return kept ? Node{std::move(copy)} : holding({std::move(node)}, std::move(scope));
+}
+
 // NOLINTBEGIN(misc-no-recursion): an expression nests its arguments and fields, and a document nests its nodes; the
 // walks follow them.
 [[nodiscard]] bool readsAny(ExprPtr const& expr, std::set<std::string, std::less<>> const& names) {
