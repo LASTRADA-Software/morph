@@ -564,6 +564,28 @@ TEST_CASE("ui parts: places that cannot hand a part over are warned of", "[ui][d
     CHECK(warned(R"({"kind": "place", "part": "card", "when": false},)").empty());
 }
 
+// Mutation: compare only the cases of one switch.
+TEST_CASE("ui parts: places in two switches that change together are warned of", "[ui][document][parts][moves]") {
+    auto const warned = [](std::string_view inFirst, std::string_view inSecond) {
+        auto const loaded = ui::loadDocumentText(
+            screenOf(kCard, std::format(R"({{"kind": "switch", "on": {{"env": "widthClass"}}, "cases": [
+                                  {{"when": "compact", "children": [{}]}}]}},
+                                {{"kind": "switch", "on": {{"env": "widthClass"}}, "cases": [
+                                  {{"when": "expanded", "children": [{}]}}]}})",
+                                        inFirst, inSecond)));
+        REQUIRE(loaded.has_value());
+        return loaded->warnings.size();
+    };
+    constexpr std::string_view kPlace = R"({"kind": "place", "part": "card"})";
+    constexpr std::string_view kText = R"({"kind": "text", "text": "x"})";
+    CHECK(warned(kPlace, kPlace) == 1);
+    CHECK(warned(kPlace, kText) == 0);
+    // One place around the switch that holds the other.
+    CHECK(warned(R"({"kind": "place", "part": "card"}, {"kind": "switch", "on": {"ref": "on"}, "cases": [
+                       {"when": "a", "children": [{"kind": "place", "part": "card"}]}]})",
+                 kText) == 0);
+}
+
 // Mutations: write the part under its own id alone, or the args under `props`.
 TEST_CASE("ui parts: the builder writes a part and its places", "[ui][author][parts]") {
     namespace author = ui::author;

@@ -594,7 +594,7 @@ struct CustomizePoint {
 enum class LoadWarningKind : std::uint8_t {
     WatchFeedback,  ///< A watch of a query runs a mutation that changes data, on any change of it.
     Uncovered,      ///< A mutation whose action declares nothing, and after which nothing refreshes.
-    ContentLost,    ///< A part that moves, all of whose places are in cases of one switch.
+    ContentLost,    ///< A part that moves, none of whose places stays mounted as long as the others.
 };
 
 /// @brief A finding of load-time validation that does not refuse the document.

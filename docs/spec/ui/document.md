@@ -436,7 +436,9 @@ A part is a piece of a screen's view that is written once and shown by each `pla
   and no field commits because of the move. All conditions are read together, so a change from one place to another is
   one move. While no place holds, the part stays where it is, hidden. It lives as long as one of its places is mounted:
   two places in different cases of one `switch` are never mounted together and hand nothing over, so places that do are
-  told apart by `when`. A part with no place outside such a switch loads with the warning `ContentLost`. Such a part takes no `params`, since its places may differ, and reads the screen; its places
+  told apart by `when`. Cases of two switches that change together hand nothing over either where the one that goes comes
+  first. A part whose places are in different such cases, with none around all the others, loads with the warning
+  `ContentLost`. Such a part takes no `params`, since its places may differ, and reads the screen; its places
   are in the screen's view or a `switch` case there, not in a row, a dialog, a drawer or another part; and they give no
   `visible`. What surrounds a place, such as a `localeScope`, does not reach into it. `when` is refused on a place of
   any other part.
@@ -866,7 +868,7 @@ found; `message(documentId)` prints them as a refusal is printed. `Uncovered` an
 
 | Kind | When |
 |---|---|
-| `ContentLost` | A part that moves has all its places inside one `switch`, in different cases of it. A case goes before the next one is mounted, so the part is built anew at each change and what was typed in it is lost. A place outside the switch, also one whose `when` is false, keeps it. |
+| `ContentLost` | A part that moves has its places in different cases of one `switch`, or of several, and none around all the others. A case goes before the next one is mounted, so the part can be built anew at a change and what was typed in it is lost. A place outside the switches, also one whose `when` is false, keeps it. |
 | `Uncovered` | A mutation whose action declares nothing, not even `none`, and that has no `refetch` anywhere in its `onSuccess`. After it succeeds nothing on any screen updates. `effects::none` silences it for an action that changes nothing, such as one that opens or attaches. |
 | `WatchFeedback` | A `watch` declaration whose `source` is `any` (the default), whose `on` reads a query's value (`{"query": q}` or a `ref` to it, directly or through a `let`), and whose `do` runs (`run`, `upload`, `signIn`, at any depth) a mutation whose action declares an effect other than `none`. Another client's change refetches the query, the watch runs the mutation, and its change reaches the other client. `"source": "user"` silences it. |
 

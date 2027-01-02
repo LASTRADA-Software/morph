@@ -3031,36 +3031,38 @@ private:
         return finished;
     }
 
-    // Two cases of one switch are never mounted together, so content that only they place goes with the case that
-    // leaves. A place outside the switch keeps it.
-    void checkHandedOver(ScopeInfo const& scope) {
-        for (PlaceEntry const& place : scope.places) {
-            for (ScopeInfo const* around = place.scope; around != nullptr && around->switchNode != nullptr;
-                 around = around->parent) {
-                std::string const inside = around->switchNode->path + "/";
-                bool const allInside = std::ranges::all_of(
-                    scope.places, [&](PlaceEntry const& each) { return each.node->path.starts_with(inside); });
-                auto const inAnother = std::ranges::find_if(scope.places, [&](PlaceEntry const& each) {
-                    return !std::ranges::contains(scopesAround(each.scope), around);
-                });
-                if (allInside && inAnother != scope.places.end()) {
-                    warn(LoadWarningKind::ContentLost, inAnother->node->path,
-                         std::format("the part `{}` moves, and its places are in different cases of one switch: it is "
-                                     "built anew at each change, and what was typed in it is lost; place it once "
-                                     "outside the switch, or choose its places by `when`",
-                                     scope.part->name));
-                    return;
-                }
-            }
+    // The case or `default` of a switch that @p path is in, the innermost, with a slash at its end; empty for none.
+    [[nodiscard]] static std::string_view switchBranchOf(std::string_view path) {
+        static constexpr std::string_view kCases = "/cases/";
+        static constexpr std::string_view kDefault = "/default/";
+        std::size_t const inCase = path.rfind(kCases);
+        std::size_t const inDefault = path.rfind(kDefault);
+        std::size_t end = 0;
+        if (inCase != std::string_view::npos) {
+            end = path.find('/', inCase + kCases.size()) + 1;
         }
+        if (inDefault != std::string_view::npos) {
+            end = std::max(end, inDefault + kDefault.size());
+        }
+        return path.substr(0, end);
     }
 
-    [[nodiscard]] static std::vector<ScopeInfo const*> scopesAround(ScopeInfo const* scope) {
-        std::vector<ScopeInfo const*> around;
-        for (; scope != nullptr; scope = scope->parent) {
-            around.push_back(scope);
+    // A case goes before the next one is mounted, in the same switch or in another that changes with it, so content
+    // lasts for certain only where one place stays mounted as long as any other is: one in a branch around them all.
+    void checkHandedOver(ScopeInfo const& scope) {
+        auto const stays = [&scope](PlaceEntry const& place) {
+            std::string_view const branch = switchBranchOf(place.node->path);
+            return std::ranges::all_of(scope.places,
+                                       [&](PlaceEntry const& each) { return each.node->path.starts_with(branch); });
+        };
+        if (std::ranges::any_of(scope.places, stays)) {
+            return;
         }
-        return around;
+        warn(LoadWarningKind::ContentLost, scope.places.front().node->path,
+             std::format("the part `{}` moves, and its places are in different cases of a switch or of several: where "
+                         "one case goes before the next is mounted, the part is built anew and what was typed in it "
+                         "is lost; place it once outside the switches, or choose its places by `when`",
+                         scope.part->name));
     }
 
     // A place gives the params its part declares and no others, each a value of its type.
