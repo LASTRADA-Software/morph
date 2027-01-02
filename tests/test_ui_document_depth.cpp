@@ -9,6 +9,7 @@
 #include <catch2/catch_test_macros.hpp>
 #include <cstddef>
 #include <cstdlib>
+#include <cstring>
 #include <format>
 #include <functional>
 #include <memory>
@@ -43,9 +44,23 @@ namespace ui = morph::ui;
 namespace {
 
 constexpr std::size_t kStack = std::size_t{1} << 20U;
-constexpr std::size_t kRoomy = std::size_t{32} << 20U;
+constexpr std::size_t kRoomy = std::size_t{16} << 20U;
 
-// Runs @p body on a thread with a stack of 32 MB and answers how many bytes of it were used: a pass that takes more
+// A sanitizer makes every stack frame larger, so the figure of an instrumented build is no delivered program's. There
+// the passes only have to end within the roomy stack.
+#if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
+constexpr std::size_t kMost = kRoomy;
+#elif defined(__has_feature)
+#if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(undefined_behavior_sanitizer)
+constexpr std::size_t kMost = kRoomy;
+#else
+constexpr std::size_t kMost = kStack;
+#endif
+#else
+constexpr std::size_t kMost = kStack;
+#endif
+
+// Runs @p body on a thread with a stack of 16 MB and answers how many bytes of it were used: a pass that takes more
 // than it may is reported, where a small stack would end the process.
 std::size_t stackUsed(std::function<void()> const& body) {
     std::size_t used = 0;
@@ -98,8 +113,14 @@ std::size_t stackUsed(std::function<void()> const& body) {
     REQUIRE(pthread_join(thread, nullptr) == 0);
     pthread_attr_destroy(&attributes);
     std::span<unsigned char const> const stack{static_cast<unsigned char const*>(base), kRoomy};
-    auto const touched = std::ranges::find_if(stack, [](unsigned char byte) { return byte != kPaint; });
-    used = static_cast<std::size_t>(stack.end() - touched);
+    // Whole blocks at a time: byte by byte takes a good part of a second in a debug build.
+    std::array<unsigned char, 4096> clean{};
+    clean.fill(kPaint);
+    std::size_t low = 0;
+    while (low < stack.size() && std::memcmp(stack.subspan(low).data(), clean.data(), clean.size()) == 0) {
+        low += clean.size();
+    }
+    used = stack.size() - low;
 #endif
     return used;
 }
@@ -287,7 +308,7 @@ TEST_CASE("document depth: every pass over a document at the bound fits a stack 
         });
     }
     INFO(table);
-    CHECK(most <= kStack);
+    CHECK(most <= kMost);
     // NOLINTNEXTLINE(concurrency-mt-unsafe): read once, on the test's own thread.
     if (std::getenv("MORPH_SHOW_DEPTH") != nullptr) {
         WARN(table);
