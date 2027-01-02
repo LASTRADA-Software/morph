@@ -167,7 +167,8 @@ TEST_CASE("client-only Bridge: an execute deadline stops the call's stop source,
     REQUIRE(rig.held.front().stop != nullptr);
     REQUIRE(rig.pumpUntil([&] { return outcome.settled; }));
     CHECK(outcome.timedOut);
-    CHECK(rig.held.front().stop->stop_requested());
+    // The timer's thread rejects the call first and requests the stop after that, so the stop may come a moment later.
+    CHECK(rig.pumpUntil([&] { return rig.held.front().stop->stop_requested(); }));
 }
 
 TEST_CASE("client-only Bridge: a stop on execute(action, stop) stops the call's stop source",
