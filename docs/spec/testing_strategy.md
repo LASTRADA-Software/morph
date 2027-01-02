@@ -613,7 +613,9 @@ holds the answers an operation waits for, makes one change, and then lets the
 answers through. `tests/test_timing_rig.cpp` runs every command of `ui/1`, and
 the edits and saves of inputs, forms, collections, wizards and tables, through
 it. It is part of `morph_ui_table_tests` and takes about 20 seconds in a Debug
-build.
+build. The operations are spread over several cases, because each case has a
+test's time limit to itself and a sanitizer build takes minutes over all of
+them.
 
 Each case is played twice against a scripted server that keeps what is saved:
 once answered before the change, once after. Both runs must end alike: the same
@@ -628,8 +630,8 @@ instance it was sent to, when a call is never answered, or when nothing was held
 | The answer (`Answer`) | done; refused; lost with the connection after the server did it |
 | The order (`Release`) | oldest first; newest first |
 
-**Adding an operation.** Add a `TimedOperation` to `commands()` or
-`editsAndSaves()`: the document's `mutations`, the nodes under the rig's own,
+**Adding an operation.** Add a `TimedOperation` to `commands()`,
+`inputs()`, `formsAndRows()`, `tableCells()` or `tableRows()`: the document's `mutations`, the nodes under the rig's own,
 and the gesture that starts it. The rig's document already shows the record the
 state `id` names and a list of records. A new action needs an entry in
 `TimingRig::declareActions` and its effect in `TimingRig::write`. Set `continues`
