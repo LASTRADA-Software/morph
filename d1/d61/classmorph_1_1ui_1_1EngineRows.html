@@ -218,7 +218,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:ae6122637688297edf6b461853bdd9ea0 pub_methods_classmorph_1_1ui_1_1TableRows" id="r_ae6122637688297edf6b461853bdd9ea0"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#ae6122637688297edf6b461853bdd9ea0">leftView</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">table::RowId</a> const &amp;key) const</td></tr>
 <tr class="memdesc:ae6122637688297edf6b461853bdd9ea0 pub_methods_classmorph_1_1ui_1_1TableRows"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a reply has shown that the view has no row with a key: a key of a selection's <span class="tt">except</span> that left the view is dropped from it.  <br /></td></tr>
 <tr class="memitem:a2d6549e2c454ae6c7a91c35740857f54 pub_methods_classmorph_1_1ui_1_1TableRows" id="r_a2d6549e2c454ae6c7a91c35740857f54"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a2d6549e2c454ae6c7a91c35740857f54">holdRefetches</a> (std::uint64_t run)</td></tr>
-<tr class="memdesc:a2d6549e2c454ae6c7a91c35740857f54 pub_methods_classmorph_1_1ui_1_1TableRows"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds back the refetches the table's change events cause while an action of this session that changes the table runs, so a row it changed is fetched with the retained rows its reply adds, never before. The hold lasts while any run holds, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds back the refetches its change events cause ...">SessionOptions::retainHold</a></span> from the first.  <br /></td></tr>
+<tr class="memdesc:a2d6549e2c454ae6c7a91c35740857f54 pub_methods_classmorph_1_1ui_1_1TableRows"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds back the refetches the table's change events cause while an action of this session that changes the table runs, so a row it changed is fetched with the retained rows its reply adds, never before. The hold lasts while any run holds, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds its refetches back while an action that cha...">SessionOptions::retainHold</a></span> from the first.  <br /></td></tr>
 <tr class="memitem:abfbb1869b121d37d03781189adb49f45 pub_methods_classmorph_1_1ui_1_1TableRows" id="r_abfbb1869b121d37d03781189adb49f45"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#abfbb1869b121d37d03781189adb49f45">releaseRefetches</a> (std::uint64_t run)</td></tr>
 <tr class="memdesc:abfbb1869b121d37d03781189adb49f45 pub_methods_classmorph_1_1ui_1_1TableRows"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends a run's hold: when no run holds any more, what the events marked is fetched, as one refetch.  <br /></td></tr>
 <tr class="memitem:a1cbd9f0885a0c9fe48f3241b02295b8d pub_methods_classmorph_1_1ui_1_1TableRows" id="r_a1cbd9f0885a0c9fe48f3241b02295b8d"><td class="memItemLeft">virtual std::vector&lt; std::pair&lt; std::int64_t, std::int64_t &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a1cbd9f0885a0c9fe48f3241b02295b8d">heldRanges</a> () const</td></tr>
@@ -228,7 +228,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>A table's rows over a <span class="tt"><a class="el" href="../../dd/d72/classmorph_1_1table_1_1Engine.html" title="Sorts, filters and maps the view of one table.">table::Engine</a></span>: every row is present. </p>
 <p><span class="tt"><a class="el" href="#a234b31e6f6a904a47ef1d59e93051f81" title="Does nothing: every row is present.">visible</a></span> does nothing and <span class="tt"><a class="el" href="#a977cb2dc85c142b7d5873112e82ae1eb" title="The keys of a range of view rows, at once.">keysOf</a></span> completes at once; a change is the engine's <span class="tt">ViewChange</span>. A row's record is built by <span class="tt"><a class="el" href="../../df/dca/table__rows_8hpp.html#ad8f6cca1776185508f6f3a2ab3e7e297" title="What EngineRows reads a row&#39;s key and record through: its source&#39;s snapshot and a source row.">RecordOf</a></span> once per source row of the engine's <span class="tt">viewSnapshot()</span> and kept: dropped for the rows an <span class="tt">Updated</span> change names, and whole after any other change of the source, when the engine's view first shows it. The view's snapshot is matched to the change that made it by pointer, so a source's <span class="tt">snapshot()</span> must return the same pointer until its rows change, as <span class="tt">VectorSource</span> does; with a source that returns a new one on every call, every logged change is applied whenever the view's snapshot moves. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00566">566</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a0ef4cdff8234d90ef41944ff732dde36" name="a0ef4cdff8234d90ef41944ff732dde36"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0ef4cdff8234d90ef41944ff732dde36">&#9670;&#160;</a></span>EngineRows()</h2>
@@ -299,7 +299,7 @@ Public Member Functions</h2></td></tr>
 <p>The engine. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00585">585</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00586">586</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -329,7 +329,7 @@ Public Member Functions</h2></td></tr>
 <p>Calls of <span class="tt"><a class="el" href="../../df/dca/table__rows_8hpp.html#ad8f6cca1776185508f6f3a2ab3e7e297" title="What EngineRows reads a row&#39;s key and record through: its source&#39;s snapshot and a source row.">RecordOf</a></span> so far: the memo's measure. </p>
 <dl class="section return"><dt>Returns</dt><dd>The count. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00589">589</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00590">590</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -384,7 +384,7 @@ Public Member Functions</h2></td></tr>
 <p>Whether the rows are held back (<span class="tt"><a class="el" href="#a0c8fc7eb9e31b826bf26ded1f8e523fb" title="Holds the rows back while a table&#39;s stored arrangement is read, or lets them through.">setRestoring</a></span>). </p>
 <dl class="section return"><dt>Returns</dt><dd>Whether they are. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00601">601</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00602">602</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -811,7 +811,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a3da748d2198ca10e506a894a2efcaf05">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00666">666</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00667">667</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -849,7 +849,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a9d50daa4ea6ffc27ca4c75843ea954d7">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00673">673</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00674">674</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1048,7 +1048,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a31bba394d95b5a1c60f71c83489e194e">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00703">703</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00704">704</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1080,7 +1080,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a2deed5998df2128aaa198e6fd9e70bb4">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00707">707</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00708">708</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1157,7 +1157,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a0971fa9fcbe56a0a901b71a9238c362a">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00716">716</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00717">717</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>

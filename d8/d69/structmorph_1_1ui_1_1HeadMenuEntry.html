@@ -134,7 +134,7 @@ Public Member Functions</h2></td></tr>
 <tr class="heading"><td colspan="2"><h2 id="header-pub-attribs" class="groupheader"><a id="pub-attribs" name="pub-attribs"></a>
 Public Attributes</h2></td></tr>
 <tr class="memitem:a769ef8847413a29137898f569276420a" id="r_a769ef8847413a29137898f569276420a"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a769ef8847413a29137898f569276420a">id</a></td></tr>
-<tr class="memdesc:a769ef8847413a29137898f569276420a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entry's id, what <span class="tt"><a class="el" href="../../d6/db2/classmorph_1_1ui_1_1ScreenHead.html#ace0897ac66d8cd0b5139749de9e4763c" title="Runs a head menu entry&#39;s onClick as a user event in the screen scope, in one batch.">ScreenHead::choose</a></span> takes; empty for a separator or a submenu.  <br /></td></tr>
+<tr class="memdesc:a769ef8847413a29137898f569276420a"><td class="mdescLeft">&#160;</td><td class="mdescRight">The entry's id, what <span class="tt"><a class="el" href="../../d6/db2/classmorph_1_1ui_1_1ScreenHead.html#ace0897ac66d8cd0b5139749de9e4763c" title="Runs a head menu entry&#39;s onClick as a user event in the screen scope, in one batch.">ScreenHead::choose</a></span> takes; empty for a separator, a heading or a submenu.  <br /></td></tr>
 <tr class="memitem:a562e44eb9e08f84c1e6c48102a28db61" id="r_a562e44eb9e08f84c1e6c48102a28db61"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a562e44eb9e08f84c1e6c48102a28db61">label</a></td></tr>
 <tr class="memdesc:a562e44eb9e08f84c1e6c48102a28db61"><td class="mdescLeft">&#160;</td><td class="mdescRight">The caption.  <br /></td></tr>
 <tr class="memitem:a6ed4f20359b91a2a5b5d235a19bd6ba0" id="r_a6ed4f20359b91a2a5b5d235a19bd6ba0"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6ed4f20359b91a2a5b5d235a19bd6ba0">icon</a></td></tr>
@@ -151,11 +151,13 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a0cebcb257f10252b5f1ec983d5c7bd0f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it is a line between entries.  <br /></td></tr>
 <tr class="memitem:a5f52d7dda6ee9ec30c52ae310418aee6" id="r_a5f52d7dda6ee9ec30c52ae310418aee6"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a5f52d7dda6ee9ec30c52ae310418aee6">description</a></td></tr>
 <tr class="memdesc:a5f52d7dda6ee9ec30c52ae310418aee6"><td class="mdescLeft">&#160;</td><td class="mdescRight">A muted line of help with the entry; empty for none.  <br /></td></tr>
+<tr class="memitem:a863a3ad259f09600fb9801ed9eefb89e" id="r_a863a3ad259f09600fb9801ed9eefb89e"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a863a3ad259f09600fb9801ed9eefb89e">heading</a> = false</td></tr>
+<tr class="memdesc:a863a3ad259f09600fb9801ed9eefb89e"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether it is the heading of the entries after it: its label only, never chosen.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>An entry of a screen head's own menu, as its handle answers it: a menu entry with the id <span class="tt"><a class="el" href="../../d6/db2/classmorph_1_1ui_1_1ScreenHead.html#ace0897ac66d8cd0b5139749de9e4763c" title="Runs a head menu entry&#39;s onClick as a user event in the screen scope, in one batch.">ScreenHead::choose</a></span> takes. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03416">3416</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03519">3519</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a98958d4feff3e030c9d5bbb3959ffdde" name="a98958d4feff3e030c9d5bbb3959ffdde"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a98958d4feff3e030c9d5bbb3959ffdde">&#9670;&#160;</a></span>operator==()</h2>
@@ -198,9 +200,9 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The entry's id, what <span class="tt"><a class="el" href="../../d6/db2/classmorph_1_1ui_1_1ScreenHead.html#ace0897ac66d8cd0b5139749de9e4763c" title="Runs a head menu entry&#39;s onClick as a user event in the screen scope, in one batch.">ScreenHead::choose</a></span> takes; empty for a separator or a submenu. </p>
+<p>The entry's id, what <span class="tt"><a class="el" href="../../d6/db2/classmorph_1_1ui_1_1ScreenHead.html#ace0897ac66d8cd0b5139749de9e4763c" title="Runs a head menu entry&#39;s onClick as a user event in the screen scope, in one batch.">ScreenHead::choose</a></span> takes; empty for a separator, a heading or a submenu. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03418">3418</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03521">3521</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -218,7 +220,7 @@ Public Attributes</h2></td></tr>
 
 <p>The caption. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03420">3420</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03523">3523</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -236,7 +238,7 @@ Public Attributes</h2></td></tr>
 
 <p>The name of an icon; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03422">3422</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03525">3525</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -254,7 +256,7 @@ Public Attributes</h2></td></tr>
 
 <p>The chord shown beside the label; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03424">3424</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03527">3527</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -272,7 +274,7 @@ Public Attributes</h2></td></tr>
 
 <p>Engaged: a checkable entry with this mark; <span class="tt">nullopt</span>: not checkable. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03426">3426</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03529">3529</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -290,7 +292,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it can be chosen, or its submenu opened. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03428">3428</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03531">3531</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -308,7 +310,7 @@ Public Attributes</h2></td></tr>
 
 <p>The submenu's visible entries; empty for an entry that is chosen. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03430">3430</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03533">3533</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -326,7 +328,7 @@ Public Attributes</h2></td></tr>
 
 <p>Whether it is a line between entries. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03432">3432</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03535">3535</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -344,7 +346,25 @@ Public Attributes</h2></td></tr>
 
 <p>A muted line of help with the entry; empty for none. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03434">3434</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03537">3537</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a863a3ad259f09600fb9801ed9eefb89e" name="a863a3ad259f09600fb9801ed9eefb89e"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a863a3ad259f09600fb9801ed9eefb89e">&#9670;&#160;</a></span>heading</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::HeadMenuEntry::heading = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether it is the heading of the entries after it: its label only, never chosen. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l03539">3539</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

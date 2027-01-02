@@ -131,12 +131,16 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:a6251353e4dde9c68ddd2a4091019649f" id="r_a6251353e4dde9c68ddd2a4091019649f"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a6251353e4dde9c68ddd2a4091019649f">path</a></td></tr>
 <tr class="memdesc:a6251353e4dde9c68ddd2a4091019649f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The declaring node's JSON Pointer.  <br /></td></tr>
 <tr class="memitem:ae88613afda4d6992bf878f15c22e0fcf" id="r_ae88613afda4d6992bf878f15c22e0fcf"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ae88613afda4d6992bf878f15c22e0fcf">rows</a> = 0</td></tr>
-<tr class="memdesc:ae88613afda4d6992bf878f15c22e0fcf"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many row scopes enclose the declaration (within its document or component fallback).  <br /></td></tr>
+<tr class="memdesc:ae88613afda4d6992bf878f15c22e0fcf"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many row scopes enclose the declaration (within its document, part or component fallback).  <br /></td></tr>
+<tr class="memitem:a132f35db4232e8ab1f8d2438efb17d68" id="r_a132f35db4232e8ab1f8d2438efb17d68"><td class="memItemLeft">std::vector&lt; <a class="el" href="../../da/de2/structmorph_1_1ui_1_1FocusStep.html">FocusStep</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a132f35db4232e8ab1f8d2438efb17d68">places</a></td></tr>
+<tr class="memdesc:a132f35db4232e8ab1f8d2438efb17d68"><td class="mdescLeft">&#160;</td><td class="mdescRight">The places to go through, outermost first; empty for an element outside them.  <br /></td></tr>
+<tr class="memitem:a476d11e6df434aef1402b1fe11fe9a26" id="r_a476d11e6df434aef1402b1fe11fe9a26"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a476d11e6df434aef1402b1fe11fe9a26">fromScreen</a> = false</td></tr>
+<tr class="memdesc:a476d11e6df434aef1402b1fe11fe9a26"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the command is in a part and the way starts at the screen, not at that part's place.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A declaration a <span class="tt">focus</span> command may reach: an element's node, and how many row keys key it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00589">589</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00631">631</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 </div><a name="doc-variable-members" id="doc-variable-members"></a><h2 id="header-doc-variable-members" class="groupheader">Member Data Documentation</h2>
 <a id="a6251353e4dde9c68ddd2a4091019649f" name="a6251353e4dde9c68ddd2a4091019649f"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6251353e4dde9c68ddd2a4091019649f">&#9670;&#160;</a></span>path</h2>
@@ -152,7 +156,7 @@ Public Attributes</h2></td></tr>
 
 <p>The declaring node's JSON Pointer. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00591">591</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00633">633</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -168,9 +172,45 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>How many row scopes enclose the declaration (within its document or component fallback). </p>
+<p>How many row scopes enclose the declaration (within its document, part or component fallback). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00593">593</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00635">635</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a132f35db4232e8ab1f8d2438efb17d68" name="a132f35db4232e8ab1f8d2438efb17d68"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a132f35db4232e8ab1f8d2438efb17d68">&#9670;&#160;</a></span>places</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::vector&lt;<a class="el" href="../../da/de2/structmorph_1_1ui_1_1FocusStep.html">FocusStep</a>&gt; morph::ui::FocusCandidate::places</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The places to go through, outermost first; empty for an element outside them. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00637">637</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a476d11e6df434aef1402b1fe11fe9a26" name="a476d11e6df434aef1402b1fe11fe9a26"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a476d11e6df434aef1402b1fe11fe9a26">&#9670;&#160;</a></span>fromScreen</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::FocusCandidate::fromScreen = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the command is in a part and the way starts at the screen, not at that part's place. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00639">639</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>

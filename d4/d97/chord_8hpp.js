@@ -41,6 +41,7 @@ var chord_8hpp =
     [ "morph::ui::detail::chord_names::functionNamed", "d4/d97/chord_8hpp.html#a7048cf12e1e2c5058ff102112fc9298f", null ],
     [ "morph::ui::detail::chord_names::keyNamed", "d4/d97/chord_8hpp.html#a39811ba33b1385e901366e2423c5d8cf", null ],
     [ "morph::ui::detail::parseChord", "d4/d97/chord_8hpp.html#aef675f5aca6a34815fb6ffa370f481c2", null ],
+    [ "morph::ui::detail::isEscapeChord", "d4/d97/chord_8hpp.html#a1a5e8c512c65b202eed8a7dbc516264b", null ],
     [ "morph::ui::detail::checkDocumentChord", "d4/d97/chord_8hpp.html#a6051a7d5863a1978fb2ee0dcab707f99", null ],
     [ "morph::ui::detail::chord_names::kNamedKeys", "d4/d97/chord_8hpp.html#a802ec3fde0193392aa1a44f666b3ef1c", null ]
 ];

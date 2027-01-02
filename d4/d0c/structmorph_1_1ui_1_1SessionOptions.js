@@ -18,5 +18,6 @@ var structmorph_1_1ui_1_1SessionOptions =
     [ "maxCopyRows", "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab5bd8a8e0aa0daab695441f4d147f55b", null ],
     [ "maxPasteCells", "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab065ebb8ff4df0823c3576b3106aee7e", null ],
     [ "retainHold", "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054", null ],
+    [ "queryHold", "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a97b53e195dd921f2fe9219e25ecd89d3", null ],
     [ "application", "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a491645fe29a03dbef7315258cc2228d4", null ]
 ];

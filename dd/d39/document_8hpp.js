@@ -18,8 +18,10 @@ var document_8hpp =
     [ "morph::ui::ScopeDecl", "d2/dd6/structmorph_1_1ui_1_1ScopeDecl.html", "d2/dd6/structmorph_1_1ui_1_1ScopeDecl" ],
     [ "morph::ui::DocNode", "df/d0e/structmorph_1_1ui_1_1DocNode.html", "df/d0e/structmorph_1_1ui_1_1DocNode" ],
     [ "morph::ui::Component", "d1/d28/structmorph_1_1ui_1_1Component.html", "d1/d28/structmorph_1_1ui_1_1Component" ],
+    [ "morph::ui::Part", "d7/dda/structmorph_1_1ui_1_1Part.html", "d7/dda/structmorph_1_1ui_1_1Part" ],
     [ "morph::ui::CustomizePoint", "d6/d95/structmorph_1_1ui_1_1CustomizePoint.html", "d6/d95/structmorph_1_1ui_1_1CustomizePoint" ],
     [ "morph::ui::LoadWarning", "d7/d8c/structmorph_1_1ui_1_1LoadWarning.html", "d7/d8c/structmorph_1_1ui_1_1LoadWarning" ],
+    [ "morph::ui::FocusStep", "da/de2/structmorph_1_1ui_1_1FocusStep.html", "da/de2/structmorph_1_1ui_1_1FocusStep" ],
     [ "morph::ui::FocusCandidate", "dc/dc6/structmorph_1_1ui_1_1FocusCandidate.html", "dc/dc6/structmorph_1_1ui_1_1FocusCandidate" ],
     [ "morph::ui::FocusTarget", "dc/d1c/structmorph_1_1ui_1_1FocusTarget.html", "dc/d1c/structmorph_1_1ui_1_1FocusTarget" ],
     [ "morph::ui::TourStepDecl", "d9/dc8/structmorph_1_1ui_1_1TourStepDecl.html", "d9/dc8/structmorph_1_1ui_1_1TourStepDecl" ],
@@ -79,7 +81,8 @@ var document_8hpp =
     ] ],
     [ "morph::ui::LoadWarningKind", "dd/d39/document_8hpp.html#ad9b88841273b122201d7ac0cc0075dab", [
       [ "WatchFeedback", "dd/d39/document_8hpp.html#ad9b88841273b122201d7ac0cc0075dabaa43be0fbaff22c5173abc81b67755497", null ],
-      [ "Uncovered", "dd/d39/document_8hpp.html#ad9b88841273b122201d7ac0cc0075daba665a1851d3961696eeb2f3a21c1e1ad6", null ]
+      [ "Uncovered", "dd/d39/document_8hpp.html#ad9b88841273b122201d7ac0cc0075daba665a1851d3961696eeb2f3a21c1e1ad6", null ],
+      [ "ContentLost", "dd/d39/document_8hpp.html#ad9b88841273b122201d7ac0cc0075dabaea7b453a5319bf34cf9681eba95faf80", null ]
     ] ],
     [ "morph::ui::detail::Shape", "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1", [
       [ "Expr", "dd/d39/document_8hpp.html#a4c5b3506a04505322a0ee00f85be53e1a6d952cd5600ef0b8ed1c5ecf4b4936ff", null ],
@@ -114,6 +117,7 @@ var document_8hpp =
     ] ],
     [ "morph::ui::documentLookup", "dd/d39/document_8hpp.html#aa71f7190dc27dd0ff424a73ee46671be", null ],
     [ "morph::ui::actionSchemas", "dd/d39/document_8hpp.html#a343955c4a797fb03ecb3fb329521c377", null ],
+    [ "morph::ui::detail::givesCommonKey", "dd/d39/document_8hpp.html#aa9dbe9a72aa96db1cdc04b7586318fae", null ],
     [ "morph::ui::detail::listed", "dd/d39/document_8hpp.html#aaa8c991e9d296dc29eb3132f2c9bb606", null ],
     [ "morph::ui::detail::pageGeometryOf", "dd/d39/document_8hpp.html#ac0edcf2d477a0c89ba2c05fc5f2d68a3", null ],
     [ "morph::ui::detail::regionGeometryOf", "dd/d39/document_8hpp.html#a9c9fe5919d64afc5998e9566763e8edf", null ],
@@ -130,6 +134,10 @@ var document_8hpp =
     [ "morph::ui::tableQueryMembers", "dd/d39/document_8hpp.html#a9bb35789bb2d339989d94ec6ed9b49b3", null ],
     [ "morph::ui::kVocabulary", "dd/d39/document_8hpp.html#a3dad84fd95ceb27c0a93bd2c55fa5c4b", null ],
     [ "morph::ui::kMaxReferenceChain", "dd/d39/document_8hpp.html#a0012b6e1acbd3f36a552441064885a2c", null ],
+    [ "morph::ui::kMaxPlacedDepth", "dd/d39/document_8hpp.html#a4e0902fc86d87a366d0722590600161d", null ],
+    [ "morph::ui::kMaxPlacedNodes", "dd/d39/document_8hpp.html#a53604a29c53c9b9af88cb619b60254ff", null ],
+    [ "morph::ui::kMaxFocusPlaces", "dd/d39/document_8hpp.html#a6469b88517f2db9ecc28cf71b6fb20c2", null ],
+    [ "morph::ui::kMaxFocusPlacesInAll", "dd/d39/document_8hpp.html#a6809ddaf4245c8c9ee78c6409acbc73f", null ],
     [ "morph::ui::kMaxTourSteps", "dd/d39/document_8hpp.html#a0d4b56803ae17034305199c53d88bd25", null ],
     [ "morph::ui::kMaxTourIdBytes", "dd/d39/document_8hpp.html#aca4fda2222b079a283e804bb92f542d6", null ],
     [ "morph::ui::detail::kInner", "dd/d39/document_8hpp.html#ad41f9407453271cdbf6f401957387c74", null ],

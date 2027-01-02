@@ -193,6 +193,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:a39811ba33b1385e901366e2423c5d8cf"><td class="mdescLeft">&#160;</td><td class="mdescRight">The key <code class="param">name</code> spells: one printable ASCII character but space, a named key, or a function key.  <br /></td></tr>
 <tr class="memitem:aef675f5aca6a34815fb6ffa370f481c2" id="r_aef675f5aca6a34815fb6ffa370f481c2"><td class="memItemLeft">constexpr std::expected&lt; <a class="el" href="../../d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html">Chord</a>, <a class="el" href="#af95151f0754a4e0a854269ab5641a39d">ChordError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#aef675f5aca6a34815fb6ffa370f481c2">morph::ui::detail::parseChord</a> (std::string_view text) noexcept</td></tr>
 <tr class="memdesc:aef675f5aca6a34815fb6ffa370f481c2"><td class="mdescLeft">&#160;</td><td class="mdescRight">Reads a chord: modifiers joined to one key name by <span class="tt">+</span>, every name spelled exactly.  <br /></td></tr>
+<tr class="memitem:a1a5e8c512c65b202eed8a7dbc516264b" id="r_a1a5e8c512c65b202eed8a7dbc516264b"><td class="memItemLeft">constexpr bool&#160;</td><td class="memItemRight"><a class="el" href="#a1a5e8c512c65b202eed8a7dbc516264b">morph::ui::detail::isEscapeChord</a> (std::string_view text) noexcept</td></tr>
+<tr class="memdesc:a1a5e8c512c65b202eed8a7dbc516264b"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether <code class="param">text</code> is the plain Escape key, however it is spelled: what gives up an edit instead of committing it.  <br /></td></tr>
 <tr class="memitem:a6051a7d5863a1978fb2ee0dcab707f99" id="r_a6051a7d5863a1978fb2ee0dcab707f99"><td class="memItemLeft">constexpr std::expected&lt; <a class="el" href="../../d2/dfe/structmorph_1_1ui_1_1detail_1_1Chord.html">Chord</a>, <a class="el" href="#ae001ec018f37ee5ef48217b4a1433c5a">DocumentChordError</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a6051a7d5863a1978fb2ee0dcab707f99">morph::ui::detail::checkDocumentChord</a> (std::string_view text) noexcept</td></tr>
 <tr class="memdesc:a6051a7d5863a1978fb2ee0dcab707f99"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a document may declare <code class="param">text</code> in its <span class="tt">keys</span>: a chord of the subset <span class="tt">ui/1</span> documents write, and not one the workspace shell reserves.  <br /></td></tr>
 </table><table class="memberdecls">
@@ -366,7 +368,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d97/chord_8hpp_source.html#l00235">235</a> of file <a class="el" href="../../d4/d97/chord_8hpp_source.html">chord.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d97/chord_8hpp_source.html#l00244">244</a> of file <a class="el" href="../../d4/d97/chord_8hpp_source.html">chord.hpp</a>.</p>
 
 </div>
 </div>
@@ -551,6 +553,42 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a1a5e8c512c65b202eed8a7dbc516264b" name="a1a5e8c512c65b202eed8a7dbc516264b"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1a5e8c512c65b202eed8a7dbc516264b">&#9670;&#160;</a></span>isEscapeChord()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::detail::isEscapeChord </td>
+          <td>(</td>
+          <td class="paramtype">std::string_view</td>          <td class="paramname"><span class="paramname"><em>text</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel constexpr">constexpr</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether <code class="param">text</code> is the plain Escape key, however it is spelled: what gives up an edit instead of committing it. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">text</td><td>The chord as written. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>True for <span class="tt">Esc</span> and <span class="tt">Escape</span> without a modifier. </dd></dl>
+
+<p class="definition">Definition at line <a class="el" href="../../d4/d97/chord_8hpp_source.html#l00238">238</a> of file <a class="el" href="../../d4/d97/chord_8hpp_source.html">chord.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a6051a7d5863a1978fb2ee0dcab707f99" name="a6051a7d5863a1978fb2ee0dcab707f99"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6051a7d5863a1978fb2ee0dcab707f99">&#9670;&#160;</a></span>checkDocumentChord()</h2>
 
@@ -583,7 +621,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>The chord, or why a document may not declare it. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d4/d97/chord_8hpp_source.html#l00251">251</a> of file <a class="el" href="../../d4/d97/chord_8hpp_source.html">chord.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d4/d97/chord_8hpp_source.html#l00260">260</a> of file <a class="el" href="../../d4/d97/chord_8hpp_source.html">chord.hpp</a>.</p>
 
 </div>
 </div>

@@ -32,6 +32,7 @@ var structmorph_1_1ui_1_1Document =
     [ "dateTimePattern", "d4/d02/structmorph_1_1ui_1_1Document.html#a1849b0db8b1f242c93d17bacfb38affa", null ],
     [ "prefetch", "d4/d02/structmorph_1_1ui_1_1Document.html#aa60636a1456374380492f15057cb393b", null ],
     [ "components", "d4/d02/structmorph_1_1ui_1_1Document.html#a3adc5e6abc4843c5fb4e18234ef2a0bc", null ],
+    [ "parts", "d4/d02/structmorph_1_1ui_1_1Document.html#ab484f5018e107acdff39fd66f4a9d0ab", null ],
     [ "customize", "d4/d02/structmorph_1_1ui_1_1Document.html#ad50853c0e76fbb81fadf7051cc4b435f", null ],
     [ "view", "d4/d02/structmorph_1_1ui_1_1Document.html#a51cec9276e5d0bdc65c3844fdb291299", null ],
     [ "dateValueKinds", "d4/d02/structmorph_1_1ui_1_1Document.html#a41f152c66a05c744486f13ef4d99dadf", null ],

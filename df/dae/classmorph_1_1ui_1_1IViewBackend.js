@@ -41,6 +41,9 @@ var classmorph_1_1ui_1_1IViewBackend =
     [ "createCustom", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a6528c7bb0bdc2531fe0d2349859a11b8", null ],
     [ "widthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a78d8a5bc452f99b64b0e44c27de571b0", null ],
     [ "setOnWidthClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324", null ],
+    [ "heightClass", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#ae6eaa471e26867f89a5ac23ea63854a8", null ],
+    [ "pointer", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a1147bc9391cad5095886146abb7d006c", null ],
+    [ "setOnSurface", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#af76acb0b4b931ff873218afe0416e246", null ],
     [ "copyText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a2038a94c48eafdfca286cf42087aab4b", null ],
     [ "chordText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23cd2b73403d42d35a24eb640f0359e4", null ],
     [ "pasteText", "df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc", null ]

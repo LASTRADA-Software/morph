@@ -70,5 +70,6 @@ var ui_2backend_8hpp =
       [ "PageDown", "d0/dc2/ui_2backend_8hpp.html#a3bb90a4238e4efdf1495fc6e10ab5010aee3677bcca83ece9384b01e43952bf33", null ]
     ] ],
     [ "morph::ui::widthClassOf", "d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346", null ],
+    [ "morph::ui::heightClassOf", "d0/dc2/ui_2backend_8hpp.html#a733765138f7e6386556da3ddb4753fba", null ],
     [ "morph::ui::kExpandedWidthUnits", "d0/dc2/ui_2backend_8hpp.html#a8fac25a5ffe5feb09b970bba606e05ab", null ]
 ];

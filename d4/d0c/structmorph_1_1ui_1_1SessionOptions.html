@@ -163,7 +163,9 @@ Public Attributes</h2></td></tr>
 <tr class="memitem:ab065ebb8ff4df0823c3576b3106aee7e" id="r_ab065ebb8ff4df0823c3576b3106aee7e"><td class="memItemLeft">std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#ab065ebb8ff4df0823c3576b3106aee7e">maxPasteCells</a> = 10'000</td></tr>
 <tr class="memdesc:ab065ebb8ff4df0823c3576b3106aee7e"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most values one paste into a grid writes or drops; a larger block is refused in the grid's status line and nothing is written.  <br /></td></tr>
 <tr class="memitem:a2300f8cc1bb0a4bb38b9609febc98054" id="r_a2300f8cc1bb0a4bb38b9609febc98054"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a2300f8cc1bb0a4bb38b9609febc98054">retainHold</a> {2000}</td></tr>
-<tr class="memdesc:a2300f8cc1bb0a4bb38b9609febc98054"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest a model-backed table with <span class="tt">retainChanged</span> holds back the refetches its change events cause while an action of this session that changes it runs, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>: within it a row the action changed never leaves the view and comes back, past it other users' changes are not held up.  <br /></td></tr>
+<tr class="memdesc:a2300f8cc1bb0a4bb38b9609febc98054"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest a model-backed table with <span class="tt">retainChanged</span> holds its refetches back while an action that changes it runs, from the first such action, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>; without one nothing is held.  <br /></td></tr>
+<tr class="memitem:a97b53e195dd921f2fe9219e25ecd89d3" id="r_a97b53e195dd921f2fe9219e25ecd89d3"><td class="memItemLeft">std::chrono::milliseconds&#160;</td><td class="memItemRight"><a class="el" href="#a97b53e195dd921f2fe9219e25ecd89d3">queryHold</a> {600}</td></tr>
+<tr class="memdesc:a97b53e195dd921f2fe9219e25ecd89d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest the queries of an instance wait for the runs that change it, from the first of them, so that several in a row read once; waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>, without which nothing is held. Zero holds nothing.  <br /></td></tr>
 <tr class="memitem:a491645fe29a03dbef7315258cc2228d4" id="r_a491645fe29a03dbef7315258cc2228d4"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a491645fe29a03dbef7315258cc2228d4">application</a></td></tr>
 <tr class="memdesc:a491645fe29a03dbef7315258cc2228d4"><td class="mdescLeft">&#160;</td><td class="mdescRight">The application's id: the <span class="tt"><a class="el" href="#a491645fe29a03dbef7315258cc2228d4" title="The application&#39;s id: the application of every table-state key.">application</a></span> of every table-state key.  <br /></td></tr>
 </table>
@@ -490,9 +492,29 @@ Public Attributes</h2></td></tr>
       </table>
 </div><div class="memdoc">
 
-<p>The longest a model-backed table with <span class="tt">retainChanged</span> holds back the refetches its change events cause while an action of this session that changes it runs, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>: within it a row the action changed never leaves the view and comes back, past it other users' changes are not held up. </p>
+<p>The longest a model-backed table with <span class="tt">retainChanged</span> holds its refetches back while an action that changes it runs, from the first such action, waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>; without one nothing is held. </p>
+<p>Within it a row the action changed never leaves the view and comes back; past it other users' changes are not held up. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00478">478</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00480">480</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a97b53e195dd921f2fe9219e25ecd89d3" name="a97b53e195dd921f2fe9219e25ecd89d3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a97b53e195dd921f2fe9219e25ecd89d3">&#9670;&#160;</a></span>queryHold</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::chrono::milliseconds morph::ui::SessionOptions::queryHold {600}</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>The longest the queries of an instance wait for the runs that change it, from the first of them, so that several in a row read once; waited for on <span class="tt"><a class="el" href="#a85f68a2c6c22107e13d0760e7153b736" title="Timers for debounce, refreshEvery and the cache&#39;s eviction. Without one, debounce fetches at once,...">scheduler</a></span>, without which nothing is held. Zero holds nothing. </p>
+<p>It is how far results may lag behind a user who enters one value after another without a pause. Shorter than <span class="tt"><a class="el" href="#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds its refetches back while an action that cha...">retainHold</a></span>, since what ends early here costs one more read and not a row that jumps. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00487">487</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -510,7 +532,7 @@ Public Attributes</h2></td></tr>
 
 <p>The application's id: the <span class="tt"><a class="el" href="#a491645fe29a03dbef7315258cc2228d4" title="The application&#39;s id: the application of every table-state key.">application</a></span> of every table-state key. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00480">480</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l00489">489</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

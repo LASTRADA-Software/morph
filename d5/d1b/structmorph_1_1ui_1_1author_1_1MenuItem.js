@@ -10,5 +10,6 @@ var structmorph_1_1ui_1_1author_1_1MenuItem =
     [ "items", "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a0d4cd63e37f2963c642dd13d200cd52a", null ],
     [ "separator", "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a1a2bc14c746dbd8bccc1076f06679646", null ],
     [ "description", "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#aa42bf1b53f946fad55d62d41138e6f24", null ],
-    [ "visible", "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a6c58461f81f60bc7edfda23acfabc6ee", null ]
+    [ "visible", "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a6c58461f81f60bc7edfda23acfabc6ee", null ],
+    [ "heading", "d5/d1b/structmorph_1_1ui_1_1author_1_1MenuItem.html#a88b2d9ef472d1935832e2132412179bc", null ]
 ];

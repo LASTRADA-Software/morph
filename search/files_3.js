@@ -11,5 +11,6 @@ var searchData=
   ['dev_5freload_2ehpp_8',['dev_reload.hpp',['../d0/dcd/dev__reload_8hpp.html',1,'']]],
   ['dev_5ftools_2ehpp_9',['dev_tools.hpp',['../d3/d6d/dev__tools_8hpp.html',1,'']]],
   ['dictation_2ehpp_10',['dictation.hpp',['../dd/d4a/dictation_8hpp.html',1,'']]],
-  ['document_2ehpp_11',['document.hpp',['../dd/d39/document_8hpp.html',1,'']]]
+  ['document_2ehpp_11',['document.hpp',['../dd/d39/document_8hpp.html',1,'']]],
+  ['document_5fsize_2ehpp_12',['document_size.hpp',['../d0/d65/document__size_8hpp.html',1,'']]]
 ];

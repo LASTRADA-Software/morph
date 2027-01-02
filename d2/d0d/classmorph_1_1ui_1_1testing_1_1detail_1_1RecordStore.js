@@ -5,6 +5,8 @@ var classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore =
     [ "set", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#ad95880674fa05e69390c9421db2ef6a0", null ],
     [ "setByUser", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a2f0196cab77f42edc67613a381683b51", null ],
     [ "move", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#aca8d9d1f4f37f2daac9e4c862da13d19", null ],
+    [ "refuseTakes", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#acb52bb2d969d54fc698ba7003fd606e5", null ],
+    [ "take", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a7a19e432c9a5367e78679581c2b8d2c8", null ],
     [ "destroy", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#aa4aac16599606753046ebceb6c3cfd0d", null ],
     [ "at", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#aefe8a3b9f9f2934a0b359bd43a620df4", null ],
     [ "at", "d2/d0d/classmorph_1_1ui_1_1testing_1_1detail_1_1RecordStore.html#a0a42792cb38e3eba5780eb0106126dcd", null ],

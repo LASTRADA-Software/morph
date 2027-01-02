@@ -138,6 +138,10 @@ Public Member Functions</h2></td></tr>
 <tr class="memdesc:a2f0196cab77f42edc67613a381683b51"><td class="mdescLeft">&#160;</td><td class="mdescRight">Sets a property the user changed through the widget itself; no setter ran, so nothing is logged.  <br /></td></tr>
 <tr class="memitem:aca8d9d1f4f37f2daac9e4c862da13d19" id="r_aca8d9d1f4f37f2daac9e4c862da13d19"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aca8d9d1f4f37f2daac9e4c862da13d19">move</a> (int widgetId, std::size_t index)</td></tr>
 <tr class="memdesc:aca8d9d1f4f37f2daac9e4c862da13d19"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves a widget among its siblings, as <span class="tt"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html#a0f85cf00d946d0fc63f6d7057310478d" title="Moves child to position index: it is removed, then inserted before the child now at index.">ContainerWidget::moveChild</a></span> defines it, and logs it.  <br /></td></tr>
+<tr class="memitem:acb52bb2d969d54fc698ba7003fd606e5" id="r_acb52bb2d969d54fc698ba7003fd606e5"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#acb52bb2d969d54fc698ba7003fd606e5">refuseTakes</a> (bool refused) noexcept</td></tr>
+<tr class="memdesc:acb52bb2d969d54fc698ba7003fd606e5"><td class="mdescLeft">&#160;</td><td class="mdescRight">Makes <span class="tt"><a class="el" href="#a7a19e432c9a5367e78679581c2b8d2c8" title="Moves a widget into another container, as ContainerWidget::takeChild defines it, and logs it.">take</a></span> throw, as a toolkit that cannot move a widget, or no longer.  <br /></td></tr>
+<tr class="memitem:a7a19e432c9a5367e78679581c2b8d2c8" id="r_a7a19e432c9a5367e78679581c2b8d2c8"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a7a19e432c9a5367e78679581c2b8d2c8">take</a> (int widgetId, int parentId, std::size_t index)</td></tr>
+<tr class="memdesc:a7a19e432c9a5367e78679581c2b8d2c8"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves a widget into another container, as <span class="tt"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html#a681fb35bda04d5593022f5ff1991389a" title="Takes child from the container that holds it, and puts it before the child now at index.">ContainerWidget::takeChild</a></span> defines it, and logs it.  <br /></td></tr>
 <tr class="memitem:aa4aac16599606753046ebceb6c3cfd0d" id="r_aa4aac16599606753046ebceb6c3cfd0d"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#aa4aac16599606753046ebceb6c3cfd0d">destroy</a> (int widgetId)</td></tr>
 <tr class="memdesc:aa4aac16599606753046ebceb6c3cfd0d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Forgets a destroyed widget and logs it. Its remaining children become roots.  <br /></td></tr>
 <tr class="memitem:aefe8a3b9f9f2934a0b359bd43a620df4" id="r_aefe8a3b9f9f2934a0b359bd43a620df4"><td class="memItemLeft"><a class="el" href="../../d0/d28/structmorph_1_1ui_1_1testing_1_1detail_1_1Record.html">Record</a> &amp;&#160;</td><td class="memItemRight"><a class="el" href="#aefe8a3b9f9f2934a0b359bd43a620df4">at</a> (int widgetId)</td></tr>
@@ -392,6 +396,87 @@ Public Member Functions</h2></td></tr>
 
 </div>
 </div>
+<a id="acb52bb2d969d54fc698ba7003fd606e5" name="acb52bb2d969d54fc698ba7003fd606e5"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#acb52bb2d969d54fc698ba7003fd606e5">&#9670;&#160;</a></span>refuseTakes()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::testing::detail::RecordStore::refuseTakes </td>
+          <td>(</td>
+          <td class="paramtype">bool</td>          <td class="paramname"><span class="paramname"><em>refused</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel noexcept">noexcept</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Makes <span class="tt"><a class="el" href="#a7a19e432c9a5367e78679581c2b8d2c8" title="Moves a widget into another container, as ContainerWidget::takeChild defines it, and logs it.">take</a></span> throw, as a toolkit that cannot move a widget, or no longer. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">refused</td><td>Whether it throws. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00773">773</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a7a19e432c9a5367e78679581c2b8d2c8" name="a7a19e432c9a5367e78679581c2b8d2c8"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a7a19e432c9a5367e78679581c2b8d2c8">&#9670;&#160;</a></span>take()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::ui::testing::detail::RecordStore::take </td>
+          <td>(</td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>widgetId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">int</td>          <td class="paramname"><span class="paramname"><em>parentId</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>index</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Moves a widget into another container, as <span class="tt"><a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html#a681fb35bda04d5593022f5ff1991389a" title="Takes child from the container that holds it, and puts it before the child now at index.">ContainerWidget::takeChild</a></span> defines it, and logs it. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">widgetId</td><td>The widget. </td></tr>
+    <tr><td class="paramname">parentId</td><td>The container that takes it. </td></tr>
+    <tr><td class="paramname">index</td><td>The position; past the end means last. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00780">780</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+
+</div>
+</div>
 <a id="aa4aac16599606753046ebceb6c3cfd0d" name="aa4aac16599606753046ebceb6c3cfd0d"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aa4aac16599606753046ebceb6c3cfd0d">&#9670;&#160;</a></span>destroy()</h2>
 
@@ -423,7 +508,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00773">773</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00795">795</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -465,7 +550,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00805">805</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00827">827</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -507,7 +592,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00817">817</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00839">839</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -549,7 +634,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00829">829</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00851">851</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -579,7 +664,7 @@ Public Member Functions</h2></td></tr>
 <p>Every live widget's record. </p>
 <dl class="section return"><dt>Returns</dt><dd>The records, by id. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00839">839</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00861">861</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -609,7 +694,7 @@ Public Member Functions</h2></td></tr>
 <p>The operation log. </p>
 <dl class="section return"><dt>Returns</dt><dd>One line per operation, oldest first. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00843">843</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00865">865</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -638,7 +723,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Empties the operation log. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00846">846</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00868">868</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -674,7 +759,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Its key, for <span class="tt"><a class="el" href="#a3d853b96bf43eceb908c2ec7ec7ef38b" title="Stops telling a listener.">unlisten</a></span>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00852">852</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00874">874</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -709,7 +794,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00860">860</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00882">882</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -750,7 +835,7 @@ Public Member Functions</h2></td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00865">865</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00887">887</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -791,7 +876,7 @@ Public Member Functions</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> when <code class="param">container</code> is <code class="param">widgetId</code> or one of its ancestors. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00889">889</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00911">911</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -821,7 +906,7 @@ Public Member Functions</h2></td></tr>
 <p>The widget that last took focus. </p>
 <dl class="section return"><dt>Returns</dt><dd>Its id, or 0 when none has, or it has since been destroyed. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00901">901</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00923">923</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -851,7 +936,7 @@ Public Member Functions</h2></td></tr>
 <p>The golden tree. </p>
 <dl class="section return"><dt>Returns</dt><dd>One line per live widget, children indented two spaces per depth. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00905">905</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html#l00927">927</a> of file <a class="el" href="../../de/dd9/recording__backend_8hpp_source.html">recording_backend.hpp</a>.</p>
 
 </div>
 </div>

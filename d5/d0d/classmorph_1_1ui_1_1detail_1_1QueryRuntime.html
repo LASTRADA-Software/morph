@@ -148,6 +148,8 @@ void&#160;</td><td class="memItemRight"><b>start</b> ()</td></tr>
 <tr class="memdesc:a6e43dccf4cbb073c9f66df68aa1836a9"><td class="mdescLeft">&#160;</td><td class="mdescRight">The value: the entry's, kept from the previous key while the new one has none. A tracked read.  <br /></td></tr>
 <tr class="memitem:a5a36cdc179a0f4286fcbfbbeeb230a86" id="r_a5a36cdc179a0f4286fcbfbbeeb230a86"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a5a36cdc179a0f4286fcbfbbeeb230a86">pending</a> () const</td></tr>
 <tr class="memdesc:a5a36cdc179a0f4286fcbfbbeeb230a86"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a request is in flight or waiting out its debounce. A tracked read.  <br /></td></tr>
+<tr class="memitem:a9a17f8b24e1ad025534a1ef5ef9cbb29" id="r_a9a17f8b24e1ad025534a1ef5ef9cbb29"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a9a17f8b24e1ad025534a1ef5ef9cbb29">outdated</a> () const</td></tr>
+<tr class="memdesc:a9a17f8b24e1ad025534a1ef5ef9cbb29"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the value may be from before a change that is already answered, until a newer one arrives: also when the fetch for it fails. A tracked read.  <br /></td></tr>
 <tr class="memitem:a81b8d409ceab58272cbbfcda8ba76f03" id="r_a81b8d409ceab58272cbbfcda8ba76f03"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#a81b8d409ceab58272cbbfcda8ba76f03">error</a> () const</td></tr>
 <tr class="memdesc:a81b8d409ceab58272cbbfcda8ba76f03"><td class="mdescLeft">&#160;</td><td class="mdescRight">The failure's text, <span class="tt">null</span> when none. A tracked read.  <br /></td></tr>
 <tr class="memitem:ab9db0ae784c1f0fdf045884dd6205c68" id="r_ab9db0ae784c1f0fdf045884dd6205c68"><td class="memItemLeft"><a class="el" href="../../da/d54/classmorph_1_1ui_1_1Value.html">Value</a>&#160;</td><td class="memItemRight"><a class="el" href="#ab9db0ae784c1f0fdf045884dd6205c68">errorKind</a> () const</td></tr>
@@ -185,7 +187,7 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>A query at run time (spec 5 §5): a key over the scope, an entry of the session's cache, latest wins. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02044">2044</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02121">2121</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="a6730b678581e1071579ff5d97257e021" name="a6730b678581e1071579ff5d97257e021"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a6730b678581e1071579ff5d97257e021">&#9670;&#160;</a></span>QueryRuntime()</h2>
@@ -277,6 +279,34 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 
 <p>Whether a request is in flight or waiting out its debounce. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
+
+</div>
+</div>
+<a id="a9a17f8b24e1ad025534a1ef5ef9cbb29" name="a9a17f8b24e1ad025534a1ef5ef9cbb29"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a9a17f8b24e1ad025534a1ef5ef9cbb29">&#9670;&#160;</a></span>outdated()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::ui::detail::QueryRuntime::outdated </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether the value may be from before a change that is already answered, until a newer one arrives: also when the fetch for it fails. A tracked read. </p>
+<dl class="section return"><dt>Returns</dt><dd>True while it may. </dd></dl>
 
 </div>
 </div>
@@ -418,7 +448,7 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <p>The current entry. A tracked read. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or <span class="tt">nullptr</span> while idle. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02109">2109</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02191">2191</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -448,7 +478,7 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <p>The declaration. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02113">2113</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02195">2195</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>
@@ -478,7 +508,7 @@ void&#160;</td><td class="memItemRight"><b>detach</b> ()</td></tr>
 <p>The model type. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02117">2117</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../db/d42/interpreter_8hpp_source.html#l02199">2199</a> of file <a class="el" href="../../db/d42/interpreter_8hpp_source.html">interpreter.hpp</a>.</p>
 
 </div>
 </div>

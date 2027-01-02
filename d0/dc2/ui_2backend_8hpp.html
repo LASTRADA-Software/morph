@@ -270,6 +270,8 @@ Enumerations</h2></td></tr>
 Functions</h2></td></tr>
 <tr class="memitem:a89aa196c5dae970e88e32ce861f11346" id="r_a89aa196c5dae970e88e32ce861f11346"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a89aa196c5dae970e88e32ce861f11346">morph::ui::widthClassOf</a> (double units)</td></tr>
 <tr class="memdesc:a89aa196c5dae970e88e32ce861f11346"><td class="mdescLeft">&#160;</td><td class="mdescRight">A width in the vocabulary's units (what <span class="tt">fixed(n)</span> counts) as a width class: <span class="tt">compact</span> below 80 units, <span class="tt">medium</span> below <span class="tt"><a class="el" href="#a8fac25a5ffe5feb09b970bba606e05ab" title="The width, in units, from which a surface is expanded: the compact bound, 80, plus the shell&#39;s sideba...">kExpandedWidthUnits</a></span> (108), <span class="tt">expanded</span> otherwise. Every backend classes its surface with it, so a document's breakpoints sit at the same number of its own units on every frontend.  <br /></td></tr>
+<tr class="memitem:a733765138f7e6386556da3ddb4753fba" id="r_a733765138f7e6386556da3ddb4753fba"><td class="memItemLeft">MORPH_API std::string&#160;</td><td class="memItemRight"><a class="el" href="#a733765138f7e6386556da3ddb4753fba">morph::ui::heightClassOf</a> (double units)</td></tr>
+<tr class="memdesc:a733765138f7e6386556da3ddb4753fba"><td class="mdescLeft">&#160;</td><td class="mdescRight">A height in the unit of <span class="tt"><a class="el" href="#a89aa196c5dae970e88e32ce861f11346" title="A width in the vocabulary&#39;s units (what fixed(n) counts) as a width class: compact below 80 units,...">widthClassOf</a></span> as a height class: <span class="tt">compact</span> below 75 units, <span class="tt">medium</span> below 140, <span class="tt">expanded</span> otherwise. A terminal counts a row as two units, since a cell is about twice as high as it is wide.  <br /></td></tr>
 </table><table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-var-members" class="groupheader"><a id="var-members" name="var-members"></a>
 Variables</h2></td></tr>
@@ -312,7 +314,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00438">438</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00448">448</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -346,7 +348,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00787">787</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00797">797</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -394,7 +396,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00828">828</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l00838">838</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>
@@ -433,6 +435,40 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a733765138f7e6386556da3ddb4753fba" name="a733765138f7e6386556da3ddb4753fba"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a733765138f7e6386556da3ddb4753fba">&#9670;&#160;</a></span>heightClassOf()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API std::string morph::ui::heightClassOf </td>
+          <td>(</td>
+          <td class="paramtype">double</td>          <td class="paramname"><span class="paramname"><em>units</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>A height in the unit of <span class="tt">widthClassOf</span> as a height class: <span class="tt">compact</span> below 75 units, <span class="tt">medium</span> below 140, <span class="tt">expanded</span> otherwise. A terminal counts a row as two units, since a cell is about twice as high as it is wide. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">units</td><td>The height, in units. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>The class: <span class="tt">compact</span>, <span class="tt">medium</span> or <span class="tt">expanded</span>. </dd></dl>
+
+</div>
+</div>
 <a name="doc-var-members" id="doc-var-members"></a><h2 id="header-doc-var-members" class="groupheader">Variable Documentation</h2>
 <a id="a8fac25a5ffe5feb09b970bba606e05ab" name="a8fac25a5ffe5feb09b970bba606e05ab"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a8fac25a5ffe5feb09b970bba606e05ab">&#9670;&#160;</a></span>kExpandedWidthUnits</h2>
@@ -456,7 +492,7 @@ Variables</h2></td></tr>
 
 <p>The width, in units, from which a surface is <span class="tt">expanded</span>: the compact bound, 80, plus the shell's sidebar (28), the narrowest window whose page beside that sidebar is not itself compact. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02274">2274</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html#l02302">2302</a> of file <a class="el" href="../../d0/dc2/ui_2backend_8hpp_source.html">backend.hpp</a>.</p>
 
 </div>
 </div>

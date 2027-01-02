@@ -188,7 +188,7 @@ Public Member Functions</h2></td></tr>
 <tr class="memitem:a0f6e9a7ad84c5190bd41dad2d19cc970" id="r_a0f6e9a7ad84c5190bd41dad2d19cc970"><td class="memItemLeft">virtual bool&#160;</td><td class="memItemRight"><a class="el" href="#a0f6e9a7ad84c5190bd41dad2d19cc970">unmatched</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">table::RowId</a> const &amp;key) const</td></tr>
 <tr class="memdesc:a0f6e9a7ad84c5190bd41dad2d19cc970"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a held row is retained and the filter rejects it.  <br /></td></tr>
 <tr class="memitem:a2d6549e2c454ae6c7a91c35740857f54" id="r_a2d6549e2c454ae6c7a91c35740857f54"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a2d6549e2c454ae6c7a91c35740857f54">holdRefetches</a> (std::uint64_t run)</td></tr>
-<tr class="memdesc:a2d6549e2c454ae6c7a91c35740857f54"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds back the refetches the table's change events cause while an action of this session that changes the table runs, so a row it changed is fetched with the retained rows its reply adds, never before. The hold lasts while any run holds, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds back the refetches its change events cause ...">SessionOptions::retainHold</a></span> from the first.  <br /></td></tr>
+<tr class="memdesc:a2d6549e2c454ae6c7a91c35740857f54"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds back the refetches the table's change events cause while an action of this session that changes the table runs, so a row it changed is fetched with the retained rows its reply adds, never before. The hold lasts while any run holds, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds its refetches back while an action that cha...">SessionOptions::retainHold</a></span> from the first.  <br /></td></tr>
 <tr class="memitem:abfbb1869b121d37d03781189adb49f45" id="r_abfbb1869b121d37d03781189adb49f45"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#abfbb1869b121d37d03781189adb49f45">releaseRefetches</a> (std::uint64_t run)</td></tr>
 <tr class="memdesc:abfbb1869b121d37d03781189adb49f45"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends a run's hold: when no run holds any more, what the events marked is fetched, as one refetch.  <br /></td></tr>
 <tr class="memitem:a065246cd3addfff34da44c29c4c79cf7" id="r_a065246cd3addfff34da44c29c4c79cf7"><td class="memItemLeft">virtual <a class="el" href="../../dd/de7/classmorph_1_1async_1_1Completion.html">async::Completion</a>&lt; std::expected&lt; std::vector&lt; <a class="el" href="../../de/d10/structmorph_1_1ui_1_1FetchedRow.html">FetchedRow</a> &gt;, <a class="el" href="../../d2/db3/structmorph_1_1table_1_1TableError.html">table::TableError</a> &gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a065246cd3addfff34da44c29c4c79cf7">rowsOf</a> (std::int64_t first, std::int64_t count, std::span&lt; std::string const &gt; columns)</td></tr>
@@ -208,7 +208,7 @@ Public Member Functions</h2></td></tr>
 <div class="textblock"><p>What a table's mount reads, whatever serves the rows. </p>
 <p>Every member is called on the runtime's owner. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00305">305</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00306">306</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 </div><a name="doc-func-members" id="doc-func-members"></a><h2 id="header-doc-func-members" class="groupheader">Member Function Documentation</h2>
 <a id="a0bfa5c9fefd3b48332bc1e22866fd3b6" name="a0bfa5c9fefd3b48332bc1e22866fd3b6"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0bfa5c9fefd3b48332bc1e22866fd3b6">&#9670;&#160;</a></span>total()</h2>
@@ -268,7 +268,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a6168ba943a49f5b24b37e68bc67b161e">morph::ui::SummaryRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00323">323</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00324">324</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -684,7 +684,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d61/classmorph_1_1ui_1_1EngineRows.html#a1a64853cfe9f8e347c879ea7d96900b3">morph::ui::EngineRows</a>, <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a105ab93a0aca5a49dc6d610f50f978d0">morph::ui::SummaryRows</a>, and <a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a916dac63a244b7c7fa663211958b21c0">morph::ui::WindowRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00390">390</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00391">391</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -722,7 +722,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d61/classmorph_1_1ui_1_1EngineRows.html#a30aeb67e85d0821f824ad74f24f9d7f5">morph::ui::EngineRows</a>, <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#ac1508645857d1581dc7de54ec74c254a">morph::ui::SummaryRows</a>, and <a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#afdf98e446c96e245496f3a1d1bf01e26">morph::ui::WindowRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00397">397</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00398">398</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -825,7 +825,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d1/d61/classmorph_1_1ui_1_1EngineRows.html#a50f64dfed9c8bfc79b1e72e0efeee040">morph::ui::EngineRows</a>, <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a4e647a5b881ae8d87952537ca71d15d7">morph::ui::SummaryRows</a>, and <a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a6d04649b4554abdbecbd8d0fcab70981">morph::ui::WindowRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00416">416</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00417">417</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -888,7 +888,7 @@ Public Member Functions</h2></td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Holds back the refetches the table's change events cause while an action of this session that changes the table runs, so a row it changed is fetched with the retained rows its reply adds, never before. The hold lasts while any run holds, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds back the refetches its change events cause ...">SessionOptions::retainHold</a></span> from the first. </p>
+<p>Holds back the refetches the table's change events cause while an action of this session that changes the table runs, so a row it changed is fetched with the retained rows its reply adds, never before. The hold lasts while any run holds, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds its refetches back while an action that cha...">SessionOptions::retainHold</a></span> from the first. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">run</td><td>The run's id. </td></tr>
@@ -898,7 +898,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a21c2a0e252727bcf7ba7e4ee07b18437">morph::ui::SummaryRows</a>, and <a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a642bc332721232429d65ea06136a9a78">morph::ui::WindowRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00428">428</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00429">429</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -935,7 +935,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d4/dbd/classmorph_1_1ui_1_1SummaryRows.html#a0b887b78d3f9d5a741a154019ddeeec5">morph::ui::SummaryRows</a>, and <a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a6d43445c32c181e4f0bafd783d33a48f">morph::ui::WindowRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00432">432</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00433">433</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1014,7 +1014,7 @@ Public Member Functions</h2></td></tr>
 
 <p>Reimplemented in <a class="el" href="../../d6/d61/classmorph_1_1ui_1_1WindowRows.html#a5ac82d341075895de13cbb018cf4312a">morph::ui::WindowRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00447">447</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l00448">448</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>

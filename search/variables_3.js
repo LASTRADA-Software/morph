@@ -19,7 +19,7 @@ var searchData=
   ['declared_16',['declared',['../d8/d7e/structmorph_1_1ui_1_1AppRoot_1_1QueryRead.html#ae15e07ead7322367cb62bc8878e1b18b',1,'morph::ui::AppRoot::QueryRead']]],
   ['declareddecimals_17',['declaredDecimals',['../d5/dda/structmorph_1_1units_1_1Quantity.html#a6d6488fb98a7ce62fe51d68f7bda45fb',1,'morph::units::Quantity']]],
   ['dedupkey_18',['dedupKey',['../de/d43/structmorph_1_1jobs_1_1JobRecord.html#aa6bac272b5e3901cb3df0f2fa9be781b',1,'morph::jobs::JobRecord::dedupKey'],['../dd/ddb/structmorph_1_1jobs_1_1PrepareOptions.html#ac8e791e46213bba0636bb5e92ad50d54',1,'morph::jobs::PrepareOptions::dedupKey']]],
-  ['deepest_19',['deepest',['../da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html#a75b0afc99b555c5341be55ba457d582f',1,'morph::ui::detail::JsonNesting']]],
+  ['deepest_19',['deepest',['../d1/d70/structmorph_1_1ui_1_1DocumentSize.html#a84f7a0c434283cf9f171adc29c0896cd',1,'morph::ui::DocumentSize::deepest'],['../da/d4f/structmorph_1_1ui_1_1detail_1_1JsonNesting.html#a75b0afc99b555c5341be55ba457d582f',1,'morph::ui::detail::JsonNesting::deepest']]],
   ['defaultaction_20',['defaultAction',['../db/d21/structmorph_1_1ui_1_1author_1_1DialogOptions.html#a5240359fa067d5b0266cb6529f88ea61',1,'morph::ui::author::DialogOptions']]],
   ['defaultcellview_21',['defaultCellView',['../da/d37/structmorph_1_1ui_1_1TableSource.html#a9b5ec34eb6296b39f90fdc155fbc5b35',1,'morph::ui::TableSource']]],
   ['defaultdecimals_22',['defaultDecimals',['../d8/dab/structmorph_1_1units_1_1UnitMeta.html#a203bee57f41561c4ff8881cd64fda9f0',1,'morph::units::UnitMeta']]],

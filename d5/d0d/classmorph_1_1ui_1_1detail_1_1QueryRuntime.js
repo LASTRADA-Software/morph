@@ -5,6 +5,7 @@ var classmorph_1_1ui_1_1detail_1_1QueryRuntime =
     [ "start", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#af76caa2735d7321758f7c31676824d39", null ],
     [ "value", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#a6e43dccf4cbb073c9f66df68aa1836a9", null ],
     [ "pending", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#a5a36cdc179a0f4286fcbfbbeeb230a86", null ],
+    [ "outdated", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#a9a17f8b24e1ad025534a1ef5ef9cbb29", null ],
     [ "error", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#a81b8d409ceab58272cbbfcda8ba76f03", null ],
     [ "errorKind", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#ab9db0ae784c1f0fdf045884dd6205c68", null ],
     [ "refusal", "d5/d0d/classmorph_1_1ui_1_1detail_1_1QueryRuntime.html#a20e050f70b656b5f4c85d92bd6e205ed", null ],

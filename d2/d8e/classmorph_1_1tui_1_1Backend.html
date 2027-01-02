@@ -250,11 +250,15 @@ void&#160;</td><td class="memItemRight"><b>focusFirst</b> ()</td></tr>
 <tr class="memdesc:a45ab62a5c5a8ea3609922b94b26bef3f"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen's width class: its viewport's columns, classed by <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a89aa196c5dae970e88e32ce861f11346" title="A width in the vocabulary&#39;s units (what fixed(n) counts) as a width class: compact below 80 units,...">ui::widthClassOf</a></span> (an 80-column terminal is <span class="tt">medium</span>).  <br /></td></tr>
 <tr class="memitem:a25a3ddf0d196b5c586287dc50f122831" id="r_a25a3ddf0d196b5c586287dc50f122831"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a25a3ddf0d196b5c586287dc50f122831">setOnWidthClass</a> (std::function&lt; void(std::string const &amp;)&gt; onWidthClass) override</td></tr>
 <tr class="memdesc:a25a3ddf0d196b5c586287dc50f122831"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers the one listener told of each later change of <span class="tt"><a class="el" href="#a45ab62a5c5a8ea3609922b94b26bef3f" title="The screen&#39;s width class: its viewport&#39;s columns, classed by ui::widthClassOf (an 80-column terminal ...">widthClass()</a></span>, on the owner and outside any layout pass; a backend reports to the shell mounted on it. It is not called at once: the caller reads <span class="tt"><a class="el" href="#a45ab62a5c5a8ea3609922b94b26bef3f" title="The screen&#39;s width class: its viewport&#39;s columns, classed by ui::widthClassOf (an 80-column terminal ...">widthClass()</a></span> for the current class.     <br /></td></tr>
+<tr class="memitem:a8509ce4cba98509868f94396ea49b551" id="r_a8509ce4cba98509868f94396ea49b551"><td class="memItemLeft">std::string&#160;</td><td class="memItemRight"><a class="el" href="#a8509ce4cba98509868f94396ea49b551">heightClass</a> () const override</td></tr>
+<tr class="memdesc:a8509ce4cba98509868f94396ea49b551"><td class="mdescLeft">&#160;</td><td class="mdescRight">The screen's height class: its viewport's rows, two units each, classed by <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a733765138f7e6386556da3ddb4753fba" title="A height in the unit of widthClassOf as a height class: compact below 75 units, medium below 140,...">ui::heightClassOf</a></span>.  <br /></td></tr>
+<tr class="memitem:a11f107c2e2be4bd5a25e407936bed5f0" id="r_a11f107c2e2be4bd5a25e407936bed5f0"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a11f107c2e2be4bd5a25e407936bed5f0">setOnSurface</a> (std::function&lt; void()&gt; onSurface) override</td></tr>
+<tr class="memdesc:a11f107c2e2be4bd5a25e407936bed5f0"><td class="mdescLeft">&#160;</td><td class="mdescRight">Registers the one listener told of each later change of <span class="tt"><a class="el" href="#a8509ce4cba98509868f94396ea49b551" title="The screen&#39;s height class: its viewport&#39;s rows, two units each, classed by ui::heightClassOf.">heightClass()</a></span> or <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a1147bc9391cad5095886146abb7d006c" title="What the user points with, now: coarse for a finger, fine for a mouse or a pen, what {&quot;env&quot;: &quot;pointer...">pointer()</a></span>, on the owner and outside any layout pass; of a new pointer once nothing is pressed any more. It is not called at once. A backend where neither changes keeps this default.     <br /></td></tr>
 <tr class="memitem:aac2537b94a6db1de629824b8aaf8dd59" id="r_aac2537b94a6db1de629824b8aaf8dd59"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aac2537b94a6db1de629824b8aaf8dd59">copyText</a> (std::string_view text) override</td></tr>
 <tr class="memdesc:aac2537b94a6db1de629824b8aaf8dd59"><td class="mdescLeft">&#160;</td><td class="mdescRight">Puts text on the clipboard through the terminal: an OSC 52 sequence written to the screen's output.  <br /></td></tr>
 <tr class="memitem:a1bbb087b406d2c3f315fba3937840eed" id="r_a1bbb087b406d2c3f315fba3937840eed"><td class="memItemLeft"><a id="a1bbb087b406d2c3f315fba3937840eed" name="a1bbb087b406d2c3f315fba3937840eed"></a>
 void&#160;</td><td class="memItemRight"><b>refreshWidthClass</b> ()</td></tr>
-<tr class="memdesc:a1bbb087b406d2c3f315fba3937840eed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls the width class listener when the screen's class differs from the one last reported; a frontend calls it after dispatching a resize, outside the draw, so the re-render comes on the next turn. <br /></td></tr>
+<tr class="memdesc:a1bbb087b406d2c3f315fba3937840eed"><td class="mdescLeft">&#160;</td><td class="mdescRight">Calls the listeners of the width and the height class when the screen's differ from those last reported; a frontend calls it after dispatching a resize, outside the draw, so the re-render comes on the next turn. <br /></td></tr>
 <tr class="memitem:a48f13de2825bead376f8888492e86964" id="r_a48f13de2825bead376f8888492e86964"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a48f13de2825bead376f8888492e86964">animating</a> () const noexcept</td></tr>
 <tr class="memdesc:a48f13de2825bead376f8888492e86964"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether any Busy widget is spinning, so the frontend should keep advancing the animation.  <br /></td></tr>
 <tr class="memitem:a5189c9b04b64393f7b3e4b10782b025b" id="r_a5189c9b04b64393f7b3e4b10782b025b"><td class="memItemLeft"><a id="a5189c9b04b64393f7b3e4b10782b025b" name="a5189c9b04b64393f7b3e4b10782b025b"></a>
@@ -271,6 +275,8 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBackend &amp;&amp;)=delete</td></tr>
 <tr class="memitem:a6528c7bb0bdc2531fe0d2349859a11b8 pub_methods_classmorph_1_1ui_1_1IViewBackend" id="r_a6528c7bb0bdc2531fe0d2349859a11b8"><td class="memItemLeft">virtual std::unique_ptr&lt; <a class="el" href="../../d2/dd1/classmorph_1_1ui_1_1CustomWidget.html">CustomWidget</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a6528c7bb0bdc2531fe0d2349859a11b8">createCustom</a> (<a class="el" href="../../d4/d3a/classmorph_1_1ui_1_1ContainerWidget.html">ContainerWidget</a> *parent, <a class="el" href="../../d2/d54/structmorph_1_1ui_1_1CustomRequest.html">CustomRequest</a> const &amp;request)</td></tr>
 <tr class="memdesc:a6528c7bb0bdc2531fe0d2349859a11b8 pub_methods_classmorph_1_1ui_1_1IViewBackend"><td class="mdescLeft">&#160;</td><td class="mdescRight">Loads the component a <span class="tt"><a class="el" href="../../d8/d11/view_8hpp.html#a38e1fcd2ff70b109ff5556ac786c3df7" title="A component loaded by name, mounted by Mounted as its fallback.">custom</a></span> node names, if this backend can. The only factory that may return null: null means "not loaded", and the mount shows the node's fallback instead. A backend that loads no components keeps this default.  <br /></td></tr>
+<tr class="memitem:a1147bc9391cad5095886146abb7d006c pub_methods_classmorph_1_1ui_1_1IViewBackend" id="r_a1147bc9391cad5095886146abb7d006c"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a1147bc9391cad5095886146abb7d006c">pointer</a> () const</td></tr>
+<tr class="memdesc:a1147bc9391cad5095886146abb7d006c pub_methods_classmorph_1_1ui_1_1IViewBackend"><td class="mdescLeft">&#160;</td><td class="mdescRight">What the user points with, now: <span class="tt">coarse</span> for a finger, <span class="tt">fine</span> for a mouse or a pen, what <span class="tt">{"env": "<a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a1147bc9391cad5095886146abb7d006c" title="What the user points with, now: coarse for a finger, fine for a mouse or a pen, what {&quot;env&quot;: &quot;pointer...">pointer</a>"}</span> reads. The last press decides. A backend without a touch screen keeps this default.  <br /></td></tr>
 <tr class="memitem:a23cd2b73403d42d35a24eb640f0359e4 pub_methods_classmorph_1_1ui_1_1IViewBackend" id="r_a23cd2b73403d42d35a24eb640f0359e4"><td class="memItemLeft">virtual std::string&#160;</td><td class="memItemRight"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23cd2b73403d42d35a24eb640f0359e4">chordText</a> (std::string_view chord) const</td></tr>
 <tr class="memdesc:a23cd2b73403d42d35a24eb640f0359e4 pub_methods_classmorph_1_1ui_1_1IViewBackend"><td class="mdescLeft">&#160;</td><td class="mdescRight">A chord as the platform's user reads it, for a text that names one, such as the search field's hint.  <br /></td></tr>
 <tr class="memitem:a23f1a2ba8a65b569bbed8a168b8058dc pub_methods_classmorph_1_1ui_1_1IViewBackend" id="r_a23f1a2ba8a65b569bbed8a168b8058dc"><td class="memItemLeft">virtual std::optional&lt; std::string &gt;&#160;</td><td class="memItemRight"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a23f1a2ba8a65b569bbed8a168b8058dc">pasteText</a> ()</td></tr>
@@ -1884,6 +1890,71 @@ IViewBackend &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (IViewBac
 </dl>
 
 <p>Implements <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a82ed4d3c4bcc1d720cd6db5a7824e324">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="a8509ce4cba98509868f94396ea49b551" name="a8509ce4cba98509868f94396ea49b551"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a8509ce4cba98509868f94396ea49b551">&#9670;&#160;</a></span>heightClass()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::string morph::tui::Backend::heightClass </td>
+          <td>(</td>
+          <td class="paramname"><span class="paramname"><em></em></span></td><td>)</td>
+          <td> const</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>The screen's height class: its viewport's rows, two units each, classed by <span class="tt"><a class="el" href="../../d0/dc2/ui_2backend_8hpp.html#a733765138f7e6386556da3ddb4753fba" title="A height in the unit of widthClassOf as a height class: compact below 75 units, medium below 140,...">ui::heightClassOf</a></span>. </p>
+<dl class="section return"><dt>Returns</dt><dd>The class. </dd></dl>
+
+<p>Reimplemented from <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#ae6eaa471e26867f89a5ac23ea63854a8">morph::ui::IViewBackend</a>.</p>
+
+</div>
+</div>
+<a id="a11f107c2e2be4bd5a25e407936bed5f0" name="a11f107c2e2be4bd5a25e407936bed5f0"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a11f107c2e2be4bd5a25e407936bed5f0">&#9670;&#160;</a></span>setOnSurface()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">void morph::tui::Backend::setOnSurface </td>
+          <td>(</td>
+          <td class="paramtype">std::function&lt; void()&gt;</td>          <td class="paramname"><span class="paramname"><em>onSurface</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel override">override</span><span class="mlabel virtual">virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Registers the one listener told of each later change of <span class="tt"><a class="el" href="#a8509ce4cba98509868f94396ea49b551" title="The screen&#39;s height class: its viewport&#39;s rows, two units each, classed by ui::heightClassOf.">heightClass()</a></span> or <span class="tt"><a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#a1147bc9391cad5095886146abb7d006c" title="What the user points with, now: coarse for a finger, fine for a mouse or a pen, what {&quot;env&quot;: &quot;pointer...">pointer()</a></span>, on the owner and outside any layout pass; of a new pointer once nothing is pressed any more. It is not called at once. A backend where neither changes keeps this default.    </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">onSurface</td><td>The listener; empty clears it.    </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Reimplemented from <a class="el" href="../../df/dae/classmorph_1_1ui_1_1IViewBackend.html#af76acb0b4b931ff873218afe0416e246">morph::ui::IViewBackend</a>.</p>
 
 </div>
 </div>

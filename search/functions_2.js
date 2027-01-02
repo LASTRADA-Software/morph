@@ -314,7 +314,7 @@ var searchData=
   ['computeview_311',['computeView',['../dd/def/query_8hpp.html#a58a20bce12f9188f45e782d3b186df29',1,'morph::table::detail']]],
   ['concat_312',['concat',['../d1/dc0/author_8hpp.html#acb472415147b00ed57abeb514e33cde6',1,'morph::ui::author']]],
   ['concatlists_313',['concatLists',['../d1/dc0/author_8hpp.html#ab6f9c5dead9d037f83574e8db2b20979',1,'morph::ui::author::concatLists(std::vector&lt; AnyHandle &gt; const &amp;lists)'],['../d1/dc0/author_8hpp.html#aec040df86cfd28035c9546ce8284f12f',1,'morph::ui::author::concatLists(std::vector&lt; Handle&lt; std::vector&lt; T &gt; &gt; &gt; const &amp;lists)']]],
-  ['cond_314',['cond',['../d1/dc0/author_8hpp.html#a1faa876e346036b5807dd48d5ba5a7e9',1,'morph::ui::author']]],
+  ['cond_314',['cond',['../d1/dc0/author_8hpp.html#a1faa876e346036b5807dd48d5ba5a7e9',1,'morph::ui::author::cond(Handle&lt; bool &gt; const &amp;condition, Handle&lt; T &gt; const &amp;then, Handle&lt; T &gt; const &amp;otherwise)'],['../d1/dc0/author_8hpp.html#ad6fbe17ab34d3d4677269a2882246224',1,'morph::ui::author::cond(std::vector&lt; std::pair&lt; Handle&lt; bool &gt;, Handle&lt; T &gt; &gt; &gt; const &amp;branches, Handle&lt; T &gt; const &amp;otherwise)']]],
   ['conditionentry_315',['conditionEntry',['../d7/de8/table__config_8hpp.html#a68975872d615deb1b79741adc95cabb6',1,'morph::ui']]],
   ['conditionlabel_316',['conditionLabel',['../d7/de8/table__config_8hpp.html#ab6204d48130f09beed5b1271e014b373',1,'morph::ui']]],
   ['conditionline_317',['conditionLine',['../da/d1f/table__filter__menu_8hpp.html#a5c3545f734a1fb27db933811f63d0eb5',1,'morph::ui::detail::filtermenu']]],

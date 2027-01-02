@@ -28,6 +28,8 @@ var classmorph_1_1ui_1_1author_1_1Scope =
     [ "showErrors", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#adb889c018561287d1be68e9c6c220ada", null ],
     [ "prefetch", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#afab66b9ee091257cbc577ccb1e488967", null ],
     [ "component", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#a7711978039e8b3fdeca4ab0928bb8e8b", null ],
+    [ "part", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#a20deeda8102733d39498a719af716657", null ],
+    [ "movingPart", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#a187c29beb3f81f404344b81fa2ca18f7", null ],
     [ "columnsPoint", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#a4e9ae4b74749332d884c21b8deff111c", null ],
     [ "arrangePoint", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#afa40d2c24c84e7e2447bd6e8b112dba6", null ],
     [ "choicePoint", "d4/de9/classmorph_1_1ui_1_1author_1_1Scope.html#a19efe467864108089266aed8ee82a5af", null ],

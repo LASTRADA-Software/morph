@@ -226,7 +226,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <tr class="memitem:afe02ffad91e8d98c542555c54a69ab3a" id="r_afe02ffad91e8d98c542555c54a69ab3a"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#afe02ffad91e8d98c542555c54a69ab3a">unmatched</a> (<a class="el" href="../../dd/d57/data__source_8hpp.html#af97faffd94c03b7930290a2e2b103b9a">table::RowId</a> const &amp;key) const override</td></tr>
 <tr class="memdesc:afe02ffad91e8d98c542555c54a69ab3a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a held row is retained and the filter rejects it.  <br /></td></tr>
 <tr class="memitem:a642bc332721232429d65ea06136a9a78" id="r_a642bc332721232429d65ea06136a9a78"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a642bc332721232429d65ea06136a9a78">holdRefetches</a> (std::uint64_t run) override</td></tr>
-<tr class="memdesc:a642bc332721232429d65ea06136a9a78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds back the refetches change events cause, while <code class="param">run</code> runs, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds back the refetches its change events cause ...">SessionOptions::retainHold</a></span> from the first run held; an event meanwhile only marks what it would fetch. Without a scheduler nothing is held.  <br /></td></tr>
+<tr class="memdesc:a642bc332721232429d65ea06136a9a78"><td class="mdescLeft">&#160;</td><td class="mdescRight">Holds back the refetches change events cause, while <code class="param">run</code> runs, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds its refetches back while an action that cha...">SessionOptions::retainHold</a></span> from the first run held; an event meanwhile only marks what it would fetch. Without a scheduler nothing is held.  <br /></td></tr>
 <tr class="memitem:a6d43445c32c181e4f0bafd783d33a48f" id="r_a6d43445c32c181e4f0bafd783d33a48f"><td class="memItemLeft">void&#160;</td><td class="memItemRight"><a class="el" href="#a6d43445c32c181e4f0bafd783d33a48f">releaseRefetches</a> (std::uint64_t run) override</td></tr>
 <tr class="memdesc:a6d43445c32c181e4f0bafd783d33a48f"><td class="mdescLeft">&#160;</td><td class="mdescRight">Ends <code class="param">run's</code> hold; when no run holds any more, what the events marked goes as one refetch.  <br /></td></tr>
 <tr class="memitem:a916dac63a244b7c7fa663211958b21c0" id="r_a916dac63a244b7c7fa663211958b21c0"><td class="memItemLeft">std::expected&lt; <a class="el" href="../../de/db0/structmorph_1_1ui_1_1ViewSelection.html">ViewSelection</a>, <a class="el" href="../../d5/dd6/structmorph_1_1ui_1_1SelectAllRefusal.html">SelectAllRefusal</a> &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a916dac63a244b7c7fa663211958b21c0">selectView</a> () const override</td></tr>
@@ -264,7 +264,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>A values list (<span class="tt"><a class="el" href="#a49f396e343e4fc87e5743bd9745f44a1" title="The distinct values of a column: a query carrying distinct under the held filter. Its reply is kept b...">distinctValues</a></span>) is a query carrying <span class="tt">distinct</span> under the held filter. The window keeps each reply by the query's body until the table's record changes, the session reconnects or a new revision is described, so a filter menu opened again sends nothing; it keeps at most 64, the oldest going first, and a reply asked for before such a change answers its menu without being kept. The replies are this table's rows' own, not shared with another table.</p>
 <p>Neither copied nor moved: its watch handler and its replies hold it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01462">1462</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01463">1463</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
 <a id="ae707d9508189e8b4f6c58fe3a02baf40" name="ae707d9508189e8b4f6c58fe3a02baf40"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#ae707d9508189e8b4f6c58fe3a02baf40">&#9670;&#160;</a></span>WindowRows()</h2>
@@ -373,7 +373,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>The description held. </p>
 <dl class="section return"><dt>Returns</dt><dd>It, or null before the first. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01493">1493</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01494">1494</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -408,7 +408,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01500">1500</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01501">1501</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -437,7 +437,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Hears that the request for the description failed: the next page of a newer revision calls the stale-description handler again. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01504">1504</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01505">1505</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -472,7 +472,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01510">1510</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01511">1511</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -507,7 +507,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01518">1518</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01519">1519</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -537,7 +537,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>The query's filter. </p>
 <dl class="section return"><dt>Returns</dt><dd>It. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01522">1522</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01523">1523</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -567,7 +567,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>Whether the kinds of <span class="tt"><a class="el" href="../../d5/d48/structmorph_1_1ui_1_1WindowRowsOptions.html#a62d37acc6de5909b394569a78911243c" title="With action: the columns whose kind the first reply with rows decides, by the members of their id (de...">WindowRowsOptions::inferKinds</a></span> still wait for the first reply with rows: until then those columns hold a <span class="tt"><a class="el" href="../../dd/dfe/structmorph_1_1ui_1_1Text.html" title="Static or bound text.">Text</a></span> placeholder, which a filter must not be compiled against. </p>
 <dl class="section return"><dt>Returns</dt><dd><span class="tt">true</span> while they wait. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01527">1527</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01528">1528</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -602,7 +602,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01532">1532</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01533">1533</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -657,7 +657,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>The last error: a fetch that failed, a reply or a description that did not read. Cleared by the next page taken. </p>
 <dl class="section return"><dt>Returns</dt><dd>The error, or nothing. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01551">1551</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01552">1552</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -687,7 +687,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>What the rows have done. </p>
 <dl class="section return"><dt>Returns</dt><dd>The counters. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01555">1555</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01556">1556</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -821,7 +821,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a0a264ebfefafd8b4256a2341cc7ce2c8">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01574">1574</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01575">1575</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1201,7 +1201,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a31bba394d95b5a1c60f71c83489e194e">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01653">1653</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01654">1654</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1233,7 +1233,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a2deed5998df2128aaa198e6fd9e70bb4">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01657">1657</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01658">1658</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1368,7 +1368,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 <p>The retained rows, in the order they were added. </p>
 <dl class="section return"><dt>Returns</dt><dd>Their keys. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01679">1679</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01680">1680</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1406,7 +1406,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a0f6e9a7ad84c5190bd41dad2d19cc970">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01684">1684</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01685">1685</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1433,7 +1433,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 </table>
 </div><div class="memdoc">
 
-<p>Holds back the refetches change events cause, while <code class="param">run</code> runs, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds back the refetches its change events cause ...">SessionOptions::retainHold</a></span> from the first run held; an event meanwhile only marks what it would fetch. Without a scheduler nothing is held. </p>
+<p>Holds back the refetches change events cause, while <code class="param">run</code> runs, for at most <span class="tt"><a class="el" href="../../d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#a2300f8cc1bb0a4bb38b9609febc98054" title="The longest a model-backed table with retainChanged holds its refetches back while an action that cha...">SessionOptions::retainHold</a></span> from the first run held; an event meanwhile only marks what it would fetch. Without a scheduler nothing is held. </p>
 <dl class="params"><dt>Parameters</dt><dd>
   <table class="params">
     <tr><td class="paramname">run</td><td>The run's id. </td></tr>
@@ -1580,7 +1580,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Reimplemented from <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#ae6122637688297edf6b461853bdd9ea0">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01716">1716</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01717">1717</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>
@@ -1664,7 +1664,7 @@ void&#160;</td><td class="memItemRight"><b>stopLocating</b> ()</td></tr>
 
 <p>Implements <a class="el" href="../../d1/d16/classmorph_1_1ui_1_1TableRows.html#a0971fa9fcbe56a0a901b71a9238c362a">morph::ui::TableRows</a>.</p>
 
-<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01729">1729</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../df/dca/table__rows_8hpp_source.html#l01730">1730</a> of file <a class="el" href="../../df/dca/table__rows_8hpp_source.html">table_rows.hpp</a>.</p>
 
 </div>
 </div>

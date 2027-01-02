@@ -182,10 +182,14 @@ Classes</h2></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A view node of the document (spec 5 §9), or a structured part of one (a table column, a tab, a switch case, a menu item, an <span class="tt">a11y</span>, <span class="tt">drag</span>, <span class="tt">drop</span> or <span class="tt">action</span> record, a form field overlay).  <a href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AComponent" id="r_morph_3A_3Aui_3A_3AComponent"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d1/d28/structmorph_1_1ui_1_1Component.html">morph::ui::Component</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A custom component declaration (spec 5 §10).  <a href="../../d1/d28/structmorph_1_1ui_1_1Component.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3APart" id="r_morph_3A_3Aui_3A_3APart"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/dda/structmorph_1_1ui_1_1Part.html">morph::ui::Part</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A part: a piece of a screen's view that is written once and shown by each <span class="tt">place</span> node that names it.  <a href="../../d7/dda/structmorph_1_1ui_1_1Part.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ACustomizePoint" id="r_morph_3A_3Aui_3A_3ACustomizePoint"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d6/d95/structmorph_1_1ui_1_1CustomizePoint.html">morph::ui::CustomizePoint</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A customization point (spec 5 §12b).  <a href="../../d6/d95/structmorph_1_1ui_1_1CustomizePoint.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3ALoadWarning" id="r_morph_3A_3Aui_3A_3ALoadWarning"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../d7/d8c/structmorph_1_1ui_1_1LoadWarning.html">morph::ui::LoadWarning</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A finding of load-time validation that does not refuse the document.  <a href="../../d7/d8c/structmorph_1_1ui_1_1LoadWarning.html#details">More...</a><br /></td></tr>
+<tr class="memitem:morph_3A_3Aui_3A_3AFocusStep" id="r_morph_3A_3Aui_3A_3AFocusStep"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../da/de2/structmorph_1_1ui_1_1FocusStep.html">morph::ui::FocusStep</a></td></tr>
+<tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt">place</span> node on the way from a <span class="tt">focus</span> command to its target.  <a href="../../da/de2/structmorph_1_1ui_1_1FocusStep.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AFocusCandidate" id="r_morph_3A_3Aui_3A_3AFocusCandidate"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/dc6/structmorph_1_1ui_1_1FocusCandidate.html">morph::ui::FocusCandidate</a></td></tr>
 <tr class="memdesc:"><td class="mdescLeft">&#160;</td><td class="mdescRight">A declaration a <span class="tt">focus</span> command may reach: an element's node, and how many row keys key it.  <a href="../../dc/dc6/structmorph_1_1ui_1_1FocusCandidate.html#details">More...</a><br /></td></tr>
 <tr class="memitem:morph_3A_3Aui_3A_3AFocusTarget" id="r_morph_3A_3Aui_3A_3AFocusTarget"><td class="memItemLeft">struct &#160;</td><td class="memItemRight"><a class="el" href="../../dc/d1c/structmorph_1_1ui_1_1FocusTarget.html">morph::ui::FocusTarget</a></td></tr>
@@ -271,6 +275,7 @@ Enumerations</h2></td></tr>
 <tr class="memdesc:a7bb9726010584b0558edadecf9650583"><td class="mdescLeft">&#160;</td><td class="mdescRight">Which changes a watch reacts to.  <a href="#a7bb9726010584b0558edadecf9650583">More...</a><br /></td></tr>
 <tr class="memitem:ad9b88841273b122201d7ac0cc0075dab" id="r_ad9b88841273b122201d7ac0cc0075dab"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#ad9b88841273b122201d7ac0cc0075dab">morph::ui::LoadWarningKind</a> : std::uint8_t { <a class="el" href="#ad9b88841273b122201d7ac0cc0075dabaa43be0fbaff22c5173abc81b67755497">WatchFeedback</a>
 , <a class="el" href="#ad9b88841273b122201d7ac0cc0075daba665a1851d3961696eeb2f3a21c1e1ad6">Uncovered</a>
+, <a class="el" href="#ad9b88841273b122201d7ac0cc0075dabaea7b453a5319bf34cf9681eba95faf80">ContentLost</a>
  }</td></tr>
 <tr class="memdesc:ad9b88841273b122201d7ac0cc0075dab"><td class="mdescLeft">&#160;</td><td class="mdescRight">What a load-time warning is about. A warning never refuses a document.  <a href="#ad9b88841273b122201d7ac0cc0075dab">More...</a><br /></td></tr>
 <tr class="memitem:a4c5b3506a04505322a0ee00f85be53e1" id="r_a4c5b3506a04505322a0ee00f85be53e1"><td class="memItemLeft">enum class &#160;</td><td class="memItemRight"><a class="el" href="#a4c5b3506a04505322a0ee00f85be53e1">morph::ui::detail::Shape</a> : std::uint8_t { <br />
@@ -319,6 +324,8 @@ Functions</h2></td></tr>
 <tr class="memdesc:aa71f7190dc27dd0ff424a73ee46671be"><td class="mdescLeft">&#160;</td><td class="mdescRight">A <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html#ada3a6c3914bfb018776a0cf499ad0725" title="The v-* view document whose v-query is an action, as views::viewSchemaJson&lt;V&gt;() emits it: what a coll...">Catalog::view</a></span> or <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html#ab2ee6924a583c824126fe7b6709ac9a5" title="The w-* wizard document whose first step is an action, as flows::wizardSchemaJson&lt;W&gt;() emits it: what...">Catalog::wizard</a></span> lookup over documents by action id.  <br /></td></tr>
 <tr class="memitem:a343955c4a797fb03ecb3fb329521c377" id="r_a343955c4a797fb03ecb3fb329521c377"><td class="memItemLeft">MORPH_API std::map&lt; std::string, std::string, std::less&lt;&gt; &gt;&#160;</td><td class="memItemRight"><a class="el" href="#a343955c4a797fb03ecb3fb329521c377">morph::ui::actionSchemas</a> (std::string_view schemasDocument)</td></tr>
 <tr class="memdesc:a343955c4a797fb03ecb3fb329521c377"><td class="mdescLeft">&#160;</td><td class="mdescRight">The schema of each action in a model's <span class="tt">{actionType: schema}</span> document, as <span class="tt"><a class="el" href="../../db/dff/structmorph_1_1ui_1_1Catalog.html#a8bfc5e3e010052bda10468fe31d13b4f" title="The schema JSON of an action, as forms::schemaJson&lt;A&gt;() emits it: what a form node builds its form fr...">Catalog::schema</a></span> answers it.  <br /></td></tr>
+<tr class="memitem:aa9dbe9a72aa96db1cdc04b7586318fae" id="r_aa9dbe9a72aa96db1cdc04b7586318fae"><td class="memItemLeft">MORPH_API bool&#160;</td><td class="memItemRight"><a class="el" href="#aa9dbe9a72aa96db1cdc04b7586318fae">morph::ui::detail::givesCommonKey</a> (<a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const &amp;node)</td></tr>
+<tr class="memdesc:aa9dbe9a72aa96db1cdc04b7586318fae"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a node gives one of the properties every kind takes, its <span class="tt">id</span> included.  <br /></td></tr>
 <tr class="memitem:aaa8c991e9d296dc29eb3132f2c9bb606" id="r_aaa8c991e9d296dc29eb3132f2c9bb606"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#aaa8c991e9d296dc29eb3132f2c9bb606">morph::ui::detail::listed</a> (std::span&lt; std::string_view const &gt; names, std::string_view name)</td></tr>
 <tr class="memdesc:aaa8c991e9d296dc29eb3132f2c9bb606"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether a list of names holds one.  <br /></td></tr>
 <tr class="memitem:ac0edcf2d477a0c89ba2c05fc5f2d68a3" id="r_ac0edcf2d477a0c89ba2c05fc5f2d68a3"><td class="memItemLeft">MORPH_API <a class="el" href="../../d6/d50/structmorph_1_1ui_1_1PageGeometry.html">PageGeometry</a>&#160;</td><td class="memItemRight"><a class="el" href="#ac0edcf2d477a0c89ba2c05fc5f2d68a3">morph::ui::detail::pageGeometryOf</a> (<a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const &amp;node)</td></tr>
@@ -354,6 +361,14 @@ Variables</h2></td></tr>
 <tr class="memdesc:a3dad84fd95ceb27c0a93bd2c55fa5c4b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The vocabulary a document declares; the only one this client reads.  <br /></td></tr>
 <tr class="memitem:a0012b6e1acbd3f36a552441064885a2c" id="r_a0012b6e1acbd3f36a552441064885a2c"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a0012b6e1acbd3f36a552441064885a2c">morph::ui::kMaxReferenceChain</a> = 64</td></tr>
 <tr class="memdesc:a0012b6e1acbd3f36a552441064885a2c"><td class="mdescLeft">&#160;</td><td class="mdescRight">The longest chain of names a document may read one through the next: <span class="tt">let</span>s and state inits, element values, watches and component fallbacks. Checking a chain, and reading its first name, recurses once per link.  <br /></td></tr>
+<tr class="memitem:a4e0902fc86d87a366d0722590600161d" id="r_a4e0902fc86d87a366d0722590600161d"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a4e0902fc86d87a366d0722590600161d">morph::ui::kMaxPlacedDepth</a> = <a class="el" href="../../d6/dda/value_8hpp.html#acc5f1eed1d2fc9a76dccdbbffbda77e9">kMaxJsonDepth</a></td></tr>
+<tr class="memdesc:a4e0902fc86d87a366d0722590600161d"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many levels a document's view may nest with every part put in at its places, counted as in the JSON: as many as the text may, since building the view needs the same stack for both.  <br /></td></tr>
+<tr class="memitem:a53604a29c53c9b9af88cb619b60254ff" id="r_a53604a29c53c9b9af88cb619b60254ff"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a53604a29c53c9b9af88cb619b60254ff">morph::ui::kMaxPlacedNodes</a> = 50'000</td></tr>
+<tr class="memdesc:a53604a29c53c9b9af88cb619b60254ff"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many nodes a document's view may hold with every part put in at its places.  <br /></td></tr>
+<tr class="memitem:a6469b88517f2db9ecc28cf71b6fb20c2" id="r_a6469b88517f2db9ecc28cf71b6fb20c2"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a6469b88517f2db9ecc28cf71b6fb20c2">morph::ui::kMaxFocusPlaces</a> = 256</td></tr>
+<tr class="memdesc:a6469b88517f2db9ecc28cf71b6fb20c2"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many places of a part one <span class="tt">focus</span> command may reach.  <br /></td></tr>
+<tr class="memitem:a6809ddaf4245c8c9ee78c6409acbc73f" id="r_a6809ddaf4245c8c9ee78c6409acbc73f"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a6809ddaf4245c8c9ee78c6409acbc73f">morph::ui::kMaxFocusPlacesInAll</a> = 4096</td></tr>
+<tr class="memdesc:a6809ddaf4245c8c9ee78c6409acbc73f"><td class="mdescLeft">&#160;</td><td class="mdescRight">How many places of parts all <span class="tt">focus</span> commands of a document may reach together.  <br /></td></tr>
 <tr class="memitem:a0d4b56803ae17034305199c53d88bd25" id="r_a0d4b56803ae17034305199c53d88bd25"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#a0d4b56803ae17034305199c53d88bd25">morph::ui::kMaxTourSteps</a> = 50</td></tr>
 <tr class="memdesc:a0d4b56803ae17034305199c53d88bd25"><td class="mdescLeft">&#160;</td><td class="mdescRight">The most steps a guided tour has.  <br /></td></tr>
 <tr class="memitem:aca4fda2222b079a283e804bb92f542d6" id="r_aca4fda2222b079a283e804bb92f542d6"><td class="memItemLeft">constexpr std::size_t&#160;</td><td class="memItemRight"><a class="el" href="#aca4fda2222b079a283e804bb92f542d6">morph::ui::kMaxTourIdBytes</a> = 64</td></tr>
@@ -662,9 +677,11 @@ Variables</h2></td></tr>
 </td></tr>
 <tr><td class="fieldname"><a id="ad9b88841273b122201d7ac0cc0075daba665a1851d3961696eeb2f3a21c1e1ad6" name="ad9b88841273b122201d7ac0cc0075daba665a1851d3961696eeb2f3a21c1e1ad6"></a>Uncovered&#160;</td><td class="fielddoc"><p>A mutation whose action declares nothing, and after which nothing refreshes. </p>
 </td></tr>
+<tr><td class="fieldname"><a id="ad9b88841273b122201d7ac0cc0075dabaea7b453a5319bf34cf9681eba95faf80" name="ad9b88841273b122201d7ac0cc0075dabaea7b453a5319bf34cf9681eba95faf80"></a>ContentLost&#160;</td><td class="fielddoc"><p>A part that moves, none of whose places stays mounted as long as the others. </p>
+</td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00561">561</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00594">594</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -718,7 +735,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00740">740</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00788">788</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -754,7 +771,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00764">764</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00812">812</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -798,7 +815,7 @@ Variables</h2></td></tr>
 </td></tr>
 </table>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00818">818</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00871">871</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -871,6 +888,40 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="aa9dbe9a72aa96db1cdc04b7586318fae" name="aa9dbe9a72aa96db1cdc04b7586318fae"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#aa9dbe9a72aa96db1cdc04b7586318fae">&#9670;&#160;</a></span>givesCommonKey()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">MORPH_API bool morph::ui::detail::givesCommonKey </td>
+          <td>(</td>
+          <td class="paramtype"><a class="el" href="../../df/d0e/structmorph_1_1ui_1_1DocNode.html">DocNode</a> const &amp;</td>          <td class="paramname"><span class="paramname"><em>node</em></span></td><td>)</td>
+          <td></td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel nodiscard">nodiscard</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Whether a node gives one of the properties every kind takes, its <span class="tt">id</span> included. </p>
+<dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">node</td><td>The node. </td></tr>
+  </table>
+  </dd>
+</dl>
+<dl class="section return"><dt>Returns</dt><dd>Whether it does. </dd></dl>
+
+</div>
+</div>
 <a id="aaa8c991e9d296dc29eb3132f2c9bb606" name="aaa8c991e9d296dc29eb3132f2c9bb606"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#aaa8c991e9d296dc29eb3132f2c9bb606">&#9670;&#160;</a></span>listed()</h2>
 
@@ -908,7 +959,7 @@ Variables</h2></td></tr>
 </dl>
 <dl class="section return"><dt>Returns</dt><dd>Whether <code class="param">name</code> is in <code class="param">names</code>. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00833">833</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00886">886</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1431,6 +1482,110 @@ Variables</h2></td></tr>
 
 </div>
 </div>
+<a id="a4e0902fc86d87a366d0722590600161d" name="a4e0902fc86d87a366d0722590600161d"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4e0902fc86d87a366d0722590600161d">&#9670;&#160;</a></span>kMaxPlacedDepth</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kMaxPlacedDepth = kMaxJsonDepth</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many levels a document's view may nest with every part put in at its places, counted as in the JSON: as many as the text may, since building the view needs the same stack for both. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00564">564</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a53604a29c53c9b9af88cb619b60254ff" name="a53604a29c53c9b9af88cb619b60254ff"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a53604a29c53c9b9af88cb619b60254ff">&#9670;&#160;</a></span>kMaxPlacedNodes</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kMaxPlacedNodes = 50'000</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many nodes a document's view may hold with every part put in at its places. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00567">567</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6469b88517f2db9ecc28cf71b6fb20c2" name="a6469b88517f2db9ecc28cf71b6fb20c2"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6469b88517f2db9ecc28cf71b6fb20c2">&#9670;&#160;</a></span>kMaxFocusPlaces</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kMaxFocusPlaces = 256</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many places of a part one <span class="tt">focus</span> command may reach. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00570">570</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a6809ddaf4245c8c9ee78c6409acbc73f" name="a6809ddaf4245c8c9ee78c6409acbc73f"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a6809ddaf4245c8c9ee78c6409acbc73f">&#9670;&#160;</a></span>kMaxFocusPlacesInAll</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">std::size_t morph::ui::kMaxFocusPlacesInAll = 4096</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel inline">inline</span><span class="mlabel constexpr">constexpr</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>How many places of parts all <span class="tt">focus</span> commands of a document may reach together. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00573">573</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+
+</div>
+</div>
 <a id="a0d4b56803ae17034305199c53d88bd25" name="a0d4b56803ae17034305199c53d88bd25"></a>
 <h2 class="memtitle"><span class="permalink"><a href="#a0d4b56803ae17034305199c53d88bd25">&#9670;&#160;</a></span>kMaxTourSteps</h2>
 
@@ -1453,7 +1608,7 @@ Variables</h2></td></tr>
 
 <p>The most steps a guided tour has. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00606">606</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00652">652</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1479,7 +1634,7 @@ Variables</h2></td></tr>
 
 <p>The longest a guided tour's id is, in characters (<span class="tt">[a-z0-9-]</span>, so bytes too). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00609">609</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00655">655</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1505,7 +1660,7 @@ Variables</h2></td></tr>
 
 <p>The key is evaluated in the node's own scope (a dialog's, a row's), not the scope around it. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00757">757</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00805">805</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1531,7 +1686,7 @@ Variables</h2></td></tr>
 
 <p>The key is required. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00759">759</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00807">807</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1557,7 +1712,7 @@ Variables</h2></td></tr>
 
 <p>The key's content is a boundary's <span class="tt">error</span>, where <span class="tt">boundary.error</span> and <span class="tt">retry</span> are valid. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00761">761</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00809">809</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1583,7 +1738,7 @@ Variables</h2></td></tr>
 
 <p>The node or part creates a scope. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00788">788</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00836">836</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1609,7 +1764,7 @@ Variables</h2></td></tr>
 
 <p>The scope it creates is a row scope, where <span class="tt">row</span> is valid. On a part without <span class="tt">kScope</span>, the part's inner keys are read in a row scope of their own that declares nothing: a chart series' per-point keys. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00791">791</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00839">839</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1635,7 +1790,7 @@ Variables</h2></td></tr>
 
 <p>It carries the input decorations <span class="tt">readonly</span>, <span class="tt">required</span>, <span class="tt">errors</span> and <span class="tt">stale</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00793">793</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00841">841</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1661,7 +1816,7 @@ Variables</h2></td></tr>
 
 <p>It is a part, not a node: it has no common properties. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00795">795</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00843">843</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1687,7 +1842,7 @@ Variables</h2></td></tr>
 
 <p>A command may write its draft with <span class="tt">set</span>. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00797">797</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00845">845</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1713,7 +1868,7 @@ Variables</h2></td></tr>
 
 <p>Any path below its id is an element value (a form's fields). </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00799">799</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00847">847</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>
@@ -1741,7 +1896,7 @@ Variables</h2></td></tr>
 </div><!-- fragment -->
 <p>Why an action bar takes no <span class="tt">gap</span>, and a horizontal <span class="tt">forEach</span> directly in it takes none either. </p>
 
-<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00814">814</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../dd/d39/document_8hpp_source.html#l00867">867</a> of file <a class="el" href="../../dd/d39/document_8hpp_source.html">document.hpp</a>.</p>
 
 </div>
 </div>

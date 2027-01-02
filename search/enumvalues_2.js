@@ -43,10 +43,11 @@ var searchData=
   ['contain_40',['Contain',['../d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4a0e75eff17752bae4ab31af7ad9b45484',1,'morph::ui']]],
   ['contains_41',['Contains',['../d7/de8/table__config_8hpp.html#a3fd67e0b2653d11ff838258105b1d192ab270372be5b4433b4736daaf25e1c74e',1,'morph::ui']]],
   ['content_42',['Content',['../d1/d89/structmorph_1_1ui_1_1Sizing.html#af1925b095bf46a1b60325c973d4031d4af15c1cae7882448b3fb0404682e17e61',1,'morph::ui::Sizing']]],
-  ['copy_43',['Copy',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca5fb63579fc981698f97d55bfecb213ea',1,'morph::ui']]],
-  ['copywithheaders_44',['CopyWithHeaders',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca10971223b1a0789bf21b0969c5b4142b',1,'morph::ui']]],
-  ['cover_45',['Cover',['../d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4ac795dfff10a7c952f4c5438951e9ece9',1,'morph::ui']]],
-  ['ctrl_46',['Ctrl',['../d4/d97/chord_8hpp.html#a0f84a8366e3fde4221d7338758cb0afca2b61e0d5977f2e38f06e16281c802b47',1,'morph::ui::detail']]],
-  ['current_47',['Current',['../dd/da5/derive_8hpp.html#a4a75ffd3d8164ff2a27ecedc0e353435a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::forms'],['../da/dcb/row__selection_8hpp.html#abd55823a68a74213a2a6e7b0ed77eff7a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::table']]],
-  ['custom_48',['Custom',['../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af',1,'morph::table']]]
+  ['contentlost_43',['ContentLost',['../dd/d39/document_8hpp.html#ad9b88841273b122201d7ac0cc0075dabaea7b453a5319bf34cf9681eba95faf80',1,'morph::ui']]],
+  ['copy_44',['Copy',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca5fb63579fc981698f97d55bfecb213ea',1,'morph::ui']]],
+  ['copywithheaders_45',['CopyWithHeaders',['../d7/de8/table__config_8hpp.html#a9e3c8fc609a4e900e7d56863537209eca10971223b1a0789bf21b0969c5b4142b',1,'morph::ui']]],
+  ['cover_46',['Cover',['../d8/d11/view_8hpp.html#a264620b162eb76d3edd48393cc997ed4ac795dfff10a7c952f4c5438951e9ece9',1,'morph::ui']]],
+  ['ctrl_47',['Ctrl',['../d4/d97/chord_8hpp.html#a0f84a8366e3fde4221d7338758cb0afca2b61e0d5977f2e38f06e16281c802b47',1,'morph::ui::detail']]],
+  ['current_48',['Current',['../dd/da5/derive_8hpp.html#a4a75ffd3d8164ff2a27ecedc0e353435a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::forms'],['../da/dcb/row__selection_8hpp.html#abd55823a68a74213a2a6e7b0ed77eff7a222a267cc5778206b253be35ee3ddab5',1,'Currentmorph::table']]],
+  ['custom_49',['Custom',['../dd/d57/data__source_8hpp.html#a68613ff1694dbba96932041fc5dc895ca90589c47f06eb971d548591f23c285af',1,'morph::table']]]
 ];

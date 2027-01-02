@@ -32,6 +32,7 @@ var backend__conformance_8hpp =
     [ "morph::ui::testing::detail::forEachUpdatesInPlace", "d8/d3e/backend__conformance_8hpp.html#aca072289e33a76aedc859fad2933060e", null ],
     [ "morph::ui::testing::detail::forEachInsertsRemovesReorders", "d8/d3e/backend__conformance_8hpp.html#ad5b9b2161eb9ffed34831b3f480d51ae", null ],
     [ "morph::ui::testing::detail::movedRowKeepsNativeState", "d8/d3e/backend__conformance_8hpp.html#a352dee38e283d065a3e0d23dceed0658", null ],
+    [ "morph::ui::testing::detail::movedContentKeepsNativeState", "d8/d3e/backend__conformance_8hpp.html#a633d09f4ed681d9779d382c4bdf46c61", null ],
     [ "morph::ui::testing::detail::dialogHoldsContentWhileOpen", "d8/d3e/backend__conformance_8hpp.html#acd4e2452d92dd2c9f4488ba54328ac94", null ],
     [ "morph::ui::testing::detail::closedDialogTakesNoInput", "d8/d3e/backend__conformance_8hpp.html#a354217dfe0ff5d5d4e141c83996275df", null ],
     [ "morph::ui::testing::detail::unreachableWidgetsTakeNoInput", "d8/d3e/backend__conformance_8hpp.html#a2584d94cda42ac3afd132ed37946e322", null ],

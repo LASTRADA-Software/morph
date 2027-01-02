@@ -9,5 +9,6 @@ var structmorph_1_1ui_1_1HeadMenuEntry =
     [ "enabled", "d8/d69/structmorph_1_1ui_1_1HeadMenuEntry.html#aac57a31d1a566e12e22b6b43f5b725fd", null ],
     [ "items", "d8/d69/structmorph_1_1ui_1_1HeadMenuEntry.html#a16562b6e713e657b046b43893bc5ac4e", null ],
     [ "separator", "d8/d69/structmorph_1_1ui_1_1HeadMenuEntry.html#a0cebcb257f10252b5f1ec983d5c7bd0f", null ],
-    [ "description", "d8/d69/structmorph_1_1ui_1_1HeadMenuEntry.html#a5f52d7dda6ee9ec30c52ae310418aee6", null ]
+    [ "description", "d8/d69/structmorph_1_1ui_1_1HeadMenuEntry.html#a5f52d7dda6ee9ec30c52ae310418aee6", null ],
+    [ "heading", "d8/d69/structmorph_1_1ui_1_1HeadMenuEntry.html#a863a3ad259f09600fb9801ed9eefb89e", null ]
 ];

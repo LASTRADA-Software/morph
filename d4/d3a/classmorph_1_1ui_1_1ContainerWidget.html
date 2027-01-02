@@ -156,6 +156,8 @@ Inheritance diagram for morph::ui::ContainerWidget:</div>
 Public Member Functions</h2></td></tr>
 <tr class="memitem:a0f85cf00d946d0fc63f6d7057310478d" id="r_a0f85cf00d946d0fc63f6d7057310478d"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a0f85cf00d946d0fc63f6d7057310478d">moveChild</a> (Widget &amp;child, std::size_t index)=0</td></tr>
 <tr class="memdesc:a0f85cf00d946d0fc63f6d7057310478d"><td class="mdescLeft">&#160;</td><td class="mdescRight">Moves <code class="param">child</code> to position <code class="param">index:</code> it is removed, then inserted before the child now at <code class="param">index</code>.  <br /></td></tr>
+<tr class="memitem:a681fb35bda04d5593022f5ff1991389a" id="r_a681fb35bda04d5593022f5ff1991389a"><td class="memItemLeft">virtual void&#160;</td><td class="memItemRight"><a class="el" href="#a681fb35bda04d5593022f5ff1991389a">takeChild</a> (Widget &amp;child, std::size_t index)=0</td></tr>
+<tr class="memdesc:a681fb35bda04d5593022f5ff1991389a"><td class="mdescLeft">&#160;</td><td class="mdescRight">Takes <code class="param">child</code> from the container that holds it, and puts it before the child now at <code class="param">index</code>.  <br /></td></tr>
 <tr class="inherit_header pub_methods_classmorph_1_1ui_1_1Widget"><td colspan="2">Public Member Functions inherited from <a class="el" href="../../dc/dcb/classmorph_1_1ui_1_1Widget.html">morph::ui::Widget</a></td></tr>
 <tr class="memitem:abbc2ba04f9c9e2e29b8b9c6993e9b46b pub_methods_classmorph_1_1ui_1_1Widget" id="r_abbc2ba04f9c9e2e29b8b9c6993e9b46b"><td class="memItemLeft">
 &#160;</td><td class="memItemRight"><b>Widget</b> (Widget const &amp;)=delete</td></tr>
@@ -236,6 +238,46 @@ Widget &amp;&#160;</td><td class="memItemRight"><b>operator=</b> (Widget &amp;&a
 </dl>
 
 <p>Implemented in <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; CollapsibleWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; DialogWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; DrawerWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; DropZoneWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; GridWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; PageRegionWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; PageWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; PanelWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; PopoverWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; SlotWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; SplitterWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; SpotlightWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; StackWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; TableWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; TabsWidget &gt;</a>, and <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a96362e9a2facaf22cde143bce7b4a777">morph::ui::testing::detail::FakeContainer&lt; TreeWidget &gt;</a>.</p>
+
+</div>
+</div>
+<a id="a681fb35bda04d5593022f5ff1991389a" name="a681fb35bda04d5593022f5ff1991389a"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a681fb35bda04d5593022f5ff1991389a">&#9670;&#160;</a></span>takeChild()</h2>
+
+<div class="memitem">
+<div class="memproto">
+<table class="mlabels">
+  <tr>
+  <td class="mlabels-left">
+      <table class="memname">
+        <tr>
+          <td class="memname">virtual void morph::ui::ContainerWidget::takeChild </td>
+          <td>(</td>
+          <td class="paramtype">Widget &amp;</td>          <td class="paramname"><span class="paramname"><em>child</em></span>, </td>
+        </tr>
+        <tr>
+          <td class="paramkey"></td>
+          <td></td>
+          <td class="paramtype">std::size_t</td>          <td class="paramname"><span class="paramname"><em>index</em></span>&#160;)</td>
+        </tr>
+      </table>
+  </td>
+  <td class="mlabels-right">
+<span class="mlabels"><span class="mlabel pure-virtual">pure virtual</span></span>  </td>
+  </tr>
+</table>
+</div><div class="memdoc">
+
+<p>Takes <code class="param">child</code> from the container that holds it, and puts it before the child now at <code class="param">index</code>. </p>
+<p>The child is moved, not recreated: it and everything inside it keep their native state, such as the text a user typed, the scroll position, the focus, the cursor and the selection, and they report nothing of it: a field being edited is not left, so it commits nothing. Where the focus cannot stay, as this container is not shown, the field is left as at any other loss of the focus. </p><dl class="params"><dt>Parameters</dt><dd>
+  <table class="params">
+    <tr><td class="paramname">child</td><td>A child of another container of the same backend, which neither is this container nor holds it. </td></tr>
+    <tr><td class="paramname">index</td><td>The position; past the end means last. </td></tr>
+  </table>
+  </dd>
+</dl>
+
+<p>Implemented in <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; CollapsibleWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; DialogWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; DrawerWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; DropZoneWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; GridWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; PageRegionWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; PageWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; PanelWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; PopoverWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; SlotWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; SplitterWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; SpotlightWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; StackWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; TableWidget &gt;</a>, <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; TabsWidget &gt;</a>, and <a class="el" href="../../d1/dfd/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeContainer.html#a8c768a6c95969b1654a16292c0a88468">morph::ui::testing::detail::FakeContainer&lt; TreeWidget &gt;</a>.</p>
 
 </div>
 </div>
