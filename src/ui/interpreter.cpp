@@ -2135,8 +2135,8 @@ std::shared_ptr<QueryHold> QueryHolds::join(Instance instance) {
     std::uint64_t const run = ++_runs;
     SessionOptions const& options = _session->options();
     _holds[instance].hold(*options.scheduler, options.queryHold, run,
-                          // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the hold owns the function.
                           [this, instance] { _session->refetchOwed(instance.first, instance.second); });
+    // NOLINTNEXTLINE(clang-analyzer-cplusplus.NewDeleteLeaks): the hold owns the function it was given.
     return std::make_shared<QueryHold>(weak_from_this(), _session->_runtime->core(), std::move(instance), run);
 }
 

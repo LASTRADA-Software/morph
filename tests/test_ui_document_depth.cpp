@@ -49,16 +49,17 @@ constexpr std::size_t kRoomy = std::size_t{16} << 20U;
 // A sanitizer makes every stack frame larger, so the figure of an instrumented build is no delivered program's. There
 // the passes only have to end within the roomy stack.
 #if defined(__SANITIZE_ADDRESS__) || defined(__SANITIZE_THREAD__)
-constexpr std::size_t kMost = kRoomy;
-#elif defined(__has_feature)
+constexpr bool kInstrumented = true;
+#elifdef __has_feature
 #if __has_feature(address_sanitizer) || __has_feature(thread_sanitizer) || __has_feature(undefined_behavior_sanitizer)
-constexpr std::size_t kMost = kRoomy;
+constexpr bool kInstrumented = true;
 #else
-constexpr std::size_t kMost = kStack;
+constexpr bool kInstrumented = false;
 #endif
 #else
-constexpr std::size_t kMost = kStack;
+constexpr bool kInstrumented = false;
 #endif
+constexpr std::size_t kMost = kInstrumented ? kRoomy : kStack;
 
 // Runs @p body on a thread with a stack of 16 MB and answers how many bytes of it were used: a pass that takes more
 // than it may is reported, where a small stack would end the process.
