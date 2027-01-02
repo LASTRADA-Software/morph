@@ -21,9 +21,11 @@
 
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <limits>
 #include <optional>
 #include <print>
 #include <string>
@@ -196,16 +198,23 @@ struct InstructionResult {
 
 /// Counts @p run once, over state @p prepare built, and records the instructions per operation as @p metric. One
 /// uncounted pass over fresh state comes first, so lazy initialisation and first-touch work are not in the figure.
+///
+/// A region that frees and allocates blocks too large for the allocator's per-thread cache costs more on some passes:
+/// the heap that building the state left behind decides whether every free merges with its neighbours. Such a region
+/// asks for several @p passes, each over fresh state, and the lowest is its figure. Work added to the region is in
+/// every pass, so it raises the lowest too.
 /// @param bench The case the record belongs to.
 /// @param metric Metric name, "instructions per ...".
 /// @param ops How many operations one call of @p run performs.
 /// @param tolerance The band to record, per source.
 /// @param prepare Builds what @p run works on and returns it; it is not counted.
 /// @param run The region, called with the state @p prepare returned.
+/// @param passes How many counted passes the lowest is taken from, at least 1.
 /// @return The figure that was recorded; nothing when no counter could be read here.
 template <typename Prepare, typename Run>
 std::optional<InstructionResult> recordInstructions(Case& bench, std::string const& metric, double ops,
-                                                    InstructionTolerance tolerance, Prepare prepare, Run run) {
+                                                    InstructionTolerance tolerance, Prepare prepare, Run run,
+                                                    int passes = 1) {
     std::string why;
     auto meter = InstructionMeter::open(why);
     if (!meter) {
@@ -217,16 +226,20 @@ std::optional<InstructionResult> recordInstructions(Case& bench, std::string con
         auto warm = prepare();  // NOLINT(misc-const-correctness)
         run(warm);
     }
-    auto state = prepare();  // NOLINT(misc-const-correctness)
-    meter->start();
-    run(state);
-    auto const retired = meter->stop();
-    if (!retired) {
-        std::println("{} not measured: the {} counter produced no figure", metric, sourceName(meter->source()));
-        return std::nullopt;
+    std::uint64_t lowest = std::numeric_limits<std::uint64_t>::max();
+    for (int pass = 0; pass < passes; ++pass) {
+        auto state = prepare();  // NOLINT(misc-const-correctness)
+        meter->start();
+        run(state);
+        auto const retired = meter->stop();
+        if (!retired) {
+            std::println("{} not measured: the {} counter produced no figure", metric, sourceName(meter->source()));
+            return std::nullopt;
+        }
+        lowest = std::min(lowest, *retired);
     }
     auto const band = meter->source() == InstructionSource::Perf ? tolerance.perf : tolerance.callgrind;
-    auto const perOperation = static_cast<double>(*retired) / ops;
+    auto const perOperation = static_cast<double>(lowest) / ops;
     bench.instructions(metric, perOperation, sourceName(meter->source()), band);
     return InstructionResult{.perOperation = perOperation, .source = meter->source(), .tolerance = band};
 }

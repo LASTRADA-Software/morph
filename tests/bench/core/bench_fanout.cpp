@@ -228,9 +228,10 @@ TEST_CASE("fan-out benchmark: one changed record, C connections, W watchers", "[
 // Retired instructions per change, and per event delivered, for one batch fanned out on the server strand. The meter
 // is opened before the rig, so the pool's threads are created after it and counted. W = 5 watchers: the lookup, the
 // building and writing of five events per change; W = 0: the lookup alone.
-// The pool's two threads are on the strand's side of the change: which of them takes a task, and whether one wakes
-// inside the region, moves the figure by up to 2.5% under Valgrind and 2.4% on the hardware between runs of one
-// binary.
+// Each change frees and allocates a block too large for the allocator's per-thread cache, which on some rigs costs up
+// to 8% more, so the figure is the lowest over several rigs. The pool's two threads are on the strand's side of the
+// change: which of them takes a task, and whether one wakes inside the region, moves the figure too.
+constexpr int kInstructionPasses = 7;
 constexpr morph::bench::InstructionTolerance kPoolTolerance{.perf = 0.06, .callgrind = 0.06};
 
 TEST_CASE("fan-out benchmark: instructions per change and per event delivered", "[.benchmark][fanout][instructions]") {
@@ -241,7 +242,7 @@ TEST_CASE("fan-out benchmark: instructions per change and per event delivered", 
             auto const perChange = morph::bench::recordInstructions(
                 bench, "instructions per change", static_cast<double>(kChangesPerBatch), kPoolTolerance,
                 [&] { return std::make_unique<Rig>(connections, watchers); },
-                [](std::unique_ptr<Rig>& rig) { static_cast<void>(rig->runBatch()); });
+                [](std::unique_ptr<Rig>& rig) { static_cast<void>(rig->runBatch()); }, kInstructionPasses);
             if (perChange && watchers > 0) {
                 bench.instructions("instructions per event delivered",
                                    perChange->perOperation / static_cast<double>(watchers),

@@ -245,8 +245,13 @@ of the figure over 20 runs of the hardware counter and 10 runs of the callgrind 
 | `offline` | per item enqueued and drained, three queues | at most 0.5% | at most 0.7% | 2% / 2% |
 | `session` | per admit | 0% | 0% | 2% / 0.5% |
 | `session` | per remote execute (two pool threads) | 4.0% without an authorizer, 9.5% signing | 2.3% without an authorizer, 0.5% signing | 10% and 20% / 6% |
-| `fanout` | per change, per event delivered (two pool threads) | up to 2.4% | up to 2.5% | 6% / 6% |
+| `fanout` | per change, per event delivered (two pool threads), lowest of 7 passes | up to 2.4% in one pass | up to 2.3% | 6% / 6% |
 | `exec` | per task posted to the owner's queue and run | 0% | 0% | 2% / 0.5% |
+
+The `fanout` region takes the lowest of several passes, each over a server built anew (`recordInstructions`' `passes`).
+Every change frees and allocates a block too large for the allocator's per-thread cache, and the heap that building the
+server left behind decides whether those blocks are merged each time. In one pass this moves the figure by up to 8%
+between runs of one binary. Work added to the region is in every pass, so it still raises the lowest.
 
 These spreads are of one build run again. Another build can count differently for the same work, because where the linker
 places a constant matters: the C library compares two strings more slowly when one of them crosses a page boundary, and
