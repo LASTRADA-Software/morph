@@ -1,5 +1,8 @@
 var NAVTREEINDEX9 =
 {
+"d2/d2a/structmorph_1_1ui_1_1chat_1_1ChatTool.html#aafad7b6d766d1b789bd873ae93e2f861":[3,0,0,32,1,10,1],
+"d2/d2a/structmorph_1_1ui_1_1chat_1_1ChatTool.html#ab70bbffd42c4b53344b4279ee45c498b":[3,0,0,32,1,10,2],
+"d2/d2e/source_8hpp.html":[4,0,0,0,4],
 "d2/d2e/source_8hpp_source.html":[4,0,0,0,4],
 "d2/d2f/structmorph_1_1jobs_1_1JobPosition.html":[3,0,0,11,15],
 "d2/d2f/structmorph_1_1jobs_1_1JobPosition.html#ac66707c3f904aab20a17c9c12506c082":[3,0,0,11,15,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX9 =
 "d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html":[3,0,0,32,0,48],
 "d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#a288106810d0e56f195063f2b42727a87":[3,0,0,32,0,48,10],
 "d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#a2d9baab4f0d4065dadde076b2d9ac0d1":[3,0,0,32,0,48,5],
-"d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#a30e3a36fd2009a528ba196f2d15d1256":[3,0,0,32,0,48,3],
-"d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#a5885faf1b5cf4fb593a3bce63fb0c8a5":[3,0,0,32,0,48,1],
-"d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#a8510d852f8548ffa52b9d06f6188acef":[3,0,0,32,0,48,4],
-"d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#ab6d5c786acb91e6c4ff8c828da6a321c":[3,0,0,32,0,48,8]
+"d2/d60/structmorph_1_1ui_1_1author_1_1ImageOptions.html#a30e3a36fd2009a528ba196f2d15d1256":[3,0,0,32,0,48,3]
 };

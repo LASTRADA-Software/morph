@@ -1,5 +1,8 @@
 var NAVTREEINDEX28 =
 {
+"d6/d15/classmorph_1_1ui_1_1Navigator.html#af08f2572335efeaf895e037b2dab91ea":[1,0,0,1,303,22],
+"d6/d15/classmorph_1_1ui_1_1Navigator.html#af08f2572335efeaf895e037b2dab91ea":[3,0,0,32,304,22],
+"d6/d15/structmorph_1_1procedure_1_1ProcedureOptions.html":[3,0,0,20,8],
 "d6/d15/structmorph_1_1procedure_1_1ProcedureOptions.html#a99dc6ae5f3328404d2058391cb29dfcd":[3,0,0,20,8,0],
 "d6/d15/structmorph_1_1procedure_1_1ProcedureOptions.html#afdedb377e2412b875815b8400ea61871":[3,0,0,20,8,1],
 "d6/d1e/bridge_8hpp_source.html":[4,0,0,1,6],
@@ -25,7 +28,7 @@ var NAVTREEINDEX28 =
 "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#ab56f8291f3a247f6e0e485035d51bd2a":[3,0,0,32,2,49,8],
 "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#af37ce84e3c8d1bf46da673d14a0343b6":[1,0,0,1,0,46,2],
 "d6/d22/structmorph_1_1ui_1_1detail_1_1NameRef.html#af37ce84e3c8d1bf46da673d14a0343b6":[3,0,0,32,2,49,2],
-"d6/d23/structmorph_1_1journal_1_1SerializationError.html":[3,0,0,12,14],
+"d6/d23/structmorph_1_1journal_1_1SerializationError.html":[3,0,0,12,15],
 "d6/d24/structmorph_1_1table_1_1ChangedRow.html":[3,0,0,28,7],
 "d6/d24/structmorph_1_1table_1_1ChangedRow.html#a4232ccb64dcabade60efeaafc0072956":[3,0,0,28,7,2],
 "d6/d24/structmorph_1_1table_1_1ChangedRow.html#a5f0d0a182f7e7ee6a1c7cc81ee8a745b":[3,0,0,28,7,1],
@@ -246,8 +249,5 @@ var NAVTREEINDEX28 =
 "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#ae46ad71ba1515e848e39b444dc948306":[3,0,0,32,1,49,9],
 "d6/d4e/structmorph_1_1ui_1_1chat_1_1TurnState.html#ae65d19675eaec5ecf834571480ee2cc7":[3,0,0,32,1,49,7],
 "d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html":[1,0,0,1,353],
-"d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html":[3,0,0,32,354],
-"d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html#a06f7dd4aa8e1fc205b0659677196c777":[1,0,0,1,353,0],
-"d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html#a06f7dd4aa8e1fc205b0659677196c777":[3,0,0,32,354,0],
-"d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html#a8faa0cf70acaa03bdf98fa9a6e1c1c38":[1,0,0,1,353,1]
+"d6/d4f/structmorph_1_1ui_1_1ResizeColumn.html":[3,0,0,32,354]
 };

@@ -61,7 +61,10 @@ var annotated_dup =
         [ "FileIoOps", "db/d00/structmorph_1_1core_1_1FileIoOps.html", "db/d00/structmorph_1_1core_1_1FileIoOps" ]
       ] ],
       [ "detail", null, [
-        [ "FixedString", "df/d52/structmorph_1_1detail_1_1FixedString.html", "df/d52/structmorph_1_1detail_1_1FixedString" ]
+        [ "FixedString", "df/d52/structmorph_1_1detail_1_1FixedString.html", "df/d52/structmorph_1_1detail_1_1FixedString" ],
+        [ "RedactingEscapingWriteOpts", "d9/d01/structmorph_1_1detail_1_1RedactingEscapingWriteOpts.html", "d9/d01/structmorph_1_1detail_1_1RedactingEscapingWriteOpts" ],
+        [ "Revealed", "df/d5a/structmorph_1_1detail_1_1Revealed.html", "df/d5a/structmorph_1_1detail_1_1Revealed" ],
+        [ "Revealed&lt; Secret&lt; T &gt; &gt;", "db/da9/structmorph_1_1detail_1_1Revealed_3_01Secret_3_01T_01_4_01_4.html", "db/da9/structmorph_1_1detail_1_1Revealed_3_01Secret_3_01T_01_4_01_4" ]
       ] ],
       [ "effects", null, [
         [ "detail", null, [
@@ -265,6 +268,7 @@ var annotated_dup =
         [ "OutboxRelay", "d9/d67/structmorph_1_1journal_1_1OutboxRelay.html", "d9/d67/structmorph_1_1journal_1_1OutboxRelay" ],
         [ "OutboxRelayResult", "d8/da5/structmorph_1_1journal_1_1OutboxRelayResult.html", "d8/da5/structmorph_1_1journal_1_1OutboxRelayResult" ],
         [ "PayloadMigrationRegistry", "dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry.html", "dc/d13/classmorph_1_1journal_1_1PayloadMigrationRegistry" ],
+        [ "RedactedEntryError", "d7/d7e/structmorph_1_1journal_1_1RedactedEntryError.html", "d7/d7e/structmorph_1_1journal_1_1RedactedEntryError" ],
         [ "SchemaMismatchError", "d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError.html", "d6/dc8/structmorph_1_1journal_1_1SchemaMismatchError" ],
         [ "ScopedActionLog", "de/d66/classmorph_1_1journal_1_1ScopedActionLog.html", "de/d66/classmorph_1_1journal_1_1ScopedActionLog" ],
         [ "SerializationError", "d6/d23/structmorph_1_1journal_1_1SerializationError.html", null ],
@@ -307,6 +311,7 @@ var annotated_dup =
         [ "PayloadShapeTag", "d6/d37/structmorph_1_1model_1_1PayloadShapeTag.html", null ],
         [ "PayloadShapeTag&lt; morph::forms::Blankable&lt; T &gt; &gt;", "dd/de6/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1forms_1_1Blankable_3_01T_01_4_01_4.html", "dd/de6/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1forms_1_1Blankable_3_01T_01_4_01_4" ],
         [ "PayloadShapeTag&lt; morph::math::Rational &gt;", "dd/ddb/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1math_1_1Rational_01_4.html", null ],
+        [ "PayloadShapeTag&lt; morph::Secret&lt; T &gt; &gt;", "d7/d0d/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1Secret_3_01T_01_4_01_4.html", "d7/d0d/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1Secret_3_01T_01_4_01_4" ],
         [ "PayloadShapeTag&lt; morph::time::DateTime &gt;", "d7/d6b/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1DateTime_01_4.html", null ],
         [ "PayloadShapeTag&lt; morph::time::Timestamp &gt;", "db/d1e/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1time_1_1Timestamp_01_4.html", null ],
         [ "PayloadShapeTag&lt; morph::units::Quantity&lt; U, Dec &gt; &gt;", "d8/dba/structmorph_1_1model_1_1PayloadShapeTag_3_01morph_1_1units_1_1Quantity_3_01U_00_01Dec_01_4_01_4.html", null ],
@@ -1622,6 +1627,7 @@ var annotated_dup =
         [ "UnauthorizedError", "d3/db5/classmorph_1_1wire_1_1UnauthorizedError.html", null ],
         [ "WireCodecOps", "d7/d4f/structmorph_1_1wire_1_1WireCodecOps.html", "d7/d4f/structmorph_1_1wire_1_1WireCodecOps" ]
       ] ],
-      [ "Boxed", "d7/dec/classmorph_1_1Boxed.html", "d7/dec/classmorph_1_1Boxed" ]
+      [ "Boxed", "d7/dec/classmorph_1_1Boxed.html", "d7/dec/classmorph_1_1Boxed" ],
+      [ "Secret", "da/d02/classmorph_1_1Secret.html", "da/d02/classmorph_1_1Secret" ]
     ] ]
 ];

@@ -1,5 +1,14 @@
 var NAVTREEINDEX45 =
 {
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a9eb24ce5aaf4434785bfa05b5416a52e":[1,0,0,1,345,1],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a9eb24ce5aaf4434785bfa05b5416a52e":[3,0,0,32,346,1],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab11fafa39669d9649fd2e875c5af9167":[1,0,0,1,345,6],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab11fafa39669d9649fd2e875c5af9167":[3,0,0,32,346,6],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab3e28597c00dc9711d70d63eb5abb637":[1,0,0,1,345,0],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab3e28597c00dc9711d70d63eb5abb637":[3,0,0,32,346,0],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ac9b370c82404234a88f4e6a3570058e6":[1,0,0,1,345,5],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ac9b370c82404234a88f4e6a3570058e6":[3,0,0,32,346,5],
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#adbb98f15baf88bbad177943d22993c8a":[1,0,0,1,345,2],
 "d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#adbb98f15baf88bbad177943d22993c8a":[3,0,0,32,346,2],
 "d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow.html":[1,0,0,1,0,61],
 "d9/d78/structmorph_1_1ui_1_1detail_1_1SpanRow.html":[3,0,0,32,2,64],
@@ -240,14 +249,5 @@ var NAVTREEINDEX45 =
 "d9/dc8/structmorph_1_1ui_1_1TourStepDecl.html#aba2b756d1d66d08b688027379d2791d4":[3,0,0,32,508,3],
 "d9/dc8/structmorph_1_1ui_1_1TourStepDecl.html#af6a691cdd05ffa97883c39b4cd34fddf":[1,0,0,1,507,0],
 "d9/dc8/structmorph_1_1ui_1_1TourStepDecl.html#af6a691cdd05ffa97883c39b4cd34fddf":[3,0,0,32,508,0],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html":[1,0,0,1,391],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html":[3,0,0,32,392],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a207dff5c2675f7da233384654f108127":[1,0,0,1,391,3],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a207dff5c2675f7da233384654f108127":[3,0,0,32,392,3],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a40ceecefbdc238b1d3b6f1d05ecf545f":[1,0,0,1,391,4],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a40ceecefbdc238b1d3b6f1d05ecf545f":[3,0,0,32,392,4],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a5d556bbd44ec44ff4d7445883601fb27":[1,0,0,1,391,2],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a5d556bbd44ec44ff4d7445883601fb27":[3,0,0,32,392,2],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a97a45975d77f349665c8241b18ff10ab":[1,0,0,1,391,0],
-"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html#a97a45975d77f349665c8241b18ff10ab":[3,0,0,32,392,0]
+"d9/dca/structmorph_1_1ui_1_1ShellBindingOptions.html":[1,0,0,1,391]
 };

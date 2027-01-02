@@ -1,5 +1,8 @@
 var NAVTREEINDEX17 =
 {
+"d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab065ebb8ff4df0823c3576b3106aee7e":[3,0,0,32,388,16],
+"d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab39d41c72d3ca279d24d7e89252d14c3":[1,0,0,1,387,3],
+"d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab39d41c72d3ca279d24d7e89252d14c3":[3,0,0,32,388,3],
 "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab547365a6da4dfbe3c8b77c9761a167c":[1,0,0,1,387,13],
 "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab547365a6da4dfbe3c8b77c9761a167c":[3,0,0,32,388,13],
 "d4/d0c/structmorph_1_1ui_1_1SessionOptions.html#ab5bd8a8e0aa0daab695441f4d147f55b":[1,0,0,1,387,15],
@@ -177,7 +180,7 @@ var NAVTREEINDEX17 =
 "d4/d35/structmorph_1_1table_1_1UnloadedRow.html#a8738f075ee9a299fcc266a1ec7887eae":[3,0,0,28,125,3],
 "d4/d35/structmorph_1_1table_1_1UnloadedRow.html#a9e1dc6c018f11e6c869c1c9d3f487e4c":[3,0,0,28,125,0],
 "d4/d35/structmorph_1_1table_1_1UnloadedRow.html#ae10205523b53f1555d593df4b904fe78":[3,0,0,28,125,1],
-"d4/d37/structmorph_1_1journal_1_1UnroutedEventError.html":[3,0,0,12,16],
+"d4/d37/structmorph_1_1journal_1_1UnroutedEventError.html":[3,0,0,12,17],
 "d4/d38/structmorph_1_1table_1_1EditCell.html":[3,0,0,28,32],
 "d4/d38/structmorph_1_1table_1_1EditCell.html#a06813f526fa93cf58e7aefe755015ad0":[3,0,0,28,32,0],
 "d4/d38/structmorph_1_1table_1_1EditCell.html#aa32e29342713ec39a724a30f2c6b7636":[3,0,0,28,32,2],
@@ -246,8 +249,5 @@ var NAVTREEINDEX17 =
 "d4/d55/structmorph_1_1table_1_1DistinctRequest.html#af13247393c7b84f901ffcec6877f11a7":[3,0,0,28,29,0],
 "d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html":[3,0,0,32,3,0,32],
 "d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a4c724cea07bd7d717c196e0b7d324c3f":[3,0,0,32,3,0,32,3],
-"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a5ae9bce49302474cadf244689e571234":[3,0,0,32,3,0,32,2],
-"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a806e7ce3eafcc9230d29708c8808aeea":[3,0,0,32,3,0,32,1],
-"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a9428abb84c4a20896dc6c4d347f8c69e":[3,0,0,32,3,0,32,5],
-"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#aac4b0e70e82c38757fec4cc414f08ccb":[3,0,0,32,3,0,32,0]
+"d4/d56/classmorph_1_1ui_1_1testing_1_1detail_1_1FakeSlider.html#a5ae9bce49302474cadf244689e571234":[3,0,0,32,3,0,32,2]
 };

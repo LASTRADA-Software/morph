@@ -19,5 +19,6 @@ var structmorph_1_1journal_1_1LogEntry =
     [ "touched", "de/d2a/structmorph_1_1journal_1_1LogEntry.html#adbd8143bfe245c795b93b8136022bd41", null ],
     [ "answers", "de/d2a/structmorph_1_1journal_1_1LogEntry.html#ad41bb86a4ba9cd9721420e7cf4853320", null ],
     [ "commit", "de/d2a/structmorph_1_1journal_1_1LogEntry.html#a5ce8a7bdd0bdfb5531e9edd6d8aaf0c9", null ],
-    [ "inProcess", "de/d2a/structmorph_1_1journal_1_1LogEntry.html#a31279d8f478fb860b04c3c3f94b153d3", null ]
+    [ "inProcess", "de/d2a/structmorph_1_1journal_1_1LogEntry.html#a31279d8f478fb860b04c3c3f94b153d3", null ],
+    [ "redacted", "de/d2a/structmorph_1_1journal_1_1LogEntry.html#a4778929ded9b3d011592956bf98feeb3", null ]
 ];

@@ -2090,6 +2090,10 @@ var namespaces_dup =
         [ "kHeadLeadMinimum", "dc/de1/workspace_8hpp.html#a3864b39752d955cda4e7205796d1a5cf", null ],
         [ "kStayedOpenReason", "d0/d27/workspace__model_8hpp.html#a8de005310d4ec1a00182c73706aa064b", null ]
       ] ],
-      [ "Boxed", "d7/dec/classmorph_1_1Boxed.html", "d7/dec/classmorph_1_1Boxed" ]
+      [ "Boxed", "d7/dec/classmorph_1_1Boxed.html", "d7/dec/classmorph_1_1Boxed" ],
+      [ "Secret", "da/d02/classmorph_1_1Secret.html", "da/d02/classmorph_1_1Secret" ],
+      [ "holdsSecret", "da/de1/redaction_8hpp.html#aa232d5805ad649b02974b2e978aa9b8e", null ],
+      [ "redactedJson", "da/de1/redaction_8hpp.html#ad37dda9017016b4d9e00c93dad18be39", null ],
+      [ "kRedactedSecret", "d1/d16/secret_8hpp.html#a85a002b7cb358b7a42d0430e89471fc5", null ]
     ] ]
 ];

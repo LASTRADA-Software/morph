@@ -34,6 +34,7 @@ var dir_dc1b88453201f4f0afd0f2d336e9acaa =
     [ "profiler.hpp", "dc/ddc/profiler_8hpp.html", "dc/ddc/profiler_8hpp" ],
     [ "record_info.hpp", "d9/d3d/record__info_8hpp.html", "d9/d3d/record__info_8hpp" ],
     [ "records.hpp", "da/d6a/records_8hpp.html", "da/d6a/records_8hpp" ],
+    [ "redaction.hpp", "da/de1/redaction_8hpp.html", "da/de1/redaction_8hpp" ],
     [ "registry.hpp", "d1/da2/registry_8hpp_source.html", null ],
     [ "release.hpp", "d8/d16/release_8hpp.html", "d8/d16/release_8hpp" ],
     [ "remote.hpp", "d0/dfc/remote_8hpp_source.html", null ],

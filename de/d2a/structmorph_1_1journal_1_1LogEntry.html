@@ -168,6 +168,8 @@ Public Attributes</h2></td></tr>
 <tr class="memdesc:a5ce8a7bdd0bdfb5531e9edd6d8aaf0c9"><td class="mdescLeft">&#160;</td><td class="mdescRight">Where a procedure that threw stood relative to its commit point: <span class="tt">"unknown"</span> for a throw while it committed, <span class="tt">"committed"</span> for a throw after. Empty for an ordinary action and for a procedure that succeeded or threw before its commit point.  <br /></td></tr>
 <tr class="memitem:a31279d8f478fb860b04c3c3f94b153d3" id="r_a31279d8f478fb860b04c3c3f94b153d3"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a31279d8f478fb860b04c3c3f94b153d3">inProcess</a> = false</td></tr>
 <tr class="memdesc:a31279d8f478fb860b04c3c3f94b153d3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the action was executed in process, from the caller's own object.  <br /></td></tr>
+<tr class="memitem:a4778929ded9b3d011592956bf98feeb3" id="r_a4778929ded9b3d011592956bf98feeb3"><td class="memItemLeft">bool&#160;</td><td class="memItemRight"><a class="el" href="#a4778929ded9b3d011592956bf98feeb3">redacted</a> = false</td></tr>
+<tr class="memdesc:a4778929ded9b3d011592956bf98feeb3"><td class="mdescLeft">&#160;</td><td class="mdescRight">Whether the action's request or result can hold a <span class="tt"><a class="el" href="../../da/d02/classmorph_1_1Secret.html" title="A value the journal never stores and nothing prints.">morph::Secret</a></span>, which <span class="tt"><a class="el" href="#a3391f30563d9f938b266527937c8c4ed" title="JSON-encoded request (ActionTraits&lt;A&gt;::toJson).">payload</a></span> and <span class="tt"><a class="el" href="#ada474537fac0bac3b932d4fde686f42e" title="JSON-encoded result (ActionTraits&lt;A&gt;::resultToJson), captured after successful execution....">result</a></span> then show as <span class="tt"><a class="el" href="../../d1/d16/secret_8hpp.html#a85a002b7cb358b7a42d0430e89471fc5" title="What a redacting write puts in place of every Secret, whether the secret holds something or not.">morph::kRedactedSecret</a></span>.  <br /></td></tr>
 </table>
 <a name="details" id="details"></a><h2 id="header-details" class="groupheader">Detailed Description</h2>
 <div class="textblock"><p>One recorded execution of an action against a model instance. </p>
@@ -541,6 +543,25 @@ fingerprint".</p>
 <p>Such an action passes no wire gate: its quantities keep the precision the caller gave them. <span class="tt">replay()</span> decodes the entry without those gates too, so the rebuilt model gets the values the live one got. An older line has no such key and reads as <span class="tt">false</span>. </p>
 
 <p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00184">184</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
+
+</div>
+</div>
+<a id="a4778929ded9b3d011592956bf98feeb3" name="a4778929ded9b3d011592956bf98feeb3"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a4778929ded9b3d011592956bf98feeb3">&#9670;&#160;</a></span>redacted</h2>
+
+<div class="memitem">
+<div class="memproto">
+      <table class="memname">
+        <tr>
+          <td class="memname">bool morph::journal::LogEntry::redacted = false</td>
+        </tr>
+      </table>
+</div><div class="memdoc">
+
+<p>Whether the action's request or result can hold a <span class="tt"><a class="el" href="../../da/d02/classmorph_1_1Secret.html" title="A value the journal never stores and nothing prints.">morph::Secret</a></span>, which <span class="tt"><a class="el" href="#a3391f30563d9f938b266527937c8c4ed" title="JSON-encoded request (ActionTraits&lt;A&gt;::toJson).">payload</a></span> and <span class="tt"><a class="el" href="#ada474537fac0bac3b932d4fde686f42e" title="JSON-encoded result (ActionTraits&lt;A&gt;::resultToJson), captured after successful execution....">result</a></span> then show as <span class="tt"><a class="el" href="../../d1/d16/secret_8hpp.html#a85a002b7cb358b7a42d0430e89471fc5" title="What a redacting write puts in place of every Secret, whether the secret holds something or not.">morph::kRedactedSecret</a></span>. </p>
+<p><span class="tt">replay()</span> refuses a succeeded entry that says so: run with the placeholder, the action would do something else than it did. An older line has no such key and reads as <span class="tt">false</span>. </p>
+
+<p class="definition">Definition at line <a class="el" href="../../da/d78/action__log_8hpp_source.html#l00191">191</a> of file <a class="el" href="../../da/d78/action__log_8hpp_source.html">action_log.hpp</a>.</p>
 
 </div>
 </div>

@@ -1,5 +1,10 @@
 var NAVTREEINDEX35 =
 {
+"d7/d70/classmorph_1_1ui_1_1TableWidget.html#a791314b5fd53484092325b003d5e4750":[3,0,0,32,478,30],
+"d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7f5bafac3eccc25b6f5a6de44bd3a58c":[1,0,0,1,477,59],
+"d7/d70/classmorph_1_1ui_1_1TableWidget.html#a7f5bafac3eccc25b6f5a6de44bd3a58c":[3,0,0,32,478,59],
+"d7/d70/classmorph_1_1ui_1_1TableWidget.html#a814e386ad3a19ef9fb5286f7f18605e4":[1,0,0,1,477,17],
+"d7/d70/classmorph_1_1ui_1_1TableWidget.html#a814e386ad3a19ef9fb5286f7f18605e4":[3,0,0,32,478,17],
 "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a821dcd6656ef61b26dea9b697e6b337f":[1,0,0,1,477,16],
 "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a821dcd6656ef61b26dea9b697e6b337f":[3,0,0,32,478,16],
 "d7/d70/classmorph_1_1ui_1_1TableWidget.html#a886a535cbc52b9e19d13e7650dc7fc2a":[1,0,0,1,477,14],
@@ -129,6 +134,8 @@ var NAVTREEINDEX35 =
 "d7/d7d/table__views_8hpp.html":[4,0,0,16,76],
 "d7/d7d/table__views_8hpp.html#ac5c57c779ffc0db6fcc2547438a34a60":[1,0,0,1,911],
 "d7/d7d/table__views_8hpp_source.html":[4,0,0,16,76],
+"d7/d7e/structmorph_1_1journal_1_1RedactedEntryError.html":[3,0,0,12,12],
+"d7/d7e/structmorph_1_1journal_1_1RedactedEntryError.html#aa99f039f38c12a080cf8126693a505cf":[3,0,0,12,12,0],
 "d7/d7f/fixed__string_8hpp.html":[4,0,0,2,0],
 "d7/d7f/fixed__string_8hpp_source.html":[4,0,0,2,0],
 "d7/d80/structmorph_1_1render_1_1detail_1_1DigitMatch.html":[3,0,0,26,0,1],
@@ -242,12 +249,5 @@ var NAVTREEINDEX35 =
 "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#aca65638a9363f90c221d42c94c702a8a":[3,0,0,32,173,7],
 "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#acfab236ec5a274f5e56f1b096327d0a3":[1,0,0,1,172,2],
 "d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#acfab236ec5a274f5e56f1b096327d0a3":[3,0,0,32,173,2],
-"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#ad5058196b4f18e750fb7b38e80ff7ce1":[1,0,0,1,172,14],
-"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#ad5058196b4f18e750fb7b38e80ff7ce1":[3,0,0,32,173,14],
-"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#ae214e595f379aba4b9a591efc887d4d0":[1,0,0,1,172,1],
-"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#ae214e595f379aba4b9a591efc887d4d0":[3,0,0,32,173,1],
-"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#af99afd3fb2fe3c3249df6ab52fdf00ee":[1,0,0,1,172,18],
-"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#af99afd3fb2fe3c3249df6ab52fdf00ee":[3,0,0,32,173,18],
-"d7/d92/structmorph_1_1ui_1_1author_1_1QueryOptions.html":[3,0,0,32,0,69],
-"d7/d92/structmorph_1_1ui_1_1author_1_1QueryOptions.html#a086b842ff5ada8c5580e8685fa234e01":[3,0,0,32,0,69,0]
+"d7/d92/structmorph_1_1ui_1_1FilterMenuState.html#ad5058196b4f18e750fb7b38e80ff7ce1":[1,0,0,1,172,14]
 };

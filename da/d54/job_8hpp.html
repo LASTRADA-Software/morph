@@ -256,6 +256,8 @@ Variables</h2></td></tr>
 <div class="line">              <span class="stringliteral">&quot;JobOptions: stepTimeout is 1 ms to 24 h and keepFor is 1 minute to 3650 days&quot;</span>);                    \</div>
 <div class="line">static_assert(::morph::jobs::detail::laneKnown(::morph::jobs::detail::JobTraits&lt;M, A&gt;::options),                  \</div>
 <div class="line">              <span class="stringliteral">&quot;JobOptions::lane is not a Lane&quot;</span>);                                                                  \</div>
+<div class="line">static_assert(!::morph::holdsSecret&lt;A&gt;(),                                                                         \</div>
+<div class="line">              <span class="stringliteral">&quot;a job stores its action until it runs, and this one holds a morph::Secret&quot;</span>);                       \</div>
 <div class="line"><span class="keyword">namespace </span>{                                                                                                       \</div>
 <div class="line"><span class="comment">/* The options are written out again: read from JobTraits, those of another translation unit could be used. */</span>    \</div>
 <div class="line">[[maybe_unused]] <span class="keyword">const</span> <span class="keywordtype">bool</span> BRIDGE_DETAIL_CAT(bridge_job_reg_, __COUNTER__) =                                     \</div>

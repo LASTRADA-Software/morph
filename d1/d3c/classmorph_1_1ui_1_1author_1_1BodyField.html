@@ -128,10 +128,11 @@ document.addEventListener('DOMContentLoaded',() => { initNavTree('d1/d3c/classmo
 <table class="memberdecls">
 <tr class="heading"><td colspan="2"><h2 id="header-pub-methods" class="groupheader"><a id="pub-methods" name="pub-methods"></a>
 Public Member Functions</h2></td></tr>
-<tr class="memitem:a6a4069b6a59ff733c4d24d36f652e168" id="r_a6a4069b6a59ff733c4d24d36f652e168"><td class="memTemplParams" colspan="2">template&lt;typename Member, typename V&gt; <br />
-requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/author_8hpp.html#a3ee321c6c7dc8b8274405417c8167792">detail::assignable</a>&lt;typename <a class="el" href="../../df/dd4/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf.html">detail::ValueOf</a>&lt;V&gt;::type, Member&gt;())</td></tr>
-<tr class="memitem:a6a4069b6a59ff733c4d24d36f652e168 template"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a6a4069b6a59ff733c4d24d36f652e168">BodyField</a> (Member Action::*member, V const &amp;value)</td></tr>
-<tr class="memdesc:a6a4069b6a59ff733c4d24d36f652e168"><td class="mdescLeft">&#160;</td><td class="mdescRight">A field: a member pointer of the action, so a renamed field or another action's field is a compile error, and a value that can stand for the member's type.  <br /></td></tr>
+<tr class="memitem:a1b0ac68c67c24c44def568104e189286" id="r_a1b0ac68c67c24c44def568104e189286"><td class="memTemplParams" colspan="2">template&lt;typename Member, typename V&gt; <br />
+requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/author_8hpp.html#a3ee321c6c7dc8b8274405417c8167792">detail::assignable</a>&lt;typename <a class="el" href="../../df/dd4/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf.html">detail::ValueOf</a>&lt;V&gt;::type, typename <a class="el" href="../../df/d5a/structmorph_1_1detail_1_1Revealed.html">::morph::detail::Revealed</a>&lt;Member&gt;<br class="typebreak" />
+<a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">::Type</a>&gt;())</td></tr>
+<tr class="memitem:a1b0ac68c67c24c44def568104e189286 template"><td class="memItemLeft">&#160;</td><td class="memItemRight"><a class="el" href="#a1b0ac68c67c24c44def568104e189286">BodyField</a> (Member Action::*member, V const &amp;value)</td></tr>
+<tr class="memdesc:a1b0ac68c67c24c44def568104e189286"><td class="mdescLeft">&#160;</td><td class="mdescRight">A field: a member pointer of the action, so a renamed field or another action's field is a compile error, and a value that can stand for the member's type.  <br /></td></tr>
 <tr class="memitem:a5badefbcf900ae6d27af7504e4e3f33b" id="r_a5badefbcf900ae6d27af7504e4e3f33b"><td class="memItemLeft">std::string const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a5badefbcf900ae6d27af7504e4e3f33b">name</a> () const noexcept</td></tr>
 <tr class="memdesc:a5badefbcf900ae6d27af7504e4e3f33b"><td class="mdescLeft">&#160;</td><td class="mdescRight">The field's JSON name.  <br /></td></tr>
 <tr class="memitem:a002c28cb148b6847c6cafe5580f7ffd2" id="r_a002c28cb148b6847c6cafe5580f7ffd2"><td class="memItemLeft"><a class="el" href="../../d6/dda/value_8hpp.html#a289786f075a2eb48cac06ad898fc421b">Json</a> const &amp;&#160;</td><td class="memItemRight"><a class="el" href="#a002c28cb148b6847c6cafe5580f7ffd2">json</a> () const noexcept</td></tr>
@@ -147,10 +148,10 @@ class morph::ui::author::BodyField&lt; Action &gt;</div><p>One field of an actio
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01805">1805</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01806">1806</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 </div><a name="doc-constructors" id="doc-constructors"></a><h2 id="header-doc-constructors" class="groupheader">Constructor &amp; Destructor Documentation</h2>
-<a id="a6a4069b6a59ff733c4d24d36f652e168" name="a6a4069b6a59ff733c4d24d36f652e168"></a>
-<h2 class="memtitle"><span class="permalink"><a href="#a6a4069b6a59ff733c4d24d36f652e168">&#9670;&#160;</a></span>BodyField()</h2>
+<a id="a1b0ac68c67c24c44def568104e189286" name="a1b0ac68c67c24c44def568104e189286"></a>
+<h2 class="memtitle"><span class="permalink"><a href="#a1b0ac68c67c24c44def568104e189286">&#9670;&#160;</a></span>BodyField()</h2>
 
 <div class="memitem">
 <div class="memproto">
@@ -158,7 +159,8 @@ class morph::ui::author::BodyField&lt; Action &gt;</div><p>One field of an actio
 template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3be32dfe93ae53501e082f6f">Action</a>&gt; </div>
 <div class="memtemplate">
 template&lt;typename Member, typename V&gt; <br />
-requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/author_8hpp.html#a3ee321c6c7dc8b8274405417c8167792">detail::assignable</a>&lt;typename <a class="el" href="../../df/dd4/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf.html">detail::ValueOf</a>&lt;V&gt;::type, Member&gt;())</div>
+requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/author_8hpp.html#a3ee321c6c7dc8b8274405417c8167792">detail::assignable</a>&lt;typename <a class="el" href="../../df/dd4/structmorph_1_1ui_1_1author_1_1detail_1_1ValueOf.html">detail::ValueOf</a>&lt;V&gt;::type, typename <a class="el" href="../../df/d5a/structmorph_1_1detail_1_1Revealed.html">::morph::detail::Revealed</a>&lt;Member&gt;<br class="typebreak" />
+<a class="el" href="../../df/d58/structmorph_1_1ui_1_1Type.html">::Type</a>&gt;())</div>
 <table class="mlabels">
   <tr>
   <td class="mlabels-left">
@@ -182,7 +184,7 @@ requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/a
 </div><div class="memdoc">
 
 <p>A field: a member pointer of the action, so a renamed field or another action's field is a compile error, and a value that can stand for the member's type. </p>
-<p>A plain <span class="tt">std::string</span> member cannot decode <span class="tt">null</span>, so a handle bound to one is written <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a9e80cecf1d6acde46c4e576f526567bb" title="coalesce: the first value that is not null.">coalesce</a>(value, "")</span>: an input the user never touched sends <span class="tt">""</span> and reaches the action's validation instead of failing to decode. A <span class="tt">std::optional</span> or <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">forms::Blankable</a></span> member takes the handle as it is, keeping <span class="tt">null</span> for "never set". </p><dl class="tparams"><dt>Template Parameters</dt><dd>
+<p>A <span class="tt"><a class="el" href="../../da/d02/classmorph_1_1Secret.html" title="A value the journal never stores and nothing prints.">morph::Secret</a>&lt;T&gt;</span> member takes what a <span class="tt">T</span> member takes. A plain <span class="tt">std::string</span> member cannot decode <span class="tt">null</span>, so a handle bound to one is written <span class="tt"><a class="el" href="../../d1/dc0/author_8hpp.html#a9e80cecf1d6acde46c4e576f526567bb" title="coalesce: the first value that is not null.">coalesce</a>(value, "")</span>: an input the user never touched sends <span class="tt">""</span> and reaches the action's validation instead of failing to decode. A <span class="tt">std::optional</span> or <span class="tt"><a class="el" href="../../d4/def/structmorph_1_1forms_1_1Blankable.html" title="A form member with three states: absent (never set), cleared (the user emptied it) and a value.">forms::Blankable</a></span> member takes the handle as it is, keeping <span class="tt">null</span> for "never set". </p><dl class="tparams"><dt>Template Parameters</dt><dd>
   <table class="tparams">
     <tr><td class="paramname">Member</td><td>The member's type. </td></tr>
     <tr><td class="paramname">V</td><td>The value's C++ type: a handle or a constant. </td></tr>
@@ -197,7 +199,7 @@ requires detail::Operand&lt;V&gt; &amp;&amp; (<a class="el" href="../../d1/dc0/a
   </dd>
 </dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01819">1819</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01822">1822</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -230,7 +232,7 @@ template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3b
 <p>The field's JSON name. </p>
 <dl class="section return"><dt>Returns</dt><dd>The name. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01824">1824</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01828">1828</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>
@@ -262,7 +264,7 @@ template&lt;typename <a class="el" href="../../d8/d11/view_8hpp.html#a27496baa3b
 <p>The field's expression. </p>
 <dl class="section return"><dt>Returns</dt><dd>The JSON. </dd></dl>
 
-<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01828">1828</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
+<p class="definition">Definition at line <a class="el" href="../../d1/dc0/author_8hpp_source.html#l01832">1832</a> of file <a class="el" href="../../d1/dc0/author_8hpp_source.html">author.hpp</a>.</p>
 
 </div>
 </div>

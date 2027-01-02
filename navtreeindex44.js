@@ -1,5 +1,14 @@
 var NAVTREEINDEX44 =
 {
+"d9/d3e/structmorph_1_1ui_1_1TextMatch.html#a38424b97e83654ddb321583f3fe37f3d":[3,0,0,32,484,1],
+"d9/d3e/structmorph_1_1ui_1_1TextMatch.html#ab8df537aba2c62afdc36cb89198301f4":[1,0,0,1,483,0],
+"d9/d3e/structmorph_1_1ui_1_1TextMatch.html#ab8df537aba2c62afdc36cb89198301f4":[3,0,0,32,484,0],
+"d9/d3e/structmorph_1_1ui_1_1TextMatch.html#adc3497c897fe9869d00f60d98a3a9803":[1,0,0,1,483,2],
+"d9/d3e/structmorph_1_1ui_1_1TextMatch.html#adc3497c897fe9869d00f60d98a3a9803":[3,0,0,32,484,2],
+"d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html":[1,0,0,1,0,24],
+"d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html":[3,0,0,32,2,27],
+"d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html#a46808e831b908906715cb1d29ea6914d":[1,0,0,1,0,24,0],
+"d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html#a46808e831b908906715cb1d29ea6914d":[3,0,0,32,2,27,0],
 "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html#abc65ab3687c5ea6a5765a40be89e5d07":[1,0,0,1,0,24,2],
 "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html#abc65ab3687c5ea6a5765a40be89e5d07":[3,0,0,32,2,27,2],
 "d9/d3e/structmorph_1_1ui_1_1detail_1_1GestureNeeds.html#ac0224a6ec75369443db5c66ede62c655":[1,0,0,1,0,24,1],
@@ -240,14 +249,5 @@ var NAVTREEINDEX44 =
 "d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a2d7e608c662686a5b93835c5e99a4da2":[1,0,0,1,345,4],
 "d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a2d7e608c662686a5b93835c5e99a4da2":[3,0,0,32,346,4],
 "d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a372c88c920f773942466e14bd5da5b6c":[1,0,0,1,345,3],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a372c88c920f773942466e14bd5da5b6c":[3,0,0,32,346,3],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a9eb24ce5aaf4434785bfa05b5416a52e":[1,0,0,1,345,1],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a9eb24ce5aaf4434785bfa05b5416a52e":[3,0,0,32,346,1],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab11fafa39669d9649fd2e875c5af9167":[1,0,0,1,345,6],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab11fafa39669d9649fd2e875c5af9167":[3,0,0,32,346,6],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab3e28597c00dc9711d70d63eb5abb637":[1,0,0,1,345,0],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ab3e28597c00dc9711d70d63eb5abb637":[3,0,0,32,346,0],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ac9b370c82404234a88f4e6a3570058e6":[1,0,0,1,345,5],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#ac9b370c82404234a88f4e6a3570058e6":[3,0,0,32,346,5],
-"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#adbb98f15baf88bbad177943d22993c8a":[1,0,0,1,345,2]
+"d9/d76/structmorph_1_1ui_1_1RegionGeometry.html#a372c88c920f773942466e14bd5da5b6c":[3,0,0,32,346,3]
 };

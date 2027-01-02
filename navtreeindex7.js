@@ -1,5 +1,8 @@
 var NAVTREEINDEX7 =
 {
+"d1/d96/structmorph_1_1ui_1_1HostScopes.html":[3,0,0,32,217],
+"d1/d96/structmorph_1_1ui_1_1HostScopes.html#a6757b0e8cdaa3837edc6443bbf7ae690":[1,0,0,1,216,2],
+"d1/d96/structmorph_1_1ui_1_1HostScopes.html#a6757b0e8cdaa3837edc6443bbf7ae690":[3,0,0,32,217,2],
 "d1/d96/structmorph_1_1ui_1_1HostScopes.html#a7e2c4a35292b2cc6a3f78570744b04ad":[1,0,0,1,216,1],
 "d1/d96/structmorph_1_1ui_1_1HostScopes.html#a7e2c4a35292b2cc6a3f78570744b04ad":[3,0,0,32,217,1],
 "d1/d96/structmorph_1_1ui_1_1HostScopes.html#aaf7f631da2c3696772ed01946abfba44":[1,0,0,1,216,0],
@@ -97,7 +100,7 @@ var NAVTREEINDEX7 =
 "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#af9f1bf7b79c1d54b416e18867a96fd93":[3,0,0,32,108,7],
 "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#afa371c58af939bef4595512e5f4d70df":[1,0,0,1,107,10],
 "d1/da1/structmorph_1_1ui_1_1CustomScreenChromeOptions.html#afa371c58af939bef4595512e5f4d70df":[3,0,0,32,108,10],
-"d1/da2/registry_8hpp_source.html":[4,0,0,1,34],
+"d1/da2/registry_8hpp_source.html":[4,0,0,1,35],
 "d1/da3/shell__parts__view_8hpp.html":[4,0,0,16,68],
 "d1/da3/shell__parts__view_8hpp.html#a080e0e0758b25e537386491ddfbd4602":[1,0,0,1,642],
 "d1/da3/shell__parts__view_8hpp.html#a080e0e0758b25e537386491ddfbd4602a2ec0d16e4ca169baedb9b2d50ec5c6d7":[1,0,0,1,642,0],
@@ -246,8 +249,5 @@ var NAVTREEINDEX7 =
 "d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#a61442abb262e04c96b4beea49fb96140":[3,0,0,28,0,48,9],
 "d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#a82062c4449d0b584f2fa560aa344666f":[3,0,0,28,0,48,2],
 "d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#a8ab13d9feeee8b537e548c0a16dbf44d":[3,0,0,28,0,48,3],
-"d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#a8ee196915993f231690cb5017c09e2a1":[3,0,0,28,0,48,1],
-"d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#aab630debe13f40e27fd0d56b871ea9d1":[3,0,0,28,0,48,7],
-"d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#ab8244e49445ceee9aefe5cbb5cf27759":[3,0,0,28,0,48,4],
-"d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#accd0cffea74ffc09c5e461f1dcd6cd38":[3,0,0,28,0,48,0]
+"d1/dcb/structmorph_1_1table_1_1detail_1_1WindowReply.html#a8ee196915993f231690cb5017c09e2a1":[3,0,0,28,0,48,1]
 };
