@@ -76,6 +76,7 @@ LabOverviewView LabOverviewModel::execute(const GetLabOverview& action) {
                 break;
             case SampleState::Published:
             case SampleState::Rejected:
+            default:
                 break;
         }
     }

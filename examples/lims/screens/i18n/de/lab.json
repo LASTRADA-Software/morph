@@ -221,7 +221,7 @@
   "lims.plate.changed": "{$savedBy} hat diese Platte gespeichert, nachdem Sie sie geöffnet haben. Es wurde nichts gespeichert.",
   "lims.plate.sampleUnavailable": "Die Probe in {$well} ist am Standort der Platte nicht in Bearbeitung. Es wurde nichts gespeichert.",
   "lims.stability.containers": "Die Entnahmen brauchen {$needed} Behälter, {$setAside} sind zurückgestellt.",
-  "lims.status.CalibrationState.Current": "Kalibriert",
+  "lims.status.CalibrationState.Valid": "Kalibriert",
   "lims.status.CalibrationState.DueSoon": "Kalibrierung bald fällig",
   "lims.status.CalibrationState.Overdue": "Kalibrierung überfällig",
   "lims.status.InstrumentEventKind.Calibration": "Kalibriert",

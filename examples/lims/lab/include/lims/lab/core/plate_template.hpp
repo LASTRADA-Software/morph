@@ -67,10 +67,10 @@ struct WellPosition {
 /// @param name The name.
 /// @return Its position; nothing when @p name is no well of the plate as `wellName` writes it.
 [[nodiscard]] constexpr std::optional<WellPosition> parseWell(std::string_view name) noexcept {
-    if (name.size() < 2 || name.size() > 3 || name[1] == '0') {
+    if (name.size() < 2 || name.size() > 3 || name.substr(1).starts_with('0')) {
         return std::nullopt;
     }
-    std::size_t const row = kRowNames.find(name[0]);
+    std::size_t const row = kRowNames.find(name.front());
     if (row == std::string_view::npos) {
         return std::nullopt;
     }

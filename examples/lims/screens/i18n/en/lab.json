@@ -221,7 +221,7 @@
   "lims.plate.changed": "{$savedBy} saved this plate after you opened it. Nothing was saved.",
   "lims.plate.sampleUnavailable": "The sample in {$well} is not in progress at the plate's site. Nothing was saved.",
   "lims.stability.containers": "The pulls take {$needed} containers, {$setAside} are set aside.",
-  "lims.status.CalibrationState.Current": "Calibrated",
+  "lims.status.CalibrationState.Valid": "Calibrated",
   "lims.status.CalibrationState.DueSoon": "Calibration due soon",
   "lims.status.CalibrationState.Overdue": "Calibration overdue",
   "lims.status.InstrumentEventKind.Calibration": "Calibrated",

@@ -36,7 +36,7 @@ constexpr std::int64_t kNoticeMillis = kCalibrationNoticeDays * kDayMillis;
     if (now >= due) {
         return CalibrationState::Overdue;
     }
-    return now >= due - kNoticeMillis ? CalibrationState::DueSoon : CalibrationState::Current;
+    return now >= due - kNoticeMillis ? CalibrationState::DueSoon : CalibrationState::Valid;
 }
 
 [[nodiscard]] InstrumentView toView(db::InstrumentRecord const& row) {

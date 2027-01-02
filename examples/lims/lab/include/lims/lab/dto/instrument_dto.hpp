@@ -27,7 +27,7 @@ enum class InstrumentState : std::uint8_t {
 
 /// @brief Where an instrument's calibration stands now. Read from the clock: it moves with no write.
 enum class CalibrationState : std::uint8_t {
-    Current,  ///< The next calibration is more than `kCalibrationNoticeDays` away.
+    Valid,    ///< The next calibration is more than `kCalibrationNoticeDays` away.
     DueSoon,  ///< It falls due within `kCalibrationNoticeDays`.
     Overdue,  ///< Its due instant has passed.
 };
@@ -85,7 +85,7 @@ struct InstrumentView {
     /// @brief The days from one calibration to the next.
     std::int64_t calibrationIntervalDays = 0;
     /// @brief Where the calibration stood when this was read.
-    CalibrationState calibration = CalibrationState::Current;
+    CalibrationState calibration = CalibrationState::Valid;
 };
 
 /// @brief One entry of an instrument's log.
@@ -334,7 +334,7 @@ struct glz::meta<lims::CalibrationState> {
     using enum lims::CalibrationState;
 
     /// @brief The enumerator ⇄ name mapping glaze reads and writes.
-    static constexpr auto value = glz::enumerate(Current, DueSoon, Overdue);
+    static constexpr auto value = glz::enumerate(Valid, DueSoon, Overdue);
 };
 
 /// @brief Reflects `InstrumentEventKind` as its enumerator name.

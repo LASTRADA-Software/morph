@@ -137,6 +137,7 @@ template <typename Handle>
 /// @param label  The caption.
 /// @param testId The field's test id.
 /// @return The field.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters) -- the rows, the state and the caption of one field
 [[nodiscard]] inline ui::Node choiceField(ui::AnyHandle const& rows, ui::AnyHandle const& value,
                                           ui::AnyHandle const& label, std::string const& testId) {
     auto const options = ui::map(rows, "item", [](ui::AnyHandle const& item) {
@@ -148,13 +149,13 @@ template <typename Handle>
         .testId(testId);
 }
 
-/// @brief The row of @p rows whose `id` is @p id, or `null`.
-/// @param rows The rows.
-/// @param id   The id.
+/// @brief The row of @p rows whose `id` is @p wanted, or `null`.
+/// @param rows   The rows.
+/// @param wanted The id.
 /// @return The row.
-[[nodiscard]] inline ui::AnyHandle rowOf(ui::AnyHandle const& rows, ui::AnyHandle const& id) {
-    return ui::call("first", {ui::filter(rows, "item", [&id](ui::AnyHandle const& item) -> ui::AnyHandle {
-                        return ui::eq(item.at("id"), id);
+[[nodiscard]] inline ui::AnyHandle rowOf(ui::AnyHandle const& rows, ui::AnyHandle const& wanted) {
+    return ui::call("first", {ui::filter(rows, "item", [&wanted](ui::AnyHandle const& item) -> ui::AnyHandle {
+                        return ui::eq(item.at("id"), wanted);
                     })});
 }
 

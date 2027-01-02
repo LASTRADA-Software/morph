@@ -6,6 +6,7 @@
 #include <glaze/glaze.hpp>
 #include <morph/core/records.hpp>
 #include <morph/util/datetime.hpp>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -105,15 +106,12 @@ struct SavePlateLayout {
         if (!plateId.hasValue() || baseVersion < 1 || placements.size() > plate::kWellCount) {
             return false;
         }
-        for (std::size_t at = 0; at < placements.size(); ++at) {
-            PlatePlacement const& one = placements[at];
-            if (!one.sampleId.hasValue() || !plate::takesSample(one.well)) {
+        std::set<std::string> wells;
+        std::set<std::int64_t> samples;
+        for (PlatePlacement const& one : placements) {
+            if (!one.sampleId.hasValue() || !plate::takesSample(one.well) || !wells.insert(one.well).second ||
+                !samples.insert(*one.sampleId).second) {
                 return false;
-            }
-            for (std::size_t before = 0; before < at; ++before) {
-                if (placements[before].well == one.well || placements[before].sampleId == one.sampleId) {
-                    return false;
-                }
             }
         }
         return true;

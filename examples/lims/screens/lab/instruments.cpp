@@ -43,7 +43,7 @@ struct Chosen {
 };
 
 ui::Node calibrationBadge(ui::AnyHandle const& state) {
-    return kit::statusBadge<CalibrationState>(state, {{"Current", "ok"}, {"DueSoon", "warn"}, {"Overdue", "err"}});
+    return kit::statusBadge<CalibrationState>(state, {{"Valid", "ok"}, {"DueSoon", "warn"}, {"Overdue", "err"}});
 }
 
 ui::Node serviceBadge(ui::AnyHandle const& state) {

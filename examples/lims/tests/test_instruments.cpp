@@ -214,7 +214,7 @@ TEST_CASE("instruments: a calibration falls due with the clock, and recording on
     moveTo(today());
     auto const hplc = registered("HPLC-01", due).id;
     moveTo(justBefore(notice));
-    CHECK(current(hplc).calibration == lims::CalibrationState::Current);
+    CHECK(current(hplc).calibration == lims::CalibrationState::Valid);
     CHECK(call("tech", lims::NextCalibrationChange{}) == notice);
     moveTo(notice);
     CHECK(current(hplc).calibration == lims::CalibrationState::DueSoon);
@@ -228,7 +228,7 @@ TEST_CASE("instruments: a calibration falls due with the clock, and recording on
     CHECK_FALSE(call("tech", lims::NextCalibrationChange{}).has_value());
 
     auto const calibrated = call("alice", lims::RecordCalibration{.instrumentId = hplc, .note = "Flow rate verified"});
-    CHECK(calibrated.calibration == lims::CalibrationState::Current);
+    CHECK(calibrated.calibration == lims::CalibrationState::Valid);
     CHECK(calibrated.calibrationDueAt == Timestamp{DateTime{due.value + std::chrono::days{180}}});
     CHECK(refusal("alice", booking(hplc, due, at(2026, 12, 10, 10))).empty());
 }

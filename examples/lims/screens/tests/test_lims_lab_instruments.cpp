@@ -115,7 +115,7 @@ TEST_CASE("lims lab instruments: work done and a calibration are recorded, and t
     reportProblems(harness);
     INFO("failure: " << prop(harness, "Banner", "failure", "text"));
     CHECK(calibrated);
-    CHECK(stored(instrumentId).calibration == lims::CalibrationState::Current);
+    CHECK(stored(instrumentId).calibration == lims::CalibrationState::Valid);
     // Registered, maintained, calibrated.
     CHECK(harness.waitFor(
         [&harness] { return harness.backend().children(harness.find("Table", "events").value()).size() >= 3; }));

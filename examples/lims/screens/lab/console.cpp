@@ -81,7 +81,7 @@ ui::AnyHandle counted(ui::AnyHandle const& list) {
 // The instruments that cannot be relied on: out of service, or with a calibration overdue or due soon.
 ui::Node instrumentPanel(ui::AnyHandle const& rows) {
     auto const attention = ui::filter(rows, "instrument", [](ui::AnyHandle const& one) -> ui::AnyHandle {
-        return ui::ne(one.at("state"), "InService") || ui::ne(one.at("calibration"), "Current");
+        return ui::ne(one.at("state"), "InService") || ui::ne(one.at("calibration"), "Valid");
     });
     auto const inService = ui::filter(rows, "instrument", [](ui::AnyHandle const& one) -> ui::AnyHandle {
         return ui::eq(one.at("state"), "InService");
@@ -104,7 +104,7 @@ ui::Node instrumentPanel(ui::AnyHandle const& rows) {
                                          .visible(ui::ne(ui::row("state"), "InService")),
                                      kit::statusBadge<CalibrationState>(ui::row("calibration"),
                                                                         {{"DueSoon", "warn"}, {"Overdue", "err"}})
-                                         .visible(ui::ne(ui::row("calibration"), "Current"))},
+                                         .visible(ui::ne(ui::row("calibration"), "Valid"))},
                                     {.gap = 1, .align = Align::Center})};
                             })
                     .testId("attention"),
