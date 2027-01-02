@@ -175,10 +175,11 @@ TEST_CASE("requisitions: an approval that lost the race to another is a Conflict
           "julia");
 }
 
-// The lesson Part B paid for, measured: two approvers acting at once give one success and one Conflict, never a raw
-// SQL error. The clock override is process-wide, so both threads read the same instant. Mutation: read the
+// Two approvers acting at once give one success and one refusal, never a raw SQL error: a Conflict when both read the
+// requisition as submitted, an IllegalTransition when the loser reads it after the winner's commit. The clock override
+// is process-wide, so both threads read the same instant. Mutation: read the
 // requisition inside the write's transaction (the loser sees "database is locked").
-TEST_CASE("requisitions: two approvers at once give one approval and one Conflict", "[lims][inventory][requisition]") {
+TEST_CASE("requisitions: two approvers at once give one approval and one refusal", "[lims][inventory][requisition]") {
     DbFixture fixture;
     auto const setUp = lims::test::requisitionSetUp();
     for (int round = 0; round < 10; ++round) {
@@ -197,7 +198,7 @@ TEST_CASE("requisitions: two approvers at once give one approval and one Conflic
         auto const requisition = submitted(draft);
         ScopedClockOverride const clock{at(2026, 11, 10, 10)};
         std::atomic<int> approved{0};
-        std::atomic<int> conflicts{0};
+        std::atomic<int> refused{0};
         std::vector<std::string> other;
         std::mutex otherMutex;
         auto const attempt = [&](std::string const& principal) {
@@ -208,7 +209,9 @@ TEST_CASE("requisitions: two approvers at once give one approval and one Conflic
                     lims::ProcurementModel{}.execute(lims::ApproveRequisition{.requisitionId = requisition.id}));
                 ++approved;
             } catch (lims::Conflict const&) {
-                ++conflicts;
+                ++refused;
+            } catch (lims::IllegalTransition const&) {
+                ++refused;
             } catch (std::exception const& error) {
                 std::scoped_lock const lock{otherMutex};
                 other.emplace_back(error.what());
@@ -220,7 +223,7 @@ TEST_CASE("requisitions: two approvers at once give one approval and one Conflic
         second.join();
         INFO("round " << round << ", other failures: " << other.size());
         CHECK(approved == 1);
-        CHECK(conflicts == 1);
+        CHECK(refused == 1);
         CHECK(other.empty());
     }
 }
